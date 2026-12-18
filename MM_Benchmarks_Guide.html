@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多模态感知与理解 Benchmark 导览</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #0f3460;
+    --highlight-bg: #f0f4ff;
+    --highlight-border: #4a7dff;
+    --text: #222;
+    --text-light: #555;
+    --border: #e0e0e0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    line-height: 1.8;
+    background: #fafafa;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Cover */
+  .cover {
+    text-align: center;
+    padding: 80px 20px 60px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: white;
+    border-radius: 12px;
+    margin-bottom: 40px;
+  }
+  .cover h1 {
+    font-size: 2.2em;
+    margin-bottom: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .cover .subtitle {
+    font-size: 1em;
+    color: #aab;
+    margin-bottom: 30px;
+  }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 8px 24px;
+    font-size: 0.95em;
+    color: #dde;
+  }
+
+  /* Sections */
+  .section {
+    background: white;
+    border-radius: 10px;
+    padding: 36px 40px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 1.5em;
+    color: var(--primary);
+    margin-bottom: 6px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--highlight-border);
+  }
+  h3 {
+    font-size: 1.15em;
+    color: var(--accent);
+    margin: 20px 0 10px;
+  }
+  h4.sub {
+    font-size: 1em;
+    color: var(--accent);
+    margin: 16px 0 6px;
+  }
+  p { margin: 12px 0; text-align: justify; }
+  code {
+    background: #f2f4f8;
+    border: 1px solid #e3e7ef;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.88em;
+    color: #0f3460;
+  }
+
+  /* Highlight box */
+  .highlight {
+    background: var(--highlight-bg);
+    border-left: 4px solid var(--highlight-border);
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+  }
+  .highlight strong { color: var(--accent); }
+
+  /* Formula */
+  .formula {
+    background: #f7f9fc;
+    border: 1px dashed #c9d4e8;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    text-align: center;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.95em;
+    color: var(--accent);
+    overflow-x: auto;
+  }
+  .formula .note {
+    display: block;
+    font-family: -apple-system, "Noto Sans SC", sans-serif;
+    font-size: 0.85em;
+    color: #777;
+    margin-top: 8px;
+  }
+
+  /* Lists */
+  ul { padding-left: 24px; margin: 10px 0; }
+  ol { padding-left: 24px; margin: 10px 0; }
+  li { margin: 6px 0; }
+
+  /* Figures */
+  .figure {
+    text-align: center;
+    margin: 24px 0;
+    padding: 16px;
+    background: #fafafa;
+    border-radius: 8px;
+    border: 1px solid #eee;
+  }
+  .figure img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+  .figure .caption {
+    font-size: 0.88em;
+    color: #666;
+    margin-top: 10px;
+    font-style: italic;
+  }
+
+  /* Innovation cards */
+  .innovations {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .card {
+    background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%);
+    border: 1px solid #d8e0f0;
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .card .num {
+    display: inline-block;
+    background: var(--highlight-border);
+    color: white;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-size: 0.85em;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .card h4 {
+    display: inline;
+    color: var(--accent);
+    font-size: 1.05em;
+  }
+  .card p { margin-top: 8px; font-size: 0.95em; }
+
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.92em;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+    vertical-align: top;
+  }
+  th {
+    background: var(--primary);
+    color: white;
+    font-weight: 600;
+  }
+  tr:hover { background: #f8f9ff; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.ours { background: #f0f4ff; }
+  tr.ours td { font-weight: 600; }
+  tr.group td {
+    background: #eef2fb;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .best { color: #0f3460; font-weight: 700; }
+  .second { text-decoration: underline; }
+  .table-wrap { overflow-x: auto; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    color: #999;
+    font-size: 0.85em;
+    padding: 30px 0;
+    border-top: 1px solid #eee;
+    margin-top: 20px;
+  }
+
+
+  /* ---- Benchmark guide additions ---- */
+  .meta {
+    font-size: 0.88em;
+    color: var(--text-light);
+    background: #f7f8fa;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: -2px 0 16px;
+    line-height: 1.9;
+  }
+  .meta b { color: var(--accent); font-weight: 600; }
+  .meta .sep { color: #ccc; margin: 0 8px; }
+
+  .tag {
+    display: inline-block;
+    font-size: 0.78em;
+    padding: 2px 9px;
+    border-radius: 11px;
+    background: #e8eeff;
+    color: var(--accent);
+    margin: 0 4px 4px 0;
+    white-space: nowrap;
+  }
+  .tag.out { background: #eafaf0; color: #1c7a3e; }
+  .tag.vid { background: #fdf0e6; color: #9a5510; }
+
+  /* Example cards */
+  .example {
+    background: #fafbff;
+    border: 1px solid #d8e0f5;
+    border-radius: 8px;
+    margin: 18px 0 22px;
+    overflow: hidden;
+  }
+  .example .ex-head {
+    background: var(--accent);
+    color: #fff;
+    padding: 9px 16px;
+    font-size: 0.88em;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .example .ex-body { padding: 16px 18px; }
+  .example .row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 11px;
+    align-items: flex-start;
+  }
+  .example .row:last-child { margin-bottom: 0; }
+  .example .k {
+    flex: 0 0 76px;
+    font-size: 0.84em;
+    font-weight: 600;
+    color: var(--accent);
+    background: #e8eeff;
+    border-radius: 4px;
+    padding: 4px 0;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .example .v {
+    flex: 1;
+    font-size: 0.95em;
+    line-height: 1.8;
+    color: var(--text);
+    min-width: 0;
+  }
+  .example .v.ansline { color: #1c7a3e; font-weight: 600; }
+  code, .mono {
+    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    font-size: 0.89em;
+    background: #eef1f8;
+    padding: 1px 6px;
+    border-radius: 3px;
+    word-break: break-word;
+  }
+  .opts { list-style: none; margin: 4px 0 0; padding: 0; }
+  .opts li { margin: 2px 0; padding: 2px 0; }
+  .opts li.ans { color: #1c7a3e; font-weight: 600; }
+  .opts li.ans::after { content: "   \2713 \6b63\786e"; font-size: 0.85em; }
+
+  .highlight.limits { background: #fff8ec; border-left-color: #d99a2b; }
+  .highlight.limits strong { color: #9a6510; }
+
+  .figure svg { max-width: 100%; height: auto; }
+
+  .cover .badges {
+    margin-top: 26px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+  .cover .badges .badge { padding: 5px 14px; font-size: 0.8em; }
+  .cover .lead {
+    font-size: 0.92em;
+    color: #98a2c0;
+    margin-top: 14px;
+    line-height: 1.9;
+  }
+
+  /* compact wide table */
+  table.compact { font-size: 0.8em; table-layout: fixed; }
+  table.compact th, table.compact td {
+    padding: 8px 10px;
+    word-break: break-word;
+    line-height: 1.65;
+  }
+  table.compact code { font-size: 0.95em; padding: 0 3px; }
+
+  @media (max-width: 640px) {
+    .section { padding: 24px 20px; }
+    .cover h1 { font-size: 1.6em; }
+    .example .row { flex-direction: column; gap: 5px; }
+    .example .k { flex: none; display: inline-block; padding: 3px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="cover">
+  <h1>多模态感知与理解 Benchmark 导览</h1>
+  <div class="subtitle">
+    16 个主流评测集：任务形式、数据规模与具体样例<br>
+    具身问答与长程规划 · 空间指代与指点 · 空间关系与空间智能 · 底层视觉感知 · 通用综合能力
+  </div>
+  <div class="badges">
+    <span class="badge">RoboVQA</span>
+    <span class="badge">EgoPlan-Bench2</span>
+    <span class="badge">ERQA</span>
+    <span class="badge">Pixmo-Point</span>
+    <span class="badge">Where2Place</span>
+    <span class="badge">RefSpatial-Bench</span>
+    <span class="badge">RoboSpatial</span>
+    <span class="badge">VSR</span>
+    <span class="badge">EmbSpatial</span>
+    <span class="badge">CV-Bench</span>
+    <span class="badge">SAT</span>
+    <span class="badge">VSI-Bench</span>
+    <span class="badge">BLINK</span>
+    <span class="badge">RealWorldQA</span>
+    <span class="badge">MME</span>
+    <span class="badge">MMMU</span>
+  </div>
+  <div class="lead">每个 benchmark 均配一条按其真实任务格式构造的样例，直观展示"输入长什么样、问什么、答案是什么形态"</div>
+</div>
+
+<!-- ===== 一、总览 ===== -->
+<div class="section">
+  <h2>一、总览：这 16 个 benchmark 在测什么</h2>
+
+  <p>把这 16 个评测集放在一起看，它们并不是同一件事的 16 种问法，而是沿着<strong>三条彼此正交的轴</strong>分布的：</p>
+
+  <div class="innovations">
+    <div class="card">
+      <span class="num">1</span>
+      <h4>视觉输入的形态</h4>
+      <p>从<strong>单张图</strong>（VSR、CV-Bench、MME）到<strong>多图交错</strong>（BLINK 的视角对应、ERQA 的多视图），再到<strong>第一人称长视频</strong>（RoboVQA、EgoPlan-Bench2、VSI-Bench）。输入形态直接决定模型需不需要跨帧记忆与场景重建能力。</p>
+    </div>
+    <div class="card">
+      <span class="num">2</span>
+      <h4>输出的形态</h4>
+      <p>这是最容易被忽略、却最影响分数可比性的一条轴。<strong>选择题</strong>（BLINK、CV-Bench、MMMU）只需判别；<strong>判断题</strong>（VSR、MME）有 50% 基线；<strong>自由文本</strong>（RoboVQA）要靠 BLEU 或人工判分；而 <strong>2D 坐标点</strong>（Pixmo-Point、Where2Place、RefSpatial-Bench、RoboSpatial-Context）要求模型把语言直接落到像素上，是真正"可被机器人执行"的输出。</p>
+    </div>
+    <div class="card">
+      <span class="num">3</span>
+      <h4>能力的抽象层级</h4>
+      <p>底层是<strong>感知</strong>（深度序、对应关系、计数 —— BLINK、CV-Bench）；中层是<strong>空间关系与空间记忆</strong>（VSR、EmbSpatial、SAT、VSI-Bench）；上层是<strong>具身决策</strong>（RoboVQA、EgoPlan-Bench2、ERQA）；旁路还有一条<strong>知识密集的学科推理</strong>（MMMU）。一个模型在 MMMU 上很强，完全可能在 BLINK 的相对深度上不如随机猜。</p>
+    </div>
+  </div>
+
+  <div class="highlight">
+    <p><strong>一句话结论：</strong>MMMU / MME 测的是"模型懂不懂"，BLINK / CV-Bench 测的是"模型看不看得准"，VSI-Bench / SAT 测的是"模型脑子里有没有一张空间地图"，而 Where2Place / RefSpatial-Bench 测的是"模型能不能把话变成一个机械臂可以去的坐标"。<strong>这四件事几乎不互相保证。</strong></p>
+  </div>
+
+  <h3>1.1 五大家族一览</h3>
+
+  <div class="table-wrap">
+    <table class="compact">
+      <colgroup>
+        <col style="width:13%"><col style="width:13%"><col style="width:12%">
+        <col style="width:14%"><col style="width:20%"><col style="width:28%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Benchmark</th>
+          <th>出处 / 年份</th>
+          <th>视觉输入</th>
+          <th>输出形式</th>
+          <th>评测规模</th>
+          <th>核心考察点</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="6">A 具身问答与长程规划 —— "下一步该干什么"</td></tr>
+        <tr>
+          <td><b>RoboVQA</b></td>
+          <td>Google DeepMind，2023</td>
+          <td>第一人称长视频</td>
+          <td>自由文本（人工 / BLEU 判分）</td>
+          <td>238 小时视频，829,502 组（视频, 文本）对；val/test 各约 1,000 条</td>
+          <td>长程任务分解、子任务成败识别、affordance、过去描述与未来预测</td>
+        </tr>
+        <tr>
+          <td><b>EgoPlan-Bench2</b></td>
+          <td>CUHK / Tencent ARC，2024</td>
+          <td>第一人称视频（Ego4D）+ 当前帧</td>
+          <td>四选一</td>
+          <td>1,321 题 / 1,113 段视频，4 大领域 24 个场景</td>
+          <td>给定目标 + 已完成进度 + 当前观测，预测下一个动作</td>
+        </tr>
+        <tr>
+          <td><b>ERQA</b></td>
+          <td>Google DeepMind（Gemini Robotics），2025</td>
+          <td>单图 / 多图交错</td>
+          <td>单字母选择题（A–D）</td>
+          <td>400 题</td>
+          <td>8 类：轨迹推理、动作推理、指点、状态估计、空间推理、多视图推理、任务推理、其他</td>
+        </tr>
+
+        <tr class="group"><td colspan="6">B 空间指代与指点 —— 输出是坐标，不是文字</td></tr>
+        <tr>
+          <td><b>Pixmo-Point</b></td>
+          <td>AI2（Molmo / PixMo），2024</td>
+          <td>单图</td>
+          <td>一组 2D 点 <code>(x, y)</code></td>
+          <td>约 230 万问-点对 / 42.8 万图（训练集规模）</td>
+          <td>指出"所有的 X"，并以此支持<strong>靠点数数</strong>；点的召回与精度</td>
+        </tr>
+        <tr>
+          <td><b>Where2Place</b></td>
+          <td>RoboPoint，2024</td>
+          <td>单图（真实杂乱家居 / 办公）</td>
+          <td>一组 2D 点，落在 GT mask 内算对</td>
+          <td>100 张图（其中 30 张为关系未见的 hard 子集）</td>
+          <td><strong>自由空间</strong>指代："放在 A 和 B 之间的空位上"</td>
+        </tr>
+        <tr>
+          <td><b>RefSpatial-Bench</b></td>
+          <td>RoboRefer（BAAI），NeurIPS 2025</td>
+          <td>单图（真实杂乱场景）</td>
+          <td>2D 点，落在 GT mask 内算对</td>
+          <td>Location 100 + Placement 100 + Unseen 77</td>
+          <td><strong>多步</strong>空间指代，超过 70% 样本需 2–5 步推理</td>
+        </tr>
+        <tr>
+          <td><b>RoboSpatial</b></td>
+          <td>NVIDIA / OSU，CVPR 2025</td>
+          <td>单图（2D）/ 3D 扫描</td>
+          <td>Configuration、Compatibility 为 VQA；Context 为指点</td>
+          <td>训练集约 100 万图、300 万标注；测试用 RoboSpatial-Home</td>
+          <td>三种<strong>参考系</strong>（自我中心 / 物体中心 / 世界中心）下的配置、空位、可容纳性</td>
+        </tr>
+
+        <tr class="group"><td colspan="6">C 空间关系与空间智能 —— 从一句话关系到一整张心理地图</td></tr>
+        <tr>
+          <td><b>VSR</b></td>
+          <td>剑桥大学，TACL 2023</td>
+          <td>单图（COCO）</td>
+          <td>True / False</td>
+          <td>10,119 条，6,940 张图，66 种空间关系</td>
+          <td>判断"猫在笔记本电脑后面"这类描述是否成立；含 zero-shot 划分</td>
+        </tr>
+        <tr>
+          <td><b>EmbSpatial-Bench</b></td>
+          <td>复旦大学，ACL 2024</td>
+          <td>单图（3D 场景渲染的第一人称视角）</td>
+          <td>选择题</td>
+          <td>3,640 题，294 类物体，6 种关系</td>
+          <td><strong>智能体自我中心</strong>坐标系下的 above/below/left/right/close/far</td>
+        </tr>
+        <tr>
+          <td><b>CV-Bench</b></td>
+          <td>NYU（Cambrian-1），2024</td>
+          <td>单图</td>
+          <td>选择题</td>
+          <td>2,638 题（2D 1,438 + 3D 1,200）</td>
+          <td>2D：空间关系、计数；3D：深度次序、相对距离</td>
+        </tr>
+        <tr>
+          <td><b>SAT</b></td>
+          <td>Brown / Meta，2024</td>
+          <td>单图 / 双图（模拟器渲染 + 真实图）</td>
+          <td>选择题</td>
+          <td>17.5 万 QA / 2 万场景（训练）；<strong>150 题真实图动态测试集</strong></td>
+          <td><strong>动态</strong>空间：自我移动、物体移动、他者视角、目标朝向、动作后果</td>
+        </tr>
+        <tr>
+          <td><b>VSI-Bench</b></td>
+          <td>NYU / Yale / Stanford，CVPR 2025</td>
+          <td>真实室内<strong>长视频</strong></td>
+          <td>选择题 + 数值回答</td>
+          <td>5,000+ 题，288 段视频</td>
+          <td>8 类任务分 3 组：构型（计数、相对距离/方向、路径规划）、度量估计（物体尺寸、房间面积、绝对距离）、时空（出现顺序）</td>
+        </tr>
+
+        <tr class="group"><td colspan="6">D 底层视觉感知 —— 人类秒答、模型翻车</td></tr>
+        <tr>
+          <td><b>BLINK</b></td>
+          <td>UW / AI2 等，ECCV 2024</td>
+          <td>单图 / 多图</td>
+          <td>选择题</td>
+          <td>3,807 题，7,300 张图，14 个任务</td>
+          <td>把 14 个经典 CV 任务（深度、对应、拼图、反照率、多视角…）改写成选择题</td>
+        </tr>
+
+        <tr class="group"><td colspan="6">E 通用综合能力 —— 横向对比常用的"体检表"</td></tr>
+        <tr>
+          <td><b>RealWorldQA</b></td>
+          <td>xAI（随 Grok-1.5V 发布），2024</td>
+          <td>单图（大量车载视角）</td>
+          <td>选择题 / 短答</td>
+          <td>765 题</td>
+          <td>物理世界的基础空间理解：相对位置、距离、朝向、遮挡下的识别</td>
+        </tr>
+        <tr>
+          <td><b>MME</b></td>
+          <td>腾讯优图等，2023</td>
+          <td>单图</td>
+          <td>Yes / No</td>
+          <td>14 个子任务；感知满分 2000、认知满分 800</td>
+          <td>感知 10 项（存在、计数、位置、颜色、OCR、名人、场景…）+ 认知 4 项（常识、算术、翻译、代码）</td>
+        </tr>
+        <tr>
+          <td><b>MMMU（VAL）</b></td>
+          <td>IN.AI / 滑铁卢等，CVPR 2024</td>
+          <td>单图 / 多图（30 种图像类型）</td>
+          <td>选择题 + 填空</td>
+          <td>全集 11.5K；<strong>VAL 划分 900 题</strong>（dev 150 / test 10,500）</td>
+          <td>大学专家级学科推理：6 大学科 30 个科目 183 个子领域</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>1.2 输出形态决定了"能不能直接驱动机器人"</h3>
+
+  <p>下图把四类输出并排放在同一个场景上。注意：只有最右边的点输出是可以直接喂给运动规划器的，前三类都需要额外的 grounding 环节。</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="四类输出形态对比示意">
+      <g font-family="system-ui, sans-serif" font-size="12">
+        <!-- panel 1: MCQ -->
+        <rect x="10" y="30" width="190" height="130" fill="#f4f6fb" stroke="#c9d4e8" rx="6"/>
+        <text x="105" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="#0f3460">选择题 / 判断题</text>
+        <text x="26" y="58" fill="#333">Q: 杯子在碗的左边吗？</text>
+        <text x="26" y="86" fill="#1c7a3e" font-weight="600">A. 是  ✓</text>
+        <text x="26" y="108" fill="#777">B. 否</text>
+        <text x="105" y="145" text-anchor="middle" fill="#999" font-size="11">VSR · BLINK · CV-Bench · MME</text>
+
+        <!-- panel 2: free text -->
+        <rect x="222" y="30" width="190" height="130" fill="#f4f6fb" stroke="#c9d4e8" rx="6"/>
+        <text x="317" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="#0f3460">自由文本</text>
+        <text x="238" y="58" fill="#333">Q: 下一步做什么？</text>
+        <text x="238" y="84" fill="#1c7a3e" font-weight="600">"拿起易拉罐"</text>
+        <text x="238" y="112" fill="#b05a1a" font-size="11">需 BLEU / 人工判分</text>
+        <text x="317" y="145" text-anchor="middle" fill="#999" font-size="11">RoboVQA</text>
+
+        <!-- panel 3: bbox -->
+        <rect x="434" y="30" width="190" height="130" fill="#f4f6fb" stroke="#c9d4e8" rx="6"/>
+        <text x="529" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="#0f3460">框 / 掩码</text>
+        <rect x="452" y="46" width="154" height="78" fill="#fff" stroke="#ddd"/>
+        <ellipse cx="490" cy="98" rx="22" ry="12" fill="#dfe6f5" stroke="#9fb2d8"/>
+        <rect x="462" y="60" width="58" height="52" fill="none" stroke="#d94f4f" stroke-width="2" stroke-dasharray="4 3"/>
+        <text x="529" y="145" text-anchor="middle" fill="#999" font-size="11">传统检测 / 指代分割</text>
+
+        <!-- panel 4: points -->
+        <rect x="646" y="30" width="224" height="130" fill="#eafaf0" stroke="#7bc79a" rx="6"/>
+        <text x="758" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="#1c7a3e">2D 坐标点</text>
+        <rect x="664" y="46" width="188" height="78" fill="#fff" stroke="#ddd"/>
+        <ellipse cx="700" cy="104" rx="20" ry="10" fill="#dfe6f5" stroke="#9fb2d8"/>
+        <rect x="800" y="86" width="34" height="26" fill="#f0e2cf" stroke="#c9a877"/>
+        <circle cx="745" cy="96" r="5" fill="#1c9e56"/>
+        <circle cx="762" cy="103" r="5" fill="#1c9e56"/>
+        <circle cx="755" cy="86" r="5" fill="#1c9e56"/>
+        <text x="758" y="145" text-anchor="middle" fill="#1c7a3e" font-size="11">Pixmo-Point · Where2Place</text>
+        <text x="758" y="160" text-anchor="middle" fill="#1c7a3e" font-size="11">RefSpatial-Bench · RoboSpatial</text>
+      </g>
+    </svg>
+    <div class="caption">四类输出形态。越往右，语言与像素的绑定越紧，也越接近可执行的机器人指令。</div>
+  </div>
+
+</div>
+
+<!-- ===== 二、具身问答与长程规划 ===== -->
+<div class="section">
+  <h2>二、A 家族：具身问答与长程规划</h2>
+
+  <p>这三个 benchmark 的共同预设是：<strong>模型不是在看一张静态图片，而是一个正在做事的智能体</strong>。它必须知道任务目标是什么、已经做到哪一步、眼前这一帧意味着什么，然后决定下一步。区别在于 RoboVQA 要求写出自由文本、EgoPlan-Bench2 给四个选项、ERQA 则把问题压缩成单图或几张图上的单选。</p>
+
+  <h3>2.1 RoboVQA</h3>
+
+  <div class="meta">
+    <b>出处</b> Sermanet et al., <i>RoboVQA: Multimodal Long-Horizon Reasoning for Robotics</i>（Google DeepMind, arXiv:2311.00899）
+    <span class="sep">|</span> <b>数据</b> 3 栋办公楼、3 种载体（机器人 / 人 / 人持抓取工具），238 小时视频、5,246 段长程 episode、92,948 段中程 episode，共 829,502 组（视频, 文本）对、29,520 条唯一指令
+    <span class="sep">|</span> <b>评测</b> val / test 各约 1,000 条 VQA（各取自 50 段 episode，episode 不重叠）
+    <br><span class="tag vid">第一人称视频</span><span class="tag">自由文本输出</span><span class="tag">人工判分 / BLEU</span><span class="tag">长程规划</span>
+  </div>
+
+  <p>RoboVQA 最关键的设计是<strong>自下而上</strong>收集任务：不预先定义一个小任务清单，而是让用户和遥操作员自由提出需求，于是拿到了 2,722 条唯一长程指令和 26,798 条唯一中程指令。一段长程 episode 平均 102 秒，被切成平均 14 秒的中程片段，每个片段再派生出多种问法。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 · 长程任务分解 + 成败识别</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">视频输入</div><div class="v">一段第一人称视频：办公室茶水间的桌面上散落着一个空易拉罐、一张揉皱的纸巾和一个马克杯；相机（智能体）正站在桌前。</div></div>
+      <div class="row"><div class="k">长程指令</div><div class="v">"把这张桌子收拾干净。"</div></div>
+      <div class="row"><div class="k">问法 1<br>规划</div><div class="v"><code>Q: What should you do next to "clear the table"?</code><br><span class="ansline">A: pick up the empty can</span></div></div>
+      <div class="row"><div class="k">问法 2<br>成败识别</div><div class="v">（再看一段 14 秒片段，智能体伸手但没抓稳，易拉罐掉回桌面）<br><code>Q: Did you successfully "pick up the empty can"? Answer yes or no.</code><br><span class="ansline">A: no</span></div></div>
+      <div class="row"><div class="k">问法 3<br>affordance</div><div class="v"><code>Q: Is "pour the can into the sink" possible right now?</code><br><span class="ansline">A: no（罐子还在桌上，尚未被握持）</span></div></div>
+      <div class="row"><div class="k">问法 4<br>过去 / 未来</div><div class="v"><code>Q: What happened in the last 14 seconds?</code> → <span class="ansline">"you reached for the can but dropped it"</span><br><code>Q: What will happen next?</code> → <span class="ansline">"you will grasp the can again"</span></div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">同一段视频派生出 planning / success detection / affordance / past description / future prediction 五类问法，逼模型在<strong>同一个时间锚点</strong>上同时具备回顾、判断与前瞻能力，而不只是描述画面。</div></div>
+    </div>
+  </div>
+
+  <div class="highlight">
+    <p><strong>为什么它的评测集只有 1,000 条？</strong>因为答案是自由文本，只能靠人工判分，做不大。这也带来一个实践上的坑：<strong>不同论文报的 RoboVQA 分数往往不可直接比较</strong>——有的用 BLEU-4，有的用 GPT 判分，有的只报 planning 这一个子类。引用时务必看清判分口径。论文自身还定义了"认知干预率"（cognitive intervention rate），即人类需要介入纠正规划的频率，这是比 BLEU 更贴近实用的指标。</p>
+  </div>
+
+  <h3>2.2 EgoPlan-Bench2</h3>
+
+  <div class="meta">
+    <b>出处</b> Qiu et al., <i>EgoPlan-Bench2</i>（CUHK / Tencent ARC, arXiv:2412.04447，IJCV）
+    <span class="sep">|</span> <b>规模</b> 1,321 道四选一，取自 1,113 段 Ego4D 视频，覆盖 4 大生活领域、24 个细分场景
+    <span class="sep">|</span> <b>指标</b> 准确率
+    <br><span class="tag vid">第一人称视频 + 当前帧</span><span class="tag">四选一</span><span class="tag">下一步动作预测</span>
+  </div>
+
+  <p>相比只覆盖厨房场景的初版 EgoPlan-Bench，v2 把范围扩到工作、日常生活、爱好与休闲、户外四个领域。构造流程是三段式：GPT-4 从视频旁白中分层抽取并分解任务目标 → 用模板从目标与动作序列生成选择题 → 模型验证 + 人工复核。</p>
+
+  <p>它的输入是<strong>三件套</strong>，缺一不可：任务目标（文本）、任务进度（历史视频片段）、当前观测（当前帧）。这个设计是为了排除"光看当前帧就能猜出答案"的捷径。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 · 下一步动作预测（日常生活 / 洗衣）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">任务目标</div><div class="v">"Do the laundry."（洗衣服）</div></div>
+      <div class="row"><div class="k">任务进度<br>（历史视频）</div><div class="v">第一人称片段依次显示：从篮子里抱起衣物 → 走到洗衣机前 → 打开洗衣机门 → 把衣物塞进滚筒。</div></div>
+      <div class="row"><div class="k">当前观测</div><div class="v">当前帧：洗衣机门<strong>仍然敞开</strong>，滚筒里已装满衣物，右手悬在洗涤剂盒上方。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>Considering the progress shown in the video and my current observation in the last frame, what action should I take next in order to do the laundry?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. Take the clothes out of the washing machine</li>
+          <li class="ans">B. Put detergent into the dispenser</li>
+          <li>C. Press the start button</li>
+          <li>D. Close the washing machine door</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">为什么难</div><div class="v">C 和 D 都是"洗衣服"这个任务里迟早要做的动作，<strong>只是顺序不对</strong>。A 则是完全反向的动作。模型必须同时读懂：①门还开着（当前观测）；②衣物已放好（历史进度）；③洗涤剂尚未投放。只要漏掉任何一条线索，就会被 C 或 D 骗过去——这正是干扰项被刻意设计成"合理但过早/过晚"的原因。</div></div>
+    </div>
+  </div>
+
+  <h3>2.3 ERQA（Embodied Reasoning QA）</h3>
+
+  <div class="meta">
+    <b>出处</b> 随 Google DeepMind <i>Gemini Robotics</i>（2025）开源，仓库 <code>embodiedreasoning/ERQA</code>
+    <span class="sep">|</span> <b>规模</b> 400 道单选（A–D），图文交错，部分题目需跨多张图推理
+    <span class="sep">|</span> <b>8 类</b> 轨迹推理、动作推理、指点、状态估计、空间推理、多视图推理、任务推理、其他
+    <span class="sep">|</span> <b>参考成绩</b> Gemini 2.0 Flash 46.3、GPT-4o 47.0、o3 64.0、GPT-5 65.7（前沿模型普遍仍低于 70%）
+    <br><span class="tag">单图 / 多图交错</span><span class="tag">单字母选择题</span><span class="tag">零样本</span>
+  </div>
+
+  <p>ERQA 虽然只有 400 题，却是目前少数把"轨迹"和"多视图对应"直接做成选择题的具身评测。它刻意用机器人操作场景的第一人称视角，因此很多题在普通 VQA 数据上训练过的模型身上会系统性失败。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 A · 轨迹推理（Trajectory Reasoning）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">桌面俯视图：左侧一个红色方块，右侧一个蓝色碗，中间横着一支笔。图上叠加了四条从方块出发、终点都在碗上方的候选末端执行器轨迹，分别标为 A/B/C/D。其中 A 直线穿过笔的正上方但高度很低，B 抬高绕过笔，C 从桌面平推（会撞到笔），D 绕到画面外侧再回来。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>Which trajectory should the robot arm follow to move the red block into the bowl without knocking over the pen?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A</li>
+          <li class="ans">B</li>
+          <li>C</li>
+          <li>D</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">模型要把 2D 图上画的曲线<strong>反投影成 3D 运动</strong>，并判断它和笔的碰撞关系。这不是识别问题，而是几何 + 物理的联合推理。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · 多视图推理（Multi-view Reasoning）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像 1</div><div class="v">从机器人正前方拍摄的桌面：从左到右依次是马克杯、剪刀、胶带。</div></div>
+      <div class="row"><div class="k">图像 2</div><div class="v">同一张桌子，从<strong>右侧 90°</strong>的腕部相机拍摄，三个物体因视角变化而重新排列，且胶带被马克杯部分遮挡。图 2 中三个物体分别标注了 1 / 2 / 3。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>In the second image, which numbered object is the pair of scissors seen in the first image?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. 1</li>
+          <li class="ans">B. 2</li>
+          <li>C. 3</li>
+          <li>D. Not visible</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">跨视角的<strong>实例级对应</strong>。这是机器人从第三人称相机切到腕部相机时每一步都要做的事，但主流 VLM 在这类题上几乎没有专门训练信号。</div></div>
+    </div>
+  </div>
+
+  <div class="highlight limits">
+    <p><strong>使用提醒：</strong>ERQA 只有 400 题，<strong>1 题 = 0.25 个百分点</strong>。两个模型差 1–2 个点在统计上基本没有意义，官方文档自己也指出了这一点。报告时最好给出置信区间或多次采样的方差，不要拿单次 run 的零点几个点做结论。</p>
+  </div>
+
+</div>
+
+<!-- ===== 三、空间指代与指点 ===== -->
+<div class="section">
+  <h2>三、B 家族：空间指代与指点（输出是坐标）</h2>
+
+  <p>这一族是最近两年增长最快的方向，原因很直接：<strong>机器人需要的是坐标，不是句子。</strong>"把杯子放在书和台灯之间"这句话，只有被翻译成一个 <code>(x, y)</code> 才能交给运动规划器。这四个 benchmark 的评分方式也因此高度一致——<strong>预测点落在标注 mask 内的比例</strong>，没有部分分，没有语义相似度，非常干脆。</p>
+
+  <div class="highlight">
+    <p><strong>坐标约定的坑：</strong>不同 benchmark 和不同模型对坐标的约定不一样。Molmo 输出的是 <code>0–100</code> 归一化百分比且带 <code>&lt;point x="..." y="..."&gt;</code> 标签；RoboPoint 系输出 <code>[(x, y), ...]</code> 的 <code>0–1</code> 归一化列表；有些模型输出像素绝对值。评测脚本如果没对齐这一点，分数会离谱地低。这是复现这几个 benchmark 时最常见的失败原因，而不是模型本身不行。</p>
+  </div>
+
+  <h3>3.1 Pixmo-Point</h3>
+
+  <div class="meta">
+    <b>出处</b> Deitke et al., <i>Molmo and PixMo</i>（AI2, 2024）
+    <span class="sep">|</span> <b>规模</b> 约 230 万 问-点对，来自 42.8 万张图，由人工标注者<strong>用鼠标点</strong>出来
+    <span class="sep">|</span> <b>输出</b> 一组归一化 2D 点
+    <br><span class="tag">单图</span><span class="tag out">点集输出</span><span class="tag">指点计数</span>
+  </div>
+
+  <p>Pixmo-Point 的核心贡献不是"又一个检测数据集"，而是把<strong>指点当成一种通用的视觉接地原语</strong>。它有两个独特之处：</p>
+
+  <ul>
+    <li><strong>点，而不是框。</strong>对"水渍""桌面空位""草丛"这类没有清晰边界的东西，框是错误的抽象，点是对的。</li>
+    <li><strong>用点来数数。</strong>让模型先把每个目标点出来再数个数，比让它直接说一个数字准得多——这也是 Molmo 在计数类任务上表现突出的原因。</li>
+  </ul>
+
+  <div class="example">
+    <div class="ex-head">样例 · 指点 + 通过指点计数</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">一张厨房吧台照片，台面上并排放着 5 个玻璃瓶，其中 1 个被水果篮部分遮挡，背景冰箱门上还贴着一张瓶子形状的贴纸。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>Point at all the bottles.</code></div></div>
+      <div class="row"><div class="k">期望输出</div><div class="v ansline"><code>&lt;points x1="21.4" y1="55.2" x2="33.8" y2="54.9" x3="45.1" y3="56.7" x4="57.0" y4="55.4" x5="68.3" y5="57.1" alt="bottles"&gt;bottles&lt;/points&gt;</code><br>坐标为 0–100 的归一化百分比，共 5 个点，<strong>每个瓶子一个点</strong>。</div></div>
+      <div class="row"><div class="k">追问</div><div class="v"><code>How many bottles are there?</code> → <span class="ansline">5</span>（先点后数，被遮挡的那个仍然算一个；冰箱上的贴纸不算）</div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">三件事同时被考：<strong>实例级可数性</strong>（遮挡物体算不算一个）、<strong>语义边界</strong>（贴纸上的瓶子图案不是瓶子）、<strong>点的位置质量</strong>（要落在物体主体上而非边缘）。</div></div>
+    </div>
+  </div>
+
+  <h3>3.2 Where2Place</h3>
+
+  <div class="meta">
+    <b>出处</b> Yuan et al., <i>RoboPoint: A Vision-Language Model for Spatial Affordance Prediction for Robotics</i>（arXiv:2406.10721）
+    <span class="sep">|</span> <b>规模</b> 100 张真实家居 / 办公杂乱场景图；其中 <b>Where2Place (h)</b> 为 30 张 hard 子集，其空间关系类型在合成训练数据中未出现
+    <span class="sep">|</span> <b>指标</b> 预测点落入 GT mask 的百分比
+    <span class="sep">|</span> <b>参考成绩</b> RoboPoint 46.77 vs GPT-4o 29.06
+    <br><span class="tag">单图</span><span class="tag out">点集输出 / mask 命中率</span><span class="tag">自由空间指代</span>
+  </div>
+
+  <p>Where2Place 填的是一个很具体的空白：<strong>此前没有任何数据集在标注"空的地方"。</strong>所有指代数据集标的都是物体，但机器人放置物体时需要的恰恰是物体<em>之间</em>的空隙。</p>
+
+  <p>标注协议也很讲究——为了避免偏置，<strong>写指令的人和画 mask 的人是两拨</strong>：一组人对着图写一句描述某块空位的话，另一组人再根据这句话去画 mask。这样 mask 就不是指令作者心里那个"标准答案"，而是一个独立读者的理解。</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 640 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Where2Place 评分方式示意">
+      <g font-family="system-ui, sans-serif" font-size="12">
+        <rect x="20" y="30" width="360" height="200" fill="#fdfdfd" stroke="#ccc" rx="4"/>
+        <!-- table surface -->
+        <rect x="20" y="150" width="360" height="80" fill="#f3ece0"/>
+        <line x1="20" y1="150" x2="380" y2="150" stroke="#d8cdb8" stroke-width="2"/>
+        <!-- keyboard -->
+        <rect x="46" y="160" width="96" height="42" rx="3" fill="#dfe3ea" stroke="#9aa3b2"/>
+        <text x="94" y="185" text-anchor="middle" font-size="11" fill="#55606f">键盘</text>
+        <!-- mug -->
+        <ellipse cx="316" cy="176" rx="26" ry="11" fill="#e8d6d0" stroke="#bb9a91"/>
+        <rect x="290" y="176" width="52" height="30" fill="#e8d6d0" stroke="#bb9a91"/>
+        <text x="316" y="198" text-anchor="middle" font-size="11" fill="#7d5b52">马克杯</text>
+        <!-- GT mask region -->
+        <rect x="156" y="156" width="122" height="52" fill="#1c9e56" fill-opacity="0.16" stroke="#1c9e56" stroke-dasharray="5 3" stroke-width="2"/>
+        <text x="217" y="228" text-anchor="middle" font-size="11" fill="#1c7a3e">GT mask（标注的目标空位）</text>
+        <!-- predicted points: 4 in, 1 out -->
+        <circle cx="180" cy="172" r="5.5" fill="#1c9e56" stroke="#fff" stroke-width="1.4"/>
+        <circle cx="206" cy="186" r="5.5" fill="#1c9e56" stroke="#fff" stroke-width="1.4"/>
+        <circle cx="236" cy="170" r="5.5" fill="#1c9e56" stroke="#fff" stroke-width="1.4"/>
+        <circle cx="258" cy="194" r="5.5" fill="#1c9e56" stroke="#fff" stroke-width="1.4"/>
+        <circle cx="120" cy="140" r="5.5" fill="#d94f4f" stroke="#fff" stroke-width="1.4"/>
+        <text x="200" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="#0f3460">输入图像 + 模型预测的点</text>
+
+        <!-- scoring box -->
+        <rect x="404" y="52" width="216" height="140" fill="#f7f9fc" stroke="#c9d4e8" rx="6"/>
+        <text x="512" y="44" text-anchor="middle" font-size="12" font-weight="600" fill="#0f3460">评分</text>
+        <text x="420" y="78" font-size="11.5" fill="#333">指令："放在键盘和马克杯之间"</text>
+        <text x="420" y="104" font-size="11.5" fill="#333">预测 5 个点</text>
+        <circle cx="428" cy="124" r="5" fill="#1c9e56"/>
+        <text x="442" y="128" font-size="11.5" fill="#1c7a3e">落入 mask：4</text>
+        <circle cx="428" cy="146" r="5" fill="#d94f4f"/>
+        <text x="442" y="150" font-size="11.5" fill="#a03434">落在 mask 外：1</text>
+        <line x1="420" y1="160" x2="604" y2="160" stroke="#d6dce8"/>
+        <text x="420" y="180" font-size="13" font-weight="700" fill="#0f3460">Accuracy = 4 / 5 = 80%</text>
+      </g>
+    </svg>
+    <div class="caption">Where2Place 的评分方式：不看点的数量、不看语义，只看<strong>落入 GT mask 的点占全部预测点的比例</strong>。多撒点不会加分，撒偏了会直接拉低分母。</div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 · 自由空间指代（hard 子集风格）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">杂乱的办公桌：左侧一个键盘，右侧一个马克杯，两者之间有一块空的桌面；桌子更远处还堆着几本书。</div></div>
+      <div class="row"><div class="k">指令</div><div class="v"><code>Find a few spots within the vacant area on the desk that is between the keyboard and the mug.</code></div></div>
+      <div class="row"><div class="k">期望输出</div><div class="v ansline"><code>[(0.41, 0.66), (0.47, 0.71), (0.53, 0.65), (0.58, 0.74)]</code> —— 0–1 归一化坐标列表</div></div>
+      <div class="row"><div class="k">评分</div><div class="v">逐点判断是否落在标注 mask 内，正确率 = 命中点数 / 预测点数。上图即为 4/5 = 80% 的情形。</div></div>
+      <div class="row"><div class="k">为什么难</div><div class="v">模型必须同时做三件事：识别两个参照物、理解"between"在<strong>图像平面还是桌面平面</strong>上成立（答案是桌面平面，所以不能取两物体像素中点）、以及判断该区域确实是<strong>空的</strong>。GPT-4o 只有 29% 的主要失败模式就是把点撒在物体上，或撒在"两物体像素连线中点"——那个位置可能悬空或压在书堆上。</div></div>
+    </div>
+  </div>
+
+  <h3>3.3 RefSpatial-Bench</h3>
+
+  <div class="meta">
+    <b>出处</b> Zhou et al., <i>RoboRefer: Towards Spatial Referring with Reasoning in Vision-Language Models for Robotics</i>（BAAI, NeurIPS 2025），数据集 <code>BAAI/RefSpatial-Bench</code>
+    <span class="sep">|</span> <b>划分</b> Location 100（指出唯一目标物体）· Placement 100（指出目标自由空间）· Unseen 77（训练中未出现的空间关系组合）
+    <span class="sep">|</span> <b>难度</b> 超过 70% 的样本需要 <b>2–5 步</b>推理；Unseen 的步数分布为 2 步 29 / 3 步 26 / 4 步 17 / 5 步 5
+    <span class="sep">|</span> <b>指标</b> 预测点落入 GT mask 的百分比
+    <br><span class="tag">单图</span><span class="tag out">点输出</span><span class="tag">多步空间推理</span>
+  </div>
+
+  <p>如果说 Where2Place 测的是<strong>一步</strong>空间关系（"A 和 B 之间"），RefSpatial-Bench 就是专门把步数拉长的版本。它的 Location 与 Placement 两个子集各 100 张图，另有 77 张涉及训练集中未出现过的关系组合，用来专门检验泛化。</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 660 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RefSpatial-Bench 多步指代推理示意">
+      <g font-family="system-ui, sans-serif" font-size="12">
+        <text x="330" y="20" text-anchor="middle" font-size="13" font-weight="600" fill="#0f3460">"从左数第二个杯子的右边那本书"——3 步归约</text>
+
+        <!-- shelf -->
+        <rect x="30" y="46" width="600" height="96" fill="#fdfaf5" stroke="#ddd"/>
+        <line x1="30" y1="142" x2="630" y2="142" stroke="#d8cdb8" stroke-width="3"/>
+        <!-- cups -->
+        <g fill="#dbe6f5" stroke="#8fa8cf">
+          <rect x="58" y="100" width="34" height="42" rx="3"/>
+          <rect x="128" y="100" width="34" height="42" rx="3"/>
+          <rect x="300" y="100" width="34" height="42" rx="3"/>
+        </g>
+        <text x="75" y="160" text-anchor="middle" font-size="10.5" fill="#666">杯 1</text>
+        <text x="145" y="160" text-anchor="middle" font-size="10.5" fill="#666">杯 2</text>
+        <text x="317" y="160" text-anchor="middle" font-size="10.5" fill="#666">杯 3</text>
+        <!-- books -->
+        <g stroke="#b08a5e">
+          <rect x="176" y="86" width="16" height="56" fill="#e5c9a3"/>
+          <rect x="196" y="86" width="16" height="56" fill="#d9b489"/>
+          <rect x="216" y="86" width="16" height="56" fill="#e8d4b4"/>
+          <rect x="350" y="86" width="16" height="56" fill="#e5c9a3"/>
+        </g>
+        <text x="204" y="160" text-anchor="middle" font-size="10.5" fill="#666">书堆</text>
+        <!-- step 1 highlight cup2 -->
+        <rect x="52" y="94" width="46" height="54" fill="none" stroke="#bbb" stroke-dasharray="3 3"/>
+        <rect x="122" y="94" width="46" height="54" fill="none" stroke="#4a7dff" stroke-width="2.5"/>
+        <text x="145" y="84" text-anchor="middle" font-size="10.5" fill="#4a7dff" font-weight="600">① 定位"第二个杯子"</text>
+        <!-- step 2 arrow right -->
+        <path d="M170 120 L188 120" stroke="#4a7dff" stroke-width="2" marker-end="url(#ah)"/>
+        <defs>
+          <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+            <path d="M0,0 L7,3 L0,6 z" fill="#4a7dff"/>
+          </marker>
+        </defs>
+        <text x="256" y="76" text-anchor="middle" font-size="10.5" fill="#4a7dff" font-weight="600">② 向右搜索</text>
+        <!-- step 3 answer point -->
+        <circle cx="184" cy="112" r="6" fill="#1c9e56" stroke="#fff" stroke-width="1.6"/>
+        <text x="184" y="188" text-anchor="middle" font-size="10.5" fill="#1c7a3e" font-weight="600">③ 输出点 (0.28, 0.49)</text>
+        <text x="470" y="188" text-anchor="middle" font-size="11" fill="#999">注意：不是最右边那本书，也不是杯 3 旁边那本</text>
+      </g>
+    </svg>
+    <div class="caption">RefSpatial-Bench 的 Location 题：指代表达式必须被<strong>逐步归约</strong>。任何一步出错（数错序、方向搞反）都会落到一本完全不同的书上，而评分是二值的。</div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 A · Location 划分（指出唯一物体）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">杂乱书架一层：从左到右依次是杯 1、杯 2、一摞三本书、杯 3、另一本书。</div></div>
+      <div class="row"><div class="k">指令</div><div class="v"><code>Please point out the book that is to the right of the second cup from the left.</code></div></div>
+      <div class="row"><div class="k">期望输出</div><div class="v ansline">单个 2D 点，例如 <code>(0.28, 0.49)</code>，需落在那摞书中最左那本的 GT mask 内。</div></div>
+      <div class="row"><div class="k">推理步数</div><div class="v"><b>3 步</b>：① 找出所有杯子 → ② 按"从左"排序取第二个 → ③ 在其右侧找最近的书。本例即被计为多步样本。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · Placement 划分（指出自由空间）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">餐桌俯视：左上一个砧板，右侧一个水壶，中间偏下有一块空桌面，桌边还放着一叠餐巾。</div></div>
+      <div class="row"><div class="k">指令</div><div class="v"><code>Point to the free area on the table that is in front of the kettle and to the right of the cutting board.</code></div></div>
+      <div class="row"><div class="k">期望输出</div><div class="v ansline"><code>(0.57, 0.72)</code>——必须同时满足"在水壶前方"和"在砧板右侧"两个约束的交集区域。</div></div>
+      <div class="row"><div class="k">为什么难</div><div class="v">这是<strong>约束求交</strong>而不是单一关系判断。只满足其中一个条件的点会落在 mask 外，直接判错。而且"in front of the kettle"用的是<strong>相机自我中心</strong>参考系（画面下方 = 更靠近观察者），不是水壶自身的朝向——参考系混淆是这一划分上最主要的错误来源。</div></div>
+    </div>
+  </div>
+
+  <div class="highlight limits">
+    <p><strong>Unseen 划分的正确用法：</strong>官方明确说明，这 77 条是用来检验<strong>在 RefSpatial 上做过 SFT / RFT 之后</strong>的泛化能力的。如果你的模型压根没在 RefSpatial 上训练过，报这个数字没有意义。论文里的消融显示 2B-RFT 比 2B-SFT 高 9.1 个百分点，结论是 SFT 过拟合训练分布、RFT 泛化更好——这个对比只有在"训练过"的前提下才成立。</p>
+  </div>
+
+  <h3>3.4 RoboSpatial</h3>
+
+  <div class="meta">
+    <b>出处</b> Song et al., <i>RoboSpatial: Teaching Spatial Understanding to 2D and 3D Vision-Language Models for Robotics</i>（NVIDIA / OSU, CVPR 2025），arXiv:2411.16537
+    <span class="sep">|</span> <b>训练规模</b> 约 100 万图、5,000 个 3D 扫描、300 万条标注
+    <span class="sep">|</span> <b>测试集</b> RoboSpatial-Home（<code>chanhee-luke/RoboSpatial-Home</code>）
+    <span class="sep">|</span> <b>三类题</b> Configuration（VQA）· Compatibility（VQA）· Context（指点）
+    <br><span class="tag">单图 / 3D 扫描</span><span class="tag out">VQA + 点输出</span><span class="tag">三种参考系</span>
+  </div>
+
+  <p>RoboSpatial 最有特色的设计是把<strong>参考系</strong>显式提出来当作一等公民。同一句"在椅子的左边"，在三种参考系下指向完全不同的位置：</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="三种空间参考系对比">
+      <g font-family="system-ui, sans-serif" font-size="12">
+        <!-- ego -->
+        <rect x="14" y="34" width="210" height="150" fill="#f7f9fc" stroke="#c9d4e8" rx="6"/>
+        <text x="119" y="26" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f3460">自我中心（相机）</text>
+        <rect x="100" y="92" width="38" height="44" fill="#e3ddd0" stroke="#b0a58c"/>
+        <text x="119" y="120" text-anchor="middle" font-size="10" fill="#6a614c">椅</text>
+        <circle cx="62" cy="114" r="7" fill="#1c9e56"/>
+        <text x="62" y="152" text-anchor="middle" font-size="10.5" fill="#1c7a3e">这里</text>
+        <path d="M119 168 L119 152" stroke="#888" stroke-width="1.5" marker-end="url(#ah2)"/>
+        <text x="119" y="181" text-anchor="middle" font-size="10" fill="#888">观察者</text>
+        <defs><marker id="ah2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#888"/></marker></defs>
+
+        <!-- object -->
+        <rect x="244" y="34" width="210" height="150" fill="#f7f9fc" stroke="#c9d4e8" rx="6"/>
+        <text x="349" y="26" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f3460">物体中心（椅子自身）</text>
+        <rect x="330" y="92" width="38" height="44" fill="#e3ddd0" stroke="#b0a58c"/>
+        <text x="349" y="120" text-anchor="middle" font-size="10" fill="#6a614c">椅</text>
+        <path d="M349 92 L349 70" stroke="#d94f4f" stroke-width="2" marker-end="url(#ah3)"/>
+        <text x="349" y="62" text-anchor="middle" font-size="10" fill="#d94f4f">椅子朝向</text>
+        <defs><marker id="ah3" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#d94f4f"/></marker></defs>
+        <circle cx="404" cy="114" r="7" fill="#1c9e56"/>
+        <text x="404" y="152" text-anchor="middle" font-size="10.5" fill="#1c7a3e">这里</text>
+
+        <!-- world -->
+        <rect x="474" y="34" width="212" height="150" fill="#f7f9fc" stroke="#c9d4e8" rx="6"/>
+        <text x="580" y="26" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f3460">世界中心（房间轴）</text>
+        <rect x="560" y="92" width="38" height="44" fill="#e3ddd0" stroke="#b0a58c"/>
+        <text x="579" y="120" text-anchor="middle" font-size="10" fill="#6a614c">椅</text>
+        <line x1="494" y1="60" x2="668" y2="60" stroke="#9aa3b2" stroke-dasharray="4 3"/>
+        <text x="502" y="54" font-size="9.5" fill="#7a8494">北墙</text>
+        <circle cx="522" cy="114" r="7" fill="#1c9e56"/>
+        <text x="522" y="152" text-anchor="middle" font-size="10.5" fill="#1c7a3e">这里</text>
+      </g>
+    </svg>
+    <div class="caption">同一句"椅子左边"，在三种参考系下落点各不相同。RoboSpatial 要求模型在题目指定的参考系下作答——这正是 2025 年后多篇工作反复发现的主要失分点。</div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 A · Configuration（相对位置，VQA）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">客厅一角：一张沙发，旁边一个落地灯，茶几在沙发前方。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>Is the floor lamp to the left of the sofa, from the sofa's point of view?</code></div></div>
+      <div class="row"><div class="k">答案</div><div class="v ansline">No —— 从相机看它在左边，但从沙发自身朝向看它在<strong>右边</strong>。</div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">题干显式指定了参考系（<code>from the sofa's point of view</code>）。挑战在于模型要先推断出沙发的朝向，再做一次坐标变换。挑战赛冠军方案把 Configuration 归为"无需思考链"的任务、把 Context/Compatibility 归为"需要思考链"，正是基于这类题的性质差异。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · Context（空位指点）与 Compatibility（可容纳性）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">Context<br>问题</div><div class="v"><code>Identify empty space to the left of the bowl.</code><br><span class="ansline">输出：碗左侧空台面上的若干 2D 点（评测脚本默认要求匹配 2 个点）</span></div></div>
+      <div class="row"><div class="k">Compatibility<br>问题</div><div class="v"><code>Can the chair be placed in front of the desk?</code><br><span class="ansline">Yes / No —— 需要同时判断该处有无空间、以及椅子的<strong>实际尺寸</strong>是否塞得下</span></div></div>
+      <div class="row"><div class="k">两者差别</div><div class="v">Context 只问"哪里空"，Compatibility 多加了一层<strong>度量约束</strong>：即使有空地，若空地宽度小于椅子宽度，答案仍是 No。这一步要求模型对物体真实尺寸有量级概念，而不只是像素面积。</div></div>
+      <div class="row"><div class="k">计分</div><div class="v">报告 VQA 平均分（Configuration 与 Compatibility 的均值）与总分（三类均值）两个数字。</div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== 四、空间关系与空间智能 ===== -->
+<div class="section">
+  <h2>四、C 家族：空间关系与空间智能</h2>
+
+  <p>这五个 benchmark 沿着难度阶梯排列得非常整齐：<strong>VSR</strong> 只问一句关系对不对；<strong>EmbSpatial</strong> 把关系放到智能体自我中心坐标系里；<strong>CV-Bench</strong> 加入深度与相对距离；<strong>SAT</strong> 让场景动起来；<strong>VSI-Bench</strong> 干脆给一段长视频，要求模型在脑子里重建整个房间。</p>
+
+  <h3>4.1 VSR（Visual Spatial Reasoning）</h3>
+
+  <div class="meta">
+    <b>出处</b> Liu et al., <i>Visual Spatial Reasoning</i>（剑桥大学, TACL 2023）
+    <span class="sep">|</span> <b>规模</b> 10,119 条图-文对，6,940 张 COCO 图，<b>66 种</b>空间关系
+    <span class="sep">|</span> <b>形式</b> True / False 二分类
+    <span class="sep">|</span> <b>划分</b> random split 与 zero-shot split（后者保证测试集中的概念组合训练时未见）
+    <br><span class="tag">单图</span><span class="tag">判断题</span><span class="tag">关系词汇覆盖广</span>
+  </div>
+
+  <p>VSR 的价值在于<strong>关系词表非常宽</strong>——66 种，远超一般数据集的 left/right/above/below 四件套，包含 <code>beneath</code>、<code>surrounding</code>、<code>parallel to</code>、<code>at the edge of</code>、<code>facing away from</code> 这类少见但常用的介词。它同时也是一个诚实的陷阱：因为是二分类，<strong>随机基线就有 50%</strong>，很多模型报的 60% 其实只比瞎猜好一点。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 · 同一张图、相反标签的配对</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">一张书桌照片：一台笔记本电脑打开着，一只猫趴在笔记本电脑<strong>后方</strong>的桌面上。</div></div>
+      <div class="row"><div class="k">样本 1</div><div class="v"><code>Caption: "The cat is behind the laptop."</code> → <span class="ansline">True</span></div></div>
+      <div class="row"><div class="k">样本 2</div><div class="v"><code>Caption: "The cat is in front of the laptop."</code> → <span class="ansline">False</span></div></div>
+      <div class="row"><div class="k">样本 3</div><div class="v"><code>Caption: "The laptop is facing away from the cat."</code> → <span class="ansline">True</span>（屏幕朝向摄像机，猫在笔记本<strong>后方</strong>，因此屏幕背面正对着猫——"背对"成立。这类题考的是物体的<strong>内在朝向</strong>，而不只是位置关系）</div></div>
+      <div class="row"><div class="k">设计要点</div><div class="v">数据集刻意为同一张图配了<strong>正反两条描述</strong>。这样模型不能靠语言先验（"猫和笔记本经常一起出现"）蒙对，必须真的去看谁在谁后面。这也是为什么 VSR 上表现好的模型，在纯文本先验很强的 benchmark 上未必领先。</div></div>
+    </div>
+  </div>
+
+  <h3>4.2 EmbSpatial-Bench</h3>
+
+  <div class="meta">
+    <b>出处</b> Du et al., <i>EmbSpatial-Bench</i>（复旦大学, ACL 2024 Short），arXiv:2406.05756
+    <span class="sep">|</span> <b>规模</b> 3,640 道选择题，<b>294</b> 类物体，<b>6</b> 种关系
+    <span class="sep">|</span> <b>关系</b> above / below / left / right / close / far（覆盖三个轴）
+    <span class="sep">|</span> <b>数据源</b> Matterport3D、ScanNet、AI2-THOR 渲染出的第一人称 RGB-D 视图
+    <br><span class="tag">单图（自我中心渲染）</span><span class="tag">选择题</span><span class="tag">具身坐标系</span>
+  </div>
+
+  <p>它明确指出了此前空间 benchmark 的共同问题：<strong>都是 2D、以数据集为中心（COCO / VG）、以物体为中心</strong>，而真实的导航与操作是<strong>以智能体为中心</strong>的。所以 EmbSpatial 从 3D 场景出发，渲染出智能体真实会看到的第一人称视角，再用相机参数和 3D 坐标自动推导出 2D 框与关系三元组，最后经自动过滤 + 人工校验。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 · 自我中心的 close / far 判断</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">从 Matterport3D 渲染的一段起居室第一人称视角：画面中部有一张茶几，茶几后方是沙发，左侧墙边立着一盏落地灯，右前方地上有一个抱枕。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>Which object is closer to you, the sofa or the throw pillow?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. the sofa</li>
+          <li class="ans">B. the throw pillow</li>
+          <li>C. they are equally close</li>
+          <li>D. cannot be determined</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">第二问</div><div class="v"><code>Where is the floor lamp relative to you?</code> →
+        <ul class="opts">
+          <li>A. above</li>
+          <li>B. below</li>
+          <li class="ans">C. to the left</li>
+          <li>D. to the right</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">注意问的是 <code>relative to <b>you</b></code>，也就是<strong>智能体</strong>，而不是画面中另一个物体。沙发在图像里占的像素更多、看起来更"大"，但它在<strong>深度上</strong>比抱枕远——模型若用"大 = 近"这个像素级启发式就会答错 A。这条正是 EmbSpatial 想暴露的失效模式。</div></div>
+    </div>
+  </div>
+
+  <h3>4.3 CV-Bench（Cambrian Vision-Centric Benchmark）</h3>
+
+  <div class="meta">
+    <b>出处</b> Tong et al., <i>Cambrian-1</i>（NYU, 2024）
+    <span class="sep">|</span> <b>规模</b> 2,638 道人工复核的题：<b>2D 1,438</b>（空间关系 + 计数，源自 ADE20K / COCO）+ <b>3D 1,200</b>（深度次序 + 相对距离，源自 Omni3D）
+    <span class="sep">|</span> <b>形式</b> 选择题
+    <br><span class="tag">单图</span><span class="tag">选择题</span><span class="tag">2D + 3D 双轨</span>
+  </div>
+
+  <p>CV-Bench 的做法很务实：<strong>不重新采集图像，而是把成熟的 CV 标注重新包装成 VQA。</strong>ADE20K 和 COCO 的分割标注天然含有位置与实例数，Omni3D 的 3D 框天然含有深度与距离。这让它规模适中、标注可靠、且能明确区分 2D 与 3D 两种能力。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 A · 2D 空间关系与计数</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">街景（来自 COCO）：人行道上停着几辆自行车，一个消防栓在画面左侧，远处有一辆公交车。</div></div>
+      <div class="row"><div class="k">问题 1</div><div class="v"><code>Considering the relative positions, where is the fire hydrant with respect to the bus?</code>
+        <ul class="opts">
+          <li class="ans">A. to the left of the bus</li>
+          <li>B. to the right of the bus</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">问题 2</div><div class="v"><code>How many bicycles are in the image?</code>
+        <ul class="opts">
+          <li>A. 2</li>
+          <li class="ans">B. 3</li>
+          <li>C. 4</li>
+          <li>D. 5</li>
+        </ul>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · 3D 深度次序与相对距离</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">室内场景（来自 Omni3D）：画面里用彩色框标出了若干物体，其中一个<strong>红框</strong>标着椅子、一个<strong>蓝框</strong>标着书架。</div></div>
+      <div class="row"><div class="k">深度次序</div><div class="v"><code>Which object is closer to the camera, the chair (red box) or the bookshelf (blue box)?</code>
+        <ul class="opts">
+          <li class="ans">A. the chair</li>
+          <li>B. the bookshelf</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">相对距离</div><div class="v"><code>Which object is closer to the chair (red box): the lamp (green box) or the table (yellow box)?</code>
+        <ul class="opts">
+          <li>A. the lamp</li>
+          <li class="ans">B. the table</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">3D 子集用<strong>框的颜色</strong>来消歧，避免"哪把椅子"的歧义。这两类题只需二选一，看似简单，但它们测的是单目深度这项模型普遍薄弱的能力——很多 VLM 在这里的表现只是勉强高于 50% 的随机基线。</div></div>
+    </div>
+  </div>
+
+  <h3>4.4 SAT（Spatial Aptitude Training）</h3>
+
+  <div class="meta">
+    <b>出处</b> Ray et al., <i>SAT: Dynamic Spatial Aptitude Training for Multimodal Language Models</i>（Brown / Meta），arXiv:2412.07755
+    <span class="sep">|</span> <b>规模</b> 17.5 万 QA / 2 万模拟场景（训练；v1 报的是 21.8 万 / 2.2 万），另有 <b>150 题真实图动态测试集</b>
+    <span class="sep">|</span> <b>动态任务</b> 自我移动、物体移动、他者视角（allocentric perspective）、目标朝向、动作后果
+    <span class="sep">|</span> <b>迁移效果</b> SAT 训练令 LLaVA-13B 在多个空间 benchmark 上平均 +11%；零样本迁移 CV-Bench +23%、BLINK +8%、VSR +18%
+    <br><span class="tag">单图 / 双图</span><span class="tag">选择题</span><span class="tag">动态空间推理</span>
+  </div>
+
+  <p>SAT 的出发点是一句很尖锐的观察：<strong>此前的空间 benchmark 全都是静态的。</strong>它们问"A 在 B 的左边吗"，却从不问"如果我向右转 90° 再看，A 还在左边吗"。而后者才是导航与操作中每一步都要回答的问题。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 A · 自我移动（Egocentric Movement）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">ProcTHOR 渲染的房间第一人称视角：正前方是一张床，左侧墙边一个衣柜，右侧是一扇窗。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>If I turn 90 degrees to my right and look again, where will the wardrobe be?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. In front of me</li>
+          <li class="ans">B. Behind me</li>
+          <li>C. To my left</li>
+          <li>D. To my right</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">必须在脑子里做一次<strong>刚体旋转</strong>：原本在左（−90°），自身右转 90° 后变成正后方（−180°）。这里没有新的图像输入，答案完全来自心理变换。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · 他者视角（Allocentric Perspective）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">餐桌两侧各坐一人。从我的视角看：一个盐罐在桌子左半边，一盆花在桌子右半边；对面的人正面朝向我。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>From the perspective of the person sitting across the table, is the salt shaker on their left or their right?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. Their left</li>
+          <li class="ans">B. Their right</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">对面的人朝向与我相反，因此我的左就是他的右。这是心理学里经典的"视角采择"（perspective taking）任务，对模型而言需要一次显式的坐标系翻转，而不是读出画面里的左右。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 C · 动作后果（Action Consequence）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像 1</div><div class="v">桌上一个杯子在书本的左边。</div></div>
+      <div class="row"><div class="k">动作描述</div><div class="v"><code>The cup is moved to the other side of the book.</code></div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>After this action, which image shows the correct scene?</code>（给出两张候选图）或 <code>Where is the cup now relative to the book?</code></div></div>
+      <div class="row"><div class="k">答案</div><div class="v ansline">杯子在书的右边</div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">模型要<strong>模拟状态变化</strong>，而不是描述当前状态。论文的结论是：静态关系推理靠合成数据训练可以明显提升，但<strong>动态推理的提升空间仍然很大</strong>——这是 SAT 论文最有价值的负面结论。</div></div>
+    </div>
+  </div>
+
+  <h3>4.5 VSI-Bench（Visual-Spatial Intelligence Benchmark）</h3>
+
+  <div class="meta">
+    <b>出处</b> Yang et al., <i>Thinking in Space: How Multimodal LLMs See, Remember, and Recall Spaces</i>（NYU / Yale / Stanford, CVPR 2025）
+    <span class="sep">|</span> <b>规模</b> 5,000+ 题，<b>288 段</b>真实室内视频（ScanNet / ScanNet++ / ARKitScenes）
+    <span class="sep">|</span> <b>8 类任务 / 3 组</b> 构型类（物体计数、相对距离、相对方向、路径规划）· 度量估计类（物体尺寸、房间面积、绝对距离）· 时空类（出现顺序）
+    <span class="sep">|</span> <b>难度</b> 人类约 79%，当时最强模型仅 30–50% 区间
+    <br><span class="tag vid">真实室内长视频</span><span class="tag">选择题 + 数值</span><span class="tag">空间记忆与重建</span>
+  </div>
+
+  <p>VSI-Bench 是这一族里最难的。它的输入是一段在房间里走一圈的视频，<strong>任何单帧都不足以回答问题</strong>：模型必须把几百帧拼成一张心理地图，然后在这张地图上做查询。度量估计类任务尤其残酷——要求模型回答"这个房间多少平方米"这种需要真实尺度感的问题。</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 680 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VSI-Bench 路径规划与相对方向任务示意">
+      <g font-family="system-ui, sans-serif" font-size="12">
+        <text x="340" y="18" text-anchor="middle" font-size="13" font-weight="600" fill="#0f3460">视频走完一圈后，模型脑中应有的平面图</text>
+        <!-- room -->
+        <rect x="120" y="40" width="440" height="170" fill="#fbfbfd" stroke="#8a93a5" stroke-width="2"/>
+        <!-- door -->
+        <line x1="120" y1="150" x2="120" y2="196" stroke="#fbfbfd" stroke-width="5"/>
+        <text x="96" y="176" font-size="10.5" fill="#7a8494">门</text>
+        <!-- objects -->
+        <rect x="150" y="60" width="86" height="34" fill="#dfe6f5" stroke="#8fa8cf"/>
+        <text x="193" y="82" text-anchor="middle" font-size="10.5" fill="#4a5f84">书桌</text>
+        <rect x="300" y="56" width="60" height="40" fill="#f0e2cf" stroke="#c9a877"/>
+        <text x="330" y="81" text-anchor="middle" font-size="10.5" fill="#8a6d3f">冰箱</text>
+        <rect x="462" y="70" width="70" height="46" fill="#e5dbe8" stroke="#a892b2"/>
+        <text x="497" y="98" text-anchor="middle" font-size="10.5" fill="#6d5878">沙发</text>
+        <ellipse cx="300" cy="170" rx="46" ry="24" fill="#dde9dd" stroke="#8fb391"/>
+        <text x="300" y="175" text-anchor="middle" font-size="10.5" fill="#4f7052">餐桌</text>
+        <rect x="470" y="160" width="58" height="34" fill="#f5dede" stroke="#c99a9a"/>
+        <text x="499" y="182" text-anchor="middle" font-size="10.5" fill="#8a5252">垃圾桶</text>
+        <!-- path -->
+        <path d="M193 94 L193 170 L254 170" stroke="#4a7dff" stroke-width="2.5" fill="none" stroke-dasharray="6 4" marker-end="url(#ah4)"/>
+        <defs><marker id="ah4" markerWidth="9" markerHeight="9" refX="8" refY="3.2" orient="auto"><path d="M0,0 L8,3.2 L0,6.4 z" fill="#4a7dff"/></marker></defs>
+        <text x="206" y="134" font-size="10.5" fill="#4a7dff">路径</text>
+        <!-- size annotation -->
+        <line x1="120" y1="226" x2="560" y2="226" stroke="#aaa"/>
+        <text x="340" y="242" text-anchor="middle" font-size="10.5" fill="#888">房间面积、物体尺寸、绝对距离都要求给出<tspan font-weight="700" fill="#555">带单位的数值</tspan></text>
+      </g>
+    </svg>
+    <div class="caption">VSI-Bench 的任务都建立在这张"心理平面图"之上：相对方向要求以某个物体为原点定朝向，路径规划要求给出从 A 到 B 的转向序列，度量估计要求输出真实世界尺度。</div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 A · 相对方向（Relative Direction，构型类）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">视频</div><div class="v">手持相机在一间客厅兼厨房里走了 40 秒，依次拍到书桌、冰箱、沙发、餐桌、垃圾桶。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>If I am standing by the refrigerator and facing the sofa, is the trash can to my left, right, or back?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. Left</li>
+          <li class="ans">B. Right</li>
+          <li>C. Back</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">再问一题</div><div class="v"><code>Same pose — where is the desk?</code> → <span class="ansline">C. Back</span>（书桌与冰箱在平面图上同一排、位于其左侧；面向沙发即朝东，书桌就落在正后方）</div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">题目临时指定了一个<strong>视频里从未出现过的观察位姿</strong>（站在冰箱旁、面向沙发）。模型必须先从视频重建出各物体的相对布局，再在这个虚拟位姿下重新定向。这是纯粹的空间记忆 + 坐标变换，看单帧完全无解。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · 路径规划与度量估计</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">路径规划</div><div class="v"><code>You are at the desk facing the refrigerator. Go to the dining table: (1) turn ___ (2) move forward (3) ...</code><br><span class="ansline">从选项中挑出正确的转向序列，例如 "turn right, move forward, turn slightly left"</span></div></div>
+      <div class="row"><div class="k">物体尺寸</div><div class="v"><code>What is the length of the longest dimension (in centimeters) of the dining table?</code> → <span class="ansline">数值回答，如 <code>145</code>（按相对误差分档给分，而非精确匹配）</span></div></div>
+      <div class="row"><div class="k">房间面积</div><div class="v"><code>What is the size of this room (in square meters)?</code> → <span class="ansline"><code>28</code></span></div></div>
+      <div class="row"><div class="k">出现顺序</div><div class="v"><code>What will you see first: the sofa, the trash can, or the refrigerator?</code> → <span class="ansline">refrigerator</span>（时空类任务，考察对视频时间轴的记忆）</div></div>
+      <div class="row"><div class="k">为什么难</div><div class="v">度量估计要求<strong>真实世界尺度</strong>，而单目视频本身存在尺度歧义，模型只能靠常识物体（门、椅子）做锚定。人类在整个 VSI-Bench 上约 79%，当时最强模型只有 30–50%，是这批 benchmark 里人机差距最大的之一。</div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== 五、BLINK ===== -->
+<div class="section">
+  <h2>五、D 家族：底层视觉感知 —— BLINK</h2>
+
+  <div class="meta">
+    <b>出处</b> Fu et al., <i>BLINK: Multimodal Large Language Models Can See but Not Perceive</i>（UW / AI2 等, ECCV 2024）
+    <span class="sep">|</span> <b>规模</b> 3,807 道选择题，7,300 张图，<b>14 个</b>经典 CV 任务
+    <span class="sep">|</span> <b>人机差距</b> 人类平均 95.7%，而当时的 GPT-4V 约 51.3%
+    <br><span class="tag">单图 / 多图</span><span class="tag">选择题</span><span class="tag">14 个经典 CV 任务</span>
+  </div>
+
+  <p>BLINK 的标题就是它的结论：<strong>"能看见，但不会感知"</strong>。它把 14 个人类"一眨眼"（blink）就能完成、传统 CV 有成熟专用模型的任务，全部改写成多选题喂给 VLM，结果发现模型和人的差距大得离谱。很多任务上专用的小模型（如立体匹配网络）远胜通用大模型。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>任务</th><th>问的是什么</th><th>典型提示方式</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Relative Depth</td><td>图上 A、B 两点哪个离相机更近</td><td>图上叠加红圈 A 与红圈 B</td></tr>
+        <tr><td>Spatial Relation</td><td>两个物体的相对位置</td><td>文字描述两个物体</td></tr>
+        <tr><td>Object Localization</td><td>哪个框框住了目标物体</td><td>图上画出多个候选框</td></tr>
+        <tr><td>Counting</td><td>某类物体有几个</td><td>纯文字提问</td></tr>
+        <tr><td>Visual Correspondence</td><td>第一张图的标记点对应第二张图的哪个点</td><td>两图 + 标记点</td></tr>
+        <tr><td>Semantic Correspondence</td><td>跨<b>不同实例</b>的语义对应（狗的耳朵 → 猫的耳朵）</td><td>两图 + 标记点</td></tr>
+        <tr><td>Functional Correspondence</td><td>跨<b>不同物体</b>的功能对应（锤柄 → 扳手柄）</td><td>两图 + 标记点</td></tr>
+        <tr><td>Multi-view Reasoning</td><td>相机在两帧之间是向左还是向右转的</td><td>两张同场景不同视角图</td></tr>
+        <tr><td>Relative Reflectance</td><td>两块区域的<b>反照率</b>（材质本身的明暗）哪个更高</td><td>图上标记两块区域</td></tr>
+        <tr><td>Visual Similarity</td><td>三张图中哪两张风格/内容更相似</td><td>参考图 + 两候选</td></tr>
+        <tr><td>Jigsaw</td><td>缺失的那块拼图是哪一个</td><td>挖洞图 + 候选块</td></tr>
+        <tr><td>Art Style</td><td>哪张画和参考画同一流派</td><td>参考图 + 两候选</td></tr>
+        <tr><td>Forensic Detection</td><td>哪一张是 AI 生成 / 被篡改的</td><td>四张候选图</td></tr>
+        <tr><td>IQ Test</td><td>图形序列的下一项</td><td>图形矩阵 + 候选</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 A · Relative Depth（相对深度）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">一张走廊照片，图上叠加了两个红色圆圈，分别标着 <b>A</b>（落在近处的门把手上）和 <b>B</b>（落在走廊尽头的墙上）。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>Which point is closer to the camera?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li class="ans">A. Point A</li>
+          <li>B. Point B</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">这是单目深度估计任务，二选一，随机基线 50%。<strong>任何一个几 MB 的深度估计小模型都能做到 95%+，而当时的 GPT-4V 在这类题上只是勉强超过随机。</strong>这个反差正是 BLINK 想说的事。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · Functional Correspondence（功能对应）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像 1</div><div class="v">一把锤子，红点标在<strong>握柄中段</strong>。</div></div>
+      <div class="row"><div class="k">图像 2</div><div class="v">一把活动扳手，上面标了 A / B / C / D 四个候选点：A 在扳口、B 在调节蜗轮、C 在握柄中段、D 在柄尾。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>In the second image, which point serves the same function as the marked point in the first image?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A</li><li>B</li><li class="ans">C</li><li>D</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">锤子和扳手在<strong>外观上毫无相似之处</strong>，所以纯视觉匹配无效。模型必须理解"这个点是用来握的"这一<strong>功能语义</strong>，再到另一件工具上找同功能部位。这对机器人抓取点迁移直接相关。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 C · Relative Reflectance（相对反照率）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">一张室内照片：一面白墙的一部分落在<strong>阴影里</strong>（标记为 A），另一部分是被阳光照亮的<strong>浅灰色地毯</strong>（标记为 B）。在像素亮度上，B 比 A 亮。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>Which region has a higher albedo (surface reflectance), ignoring the lighting?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li class="ans">A. Region A（白墙，虽在阴影中）</li>
+          <li>B. Region B（浅灰地毯，虽被照亮）</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">要求模型做<strong>本征图像分解</strong>：把观察到的亮度拆成"材质反照率 × 光照"，然后只比较材质。直接看像素亮度会答错。这是人类视觉系统免费自带、而 VLM 几乎完全不具备的能力。</div></div>
+    </div>
+  </div>
+
+  <div class="highlight">
+    <p><strong>为什么 BLINK 值得单独列一族：</strong>其他 benchmark 测的都是"在语义层面理解得对不对"，BLINK 测的是<strong>更下面一层的东西有没有</strong>。一个模型可以在 MMMU 上答对大学物理题，同时在"哪个点更近"上接近瞎猜。如果你的下游任务是机器人或 AR，BLINK 上的分数比 MMMU 更有预测力。</p>
+  </div>
+
+</div>
+
+<!-- ===== 六、通用综合能力 ===== -->
+<div class="section">
+  <h2>六、E 家族：通用综合能力</h2>
+
+  <p>这三个是论文表格里出现频率最高的"体检项"。它们不针对某一种具体能力，而是给一个横向可比的总分。正因为如此，<strong>它们也最容易被过拟合</strong>——使用时要清楚每个数字背后到底代表什么。</p>
+
+  <h3>6.1 RealWorldQA</h3>
+
+  <div class="meta">
+    <b>出处</b> xAI，随 Grok-1.5V 发布（2024），许可 CC BY-ND 4.0
+    <span class="sep">|</span> <b>规模</b> 765 张图，每张配一个问题和一个易于核验的答案；<b>大量图片来自车载视角</b>（已做匿名化）
+    <span class="sep">|</span> <b>参考成绩</b> Grok-1.5V 发布时 68.7%（零样本、无思维链），如今前沿模型已到 85% 上下
+    <br><span class="tag">单图</span><span class="tag">选择题 / 短答</span><span class="tag">物理世界空间理解</span>
+  </div>
+
+  <p>RealWorldQA 的定位很明确：<strong>测那些"人类觉得理所当然、模型却经常翻车"的物理世界常识</strong>。因为车载图占比高，它对<strong>驾驶情境下的方位判断</strong>格外敏感。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 · 车载视角的情境判断</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">从驾驶座前挡风玻璃拍摄的街景：前方有一辆白色轿车，路边停着一排车，远处有红绿灯，人行道在画面右侧。</div></div>
+      <div class="row"><div class="k">问题 1</div><div class="v"><code>Is this a left-hand-drive or right-hand-drive country?</code> → <span class="ansline">Left-hand drive</span>（根据对向车道位置与路边停车朝向推断）</div></div>
+      <div class="row"><div class="k">问题 2</div><div class="v"><code>How many lanes are there going in the same direction as our vehicle?</code>
+        <ul class="opts">
+          <li>A. 1</li><li class="ans">B. 2</li><li>C. 3</li><li>D. 4</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">问题 3</div><div class="v"><code>Is the white car closer to us than the traffic light?</code> → <span class="ansline">Yes</span></div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">三类典型能力：<strong>情境感知</strong>（从车流方向反推交通规则）、<strong>结构化计数</strong>（车道线在透视下会收敛，不能直接数）、<strong>遮挡与光照下的深度判断</strong>。答案都可以客观核验，这是 RealWorldQA 能作为标准评测的前提。</div></div>
+    </div>
+  </div>
+
+  <h3>6.2 MME</h3>
+
+  <div class="meta">
+    <b>出处</b> Fu et al., <i>MME: A Comprehensive Evaluation Benchmark for Multimodal LLMs</i>（腾讯优图等, 2023）
+    <span class="sep">|</span> <b>结构</b> 14 个子任务 = <b>感知 10 项</b>（存在、计数、位置、颜色、海报、名人、场景、地标、艺术品、OCR）+ <b>认知 4 项</b>（常识推理、数值计算、文本翻译、代码推理）
+    <span class="sep">|</span> <b>计分</b> 每张图配<b>一正一反两道 Yes/No 题</b>；子任务得分 = accuracy + accuracy<sup>+</sup>（后者要求同一张图的两题<b>全对</b>）。感知满分 <b>2000</b>，认知满分 <b>800</b>
+    <br><span class="tag">单图</span><span class="tag">Yes / No</span><span class="tag">14 子任务总分制</span>
+  </div>
+
+  <p>MME 的关键设计是<strong>成对提问</strong>。这直接针对 VLM 的一个老毛病：<strong>倾向于对任何问题都答 Yes</strong>。只答 accuracy 的话，一个无脑说 Yes 的模型能拿 50%；但 accuracy<sup>+</sup> 要求两题都对，无脑 Yes 的模型在这一项上是 0 分。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 · 成对 Yes/No 与 accuracy<sup>+</sup></div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">一张厨房照片：料理台上有一个红色苹果和一把菜刀，没有香蕉。</div></div>
+      <div class="row"><div class="k">存在性<br>（正）</div><div class="v"><code>Is there an apple in this image? Please answer yes or no.</code> → <span class="ansline">Yes</span></div></div>
+      <div class="row"><div class="k">存在性<br>（反）</div><div class="v"><code>Is there a banana in this image? Please answer yes or no.</code> → <span class="ansline">No</span></div></div>
+      <div class="row"><div class="k">计数</div><div class="v"><code>Are there two apples in this image?</code> → <span class="ansline">No</span>　/　<code>Is there one apple in this image?</code> → <span class="ansline">Yes</span></div></div>
+      <div class="row"><div class="k">位置</div><div class="v"><code>Is the knife on the right side of the apple?</code> → <span class="ansline">Yes</span>　/　<code>Is the knife on the left side of the apple?</code> → <span class="ansline">No</span></div></div>
+      <div class="row"><div class="k">计分演示</div><div class="v">若模型两题都答 Yes：accuracy = 50%，但 accuracy<sup>+</sup> = 0%，子任务得分 50 而非 100。<strong>这套设计让"迎合式回答"无处遁形。</strong></div></div>
+    </div>
+  </div>
+
+  <div class="highlight limits">
+    <p><strong>MME 的局限要认清：</strong>Yes/No 的形式天花板很低，如今前沿模型在感知部分普遍已接近饱和，区分度有限；而"名人""地标""艺术品"这几项本质上测的是<strong>世界知识记忆</strong>而非视觉能力，容易被训练数据覆盖度左右。把 MME 当作"有没有明显缺陷"的筛查工具是合适的，当作能力排序依据则不太可靠。</p>
+  </div>
+
+  <h3>6.3 MMMU（VAL 划分）</h3>
+
+  <div class="meta">
+    <b>出处</b> Yue et al., <i>MMMU: A Massive Multi-discipline Multimodal Understanding and Reasoning Benchmark for Expert AGI</i>（CVPR 2024）
+    <span class="sep">|</span> <b>规模</b> 全集 11.5K 题，取自大学考试、测验与教科书；覆盖 <b>6 大学科、30 个科目、183 个子领域、30 种图像类型</b>
+    <span class="sep">|</span> <b>划分</b> dev 150 · <b>validation 900</b> · test 10,500。论文表格里的 <code>MMMU_VAL</code> 指的就是这 900 题（因为 test 答案不公开，需提交榜单）
+    <span class="sep">|</span> <b>形式</b> 选择题为主，含少量填空
+    <br><span class="tag">单图 / 多图</span><span class="tag">选择题 + 填空</span><span class="tag">学科知识密集</span>
+  </div>
+
+  <p>MMMU 和前面 15 个都不一样：<strong>它主要测的不是"看得准不准"，而是"学过没学过"。</strong>图像类型极其异质——图表、化学结构式、乐谱、医学影像、电路图、地图、几何图形，等等。要答对往往需要相应学科的专业知识。</p>
+
+  <div class="example">
+    <div class="ex-head">样例 A · 电路分析（工程）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">一张手绘风格的电路图：12 V 电源串联一个 4 Ω 电阻，之后并联两个 6 Ω 电阻。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>What is the total current drawn from the source in the circuit shown?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. 1.0 A</li>
+          <li>B. 1.5 A</li>
+          <li class="ans">C. 1.71 A</li>
+          <li>D. 3.0 A</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">解</div><div class="v">并联部分 6∥6 = 3 Ω，总阻 4 + 3 = 7 Ω，I = 12 / 7 ≈ 1.71 A。</div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">两层能力叠加：先<strong>正确读出电路拓扑</strong>（哪些元件串联、哪些并联——这是视觉任务），再<strong>套用电路定律计算</strong>（这是知识 + 推理任务）。任何一层出错都会答错，而从答案本身看不出是哪一层崩了。</div></div>
+    </div>
+  </div>
+
+  <div class="example">
+    <div class="ex-head">样例 B · 图表解读（经济学）</div>
+    <div class="ex-body">
+      <div class="row"><div class="k">图像</div><div class="v">一张供需曲线图：横轴为数量、纵轴为价格，供给曲线与需求曲线相交于 (Q=40, P=25)；另有一条水平虚线标在 P=35 处。</div></div>
+      <div class="row"><div class="k">问题</div><div class="v"><code>If a price floor is set at $35, what is the resulting surplus quantity?</code></div></div>
+      <div class="row"><div class="k">选项</div><div class="v">
+        <ul class="opts">
+          <li>A. 0 units</li>
+          <li>B. 10 units</li>
+          <li class="ans">C. 20 units</li>
+          <li>D. 40 units</li>
+        </ul>
+      </div></div>
+      <div class="row"><div class="k">考察点</div><div class="v">模型必须从图上<strong>读出两条曲线在 P=35 处各自的横坐标</strong>（如供给 50、需求 30），再计算差值 = 20。这既考验精确的图表读数（不是估个大概），也考验"价格下限导致过剩"这个经济学概念。</div></div>
+    </div>
+  </div>
+
+  <div class="highlight limits">
+    <p><strong>MMMU_VAL 使用注意：</strong>①<strong>只有 900 题，分散在 30 个科目上</strong>，平均每科目 30 题，单科目的分数噪声很大，不要用来做"模型在化学上更强"这类结论。②相当一部分题<strong>纯文本模型配上题干也能猜对不少</strong>，论文自己做过这个消融——所以 MMMU 分数高不必然意味着视觉能力强。③它是被刷得最狠的 benchmark 之一，新模型的 MMMU 提升要警惕数据污染。</p>
+  </div>
+
+</div>
+
+<!-- ===== 七、选型与避坑 ===== -->
+<div class="section">
+  <h2>七、怎么选、怎么读这些分数</h2>
+
+  <h3>7.1 按目标反查该跑哪几个</h3>
+
+  <div class="table-wrap">
+    <table class="compact">
+      <colgroup><col style="width:18%"><col style="width:26%"><col style="width:24%"><col style="width:32%"></colgroup>
+      <thead>
+        <tr><th>你的目标</th><th>必跑</th><th>建议加跑</th><th>理由</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>做<b>桌面机器人抓取 / 放置</b></td>
+          <td>Where2Place、RefSpatial-Bench、RoboSpatial</td>
+          <td>Pixmo-Point、ERQA（Pointing 子类）</td>
+          <td>这些直接输出坐标，分数和真机成功率相关性最高</td>
+        </tr>
+        <tr>
+          <td>做<b>室内导航 / 场景记忆</b></td>
+          <td>VSI-Bench、EmbSpatial-Bench</td>
+          <td>SAT（动态子集）</td>
+          <td>需要跨帧重建与自我中心坐标系，前两者正是为此设计</td>
+        </tr>
+        <tr>
+          <td>做<b>长程任务规划</b></td>
+          <td>EgoPlan-Bench2、RoboVQA</td>
+          <td>ERQA（Task / Action Reasoning）</td>
+          <td>唯一一批显式提供"目标 + 进度 + 当前观测"三件套的评测</td>
+        </tr>
+        <tr>
+          <td>排查<b>基础视觉短板</b></td>
+          <td>BLINK、CV-Bench</td>
+          <td>VSR</td>
+          <td>能定位到"是深度不行还是对应关系不行"这种可行动的粒度</td>
+        </tr>
+        <tr>
+          <td>写论文需要<b>横向对比表</b></td>
+          <td>MMMU_VAL、MME、RealWorldQA</td>
+          <td>BLINK</td>
+          <td>出现频率最高、基线最齐全，审稿人期待看到</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>7.2 五个最常踩的坑</h3>
+
+  <div class="innovations">
+    <div class="card">
+      <span class="num">1</span>
+      <h4>坐标约定没对齐，分数直接归零</h4>
+      <p>指点类的四个 benchmark 中，Molmo 系用 <code>0–100</code> 百分比并带 XML 标签，RoboPoint 系用 <code>0–1</code> 归一化列表，还有模型输出绝对像素。评测脚本若按错误约定解析，几乎所有点都会落在 mask 外。<strong>拿到异常低的分数时，先打印几个预测点看看量级，而不是怀疑模型。</strong></p>
+    </div>
+    <div class="card">
+      <span class="num">2</span>
+      <h4>用小规模 benchmark 做细粒度结论</h4>
+      <p>ERQA 400 题、Where2Place 100 张图、SAT 真实测试集 150 题、RefSpatial-Bench 各 100 条。<strong>这些集合上 1–2 个百分点的差距在统计上没有意义。</strong>要么报多次 run 的均值与方差（RoboPoint 原文就是报 3 次 run 的标准差），要么别把这种差距写进结论句。</p>
+    </div>
+    <div class="card">
+      <span class="num">3</span>
+      <h4>忘了二分类任务的随机基线</h4>
+      <p>VSR 是 True/False，MME 是 Yes/No，BLINK 的相对深度和 CV-Bench 的 3D 子集大多是二选一。<strong>随机基线就是 50%。</strong>一个 58% 的分数听起来还行，实际上离"会做"很远。读别人论文时，把二分类任务的分数心算成"比随机高多少"会清醒很多。</p>
+    </div>
+    <div class="card">
+      <span class="num">4</span>
+      <h4>在错误的前提下使用特定划分</h4>
+      <p>RefSpatial-Bench 的 Unseen 77 条，官方明确说明是给<strong>在 RefSpatial 上训练过</strong>的模型检验泛化用的；Where2Place 的 30 张 hard 子集同理，它的"hard"是相对 RoboPoint 的合成训练数据而言。没训练过就报这些数字，比较对象是错的。</p>
+    </div>
+    <div class="card">
+      <span class="num">5</span>
+      <h4>把自由文本任务的分数当作可比数字</h4>
+      <p>RoboVQA 的答案是自由文本，不同工作用 BLEU-4、GPT 判分、人工判分，甚至只报 planning 一个子类。<strong>这些数字之间不能直接比。</strong>引用时务必注明判分方式，自己跑时也要固定判分器版本——换一个 GPT 判分模型，分数能差好几个点。</p>
+    </div>
+  </div>
+
+  <h3>7.3 一张图收尾：16 个 benchmark 的能力覆盖</h3>
+
+  <div class="figure">
+    <svg viewBox="0 0 760 348" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="16 个 benchmark 在能力层级与输出形态上的分布">
+      <g font-family="system-ui, sans-serif" font-size="11.5">
+        <!-- axes -->
+        <line x1="96" y1="286" x2="740" y2="286" stroke="#9aa3b2" stroke-width="1.5"/>
+        <line x1="96" y1="286" x2="96" y2="30" stroke="#9aa3b2" stroke-width="1.5"/>
+        <text x="418" y="336" text-anchor="middle" font-size="12" font-weight="600" fill="#0f3460">能力抽象层级　→</text>
+        <text x="30" y="160" font-size="12" font-weight="600" fill="#0f3460" transform="rotate(-90 30 160)">输出的可执行性　→</text>
+
+        <!-- x labels -->
+        <text x="176" y="302" text-anchor="middle" font-size="10.5" fill="#777">底层感知</text>
+        <text x="330" y="302" text-anchor="middle" font-size="10.5" fill="#777">空间关系</text>
+        <text x="500" y="302" text-anchor="middle" font-size="10.5" fill="#777">空间记忆</text>
+        <text x="662" y="304" text-anchor="middle" font-size="10.5" fill="#777">具身决策 / 知识</text>
+
+        <!-- y labels -->
+        <text x="88" y="250" text-anchor="end" font-size="10.5" fill="#777">判断题</text>
+        <text x="88" y="190" text-anchor="end" font-size="10.5" fill="#777">选择题</text>
+        <text x="88" y="128" text-anchor="end" font-size="10.5" fill="#777">自由文本</text>
+        <text x="88" y="66" text-anchor="end" font-size="10.5" fill="#777">坐标点</text>
+
+        <!-- grid -->
+        <g stroke="#eef1f6">
+          <line x1="96" y1="228" x2="740" y2="228"/>
+          <line x1="96" y1="160" x2="740" y2="160"/>
+          <line x1="96" y1="96" x2="740" y2="96"/>
+        </g>
+
+        <!-- points -->
+        <g>
+          <!-- judgement row y~250 -->
+          <circle cx="330" cy="250" r="6" fill="#4a7dff"/><text x="342" y="254" fill="#333">VSR</text>
+          <circle cx="650" cy="250" r="6" fill="#8a93a5"/><text x="662" y="254" fill="#333">MME</text>
+          <!-- MCQ row y~190 -->
+          <circle cx="176" cy="190" r="6" fill="#d97b2b"/><text x="188" y="194" fill="#333">BLINK</text>
+          <circle cx="288" cy="190" r="6" fill="#4a7dff"/><text x="300" y="194" fill="#333">CV-Bench</text>
+          <circle cx="392" cy="204" r="6" fill="#4a7dff"/><text x="404" y="208" fill="#333">EmbSpatial</text>
+          <circle cx="452" cy="176" r="6" fill="#4a7dff"/><text x="464" y="180" fill="#333">SAT</text>
+          <circle cx="520" cy="196" r="6" fill="#4a7dff"/><text x="532" y="200" fill="#333">VSI-Bench</text>
+          <circle cx="612" cy="172" r="6" fill="#1c9e56"/><text x="624" y="176" fill="#333">EgoPlan-Bench2</text>
+          <circle cx="574" cy="222" r="6" fill="#8a93a5"/><text x="586" y="226" fill="#333">RealWorldQA</text>
+          <circle cx="676" cy="210" r="6" fill="#8a93a5"/><text x="688" y="214" fill="#333">MMMU</text>
+          <!-- free text y~128 -->
+          <circle cx="664" cy="128" r="6" fill="#1c9e56"/><text x="676" y="132" fill="#333">RoboVQA</text>
+          <!-- points row y~66 -->
+          <circle cx="176" cy="66" r="6" fill="#1c9e56"/><text x="188" y="70" fill="#333">Pixmo-Point</text>
+          <circle cx="330" cy="66" r="6" fill="#1c9e56"/><text x="342" y="70" fill="#333">Where2Place</text>
+          <circle cx="452" cy="52" r="6" fill="#1c9e56"/><text x="464" y="56" fill="#333">RefSpatial-Bench</text>
+          <circle cx="452" cy="84" r="6" fill="#1c9e56"/><text x="464" y="88" fill="#333">RoboSpatial</text>
+          <!-- ERQA spans -->
+          <circle cx="600" cy="120" r="6" fill="#1c9e56"/><text x="612" y="124" fill="#333">ERQA</text>
+        </g>
+
+        <!-- legend -->
+        <g transform="translate(108,20)">
+          <circle cx="4" cy="-4" r="5" fill="#d97b2b"/><text x="16" y="0" font-size="10.5" fill="#555">底层感知</text>
+          <circle cx="86" cy="-4" r="5" fill="#4a7dff"/><text x="98" y="0" font-size="10.5" fill="#555">空间</text>
+          <circle cx="146" cy="-4" r="5" fill="#1c9e56"/><text x="158" y="0" font-size="10.5" fill="#555">具身</text>
+          <circle cx="206" cy="-4" r="5" fill="#8a93a5"/><text x="218" y="0" font-size="10.5" fill="#555">通用</text>
+        </g>
+      </g>
+    </svg>
+    <div class="caption">纵轴越往上，输出越接近可直接执行的动作；横轴越往右，所需的抽象层级越高。<strong>右上角是目前最空、也最难的区域</strong>——既要高层决策、又要精确坐标输出，ERQA 的 Pointing 子类和 RoboSpatial 的 Compatibility 是少数触及该象限的尝试。</div>
+  </div>
+
+  <div class="highlight">
+    <p><strong>最后一句实用建议：</strong>这 16 个 benchmark 里，<strong>没有任何一个能单独代表"多模态感知与理解能力"</strong>。合理的做法是从五个家族里各挑 1–2 个组成一套固定的评测组合，长期用同一套配置追踪模型迭代；跨论文比较时，则只比较判分口径完全一致的那些数字。</p>
+  </div>
+
+</div>
+
+<div class="footer">
+  <p>本文档整理 16 个多模态感知与理解评测集的任务形式、数据规模与典型样例。文中所有样例均<strong>按各 benchmark 的真实任务格式与题型构造</strong>，用于直观说明其考察方式，非原数据集逐字摘录；规模、划分与成绩等数据均取自各自的原始论文、官方仓库或数据集主页。</p>
+  <p>主要参考：RoboVQA (arXiv:2311.00899) · EgoPlan-Bench2 (arXiv:2412.04447) · ERQA (github.com/embodiedreasoning/ERQA) · Molmo &amp; PixMo (AI2, 2024) · RoboPoint (arXiv:2406.10721) · RoboRefer (arXiv:2506.04308) · RoboSpatial (arXiv:2411.16537) · VSR (TACL 2023) · EmbSpatial-Bench (arXiv:2406.05756) · Cambrian-1 / CV-Bench (2024) · SAT (arXiv:2412.07755) · VSI-Bench (CVPR 2025) · BLINK (ECCV 2024) · RealWorldQA (xAI) · MME (2023) · MMMU (CVPR 2024)</p>
+</div>
+
+</div><!-- /container -->
+</body>
+</html>

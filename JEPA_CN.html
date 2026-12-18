@@ -1,0 +1,157 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JEPA 详解｜从图像表征到机器人规划</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:32px}body{margin:0;background:#f8f8f4;color:#172f38;font:17px/1.88 system-ui,"Noto Sans CJK SC",sans-serif;--green:#007464;--blue:#4362ac;--sand:#f5e7d8;--line:#d7dfdc}a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}#progress{height:3px;position:fixed;top:0;background:#ed9255;z-index:5}main{max-width:1240px;margin:auto;display:grid;grid-template-columns:230px minmax(0,880px);gap:5%;padding:0 32px}nav{position:sticky;top:0;height:100vh;overflow:auto;padding:54px 0;font-size:14px}nav b{font-size:25px;letter-spacing:2px}nav a{display:block;padding:9px 8px;border-left:2px solid var(--line);color:#4c6067}nav a.active{color:var(--green);border-color:var(--green);background:#e6f1eb;font-weight:700}nav small{display:block;margin:12px 0 24px}nav button{margin-top:24px}article{min-width:0;padding-bottom:70px}header{padding:55px 0 0}h1,h2,h3{line-height:1.4;letter-spacing:-.025em}h1{font-size:clamp(30px,4vw,47px);margin:12px 0}h1 span{display:block;color:var(--green);font:800 clamp(60px,8vw,96px)/1.12 system-ui;letter-spacing:-.06em}h2{font-size:clamp(24px,3vw,32px);margin:0 0 22px}h3{font-size:21px;margin:32px 0 12px}section{border-top:1px solid #bccbc5;margin-top:54px;padding-top:32px}em,.tag{font:700 13px/1.6 system-ui;letter-spacing:.1em;color:var(--green)}em{display:block;margin-bottom:10px}p{margin:12px 0}strong{color:#075f53}small,figcaption,.muted{color:#50656a;font-size:14px;line-height:1.7}figure{margin:26px 0;padding:24px;background:white;border:1px solid var(--line);border-radius:15px}figcaption{margin-top:16px}button{font:inherit;font-size:14px;cursor:pointer;border-radius:7px;background:white;padding:6px 13px;border:1px solid #b9cbc4;color:#20443c}button[aria-pressed=true],button:hover{background:#006b5e;color:white}button:focus-visible,a:focus-visible{outline:3px solid #eb9456}.buttons{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center}#scene{display:block;width:100%;max-width:365px;border-radius:9px;margin:auto}.stat{font-size:28px;font-weight:750;color:var(--green);font-variant-numeric:tabular-nums}.note{margin:22px 0;background:#e6f1eb;border-left:4px solid var(--green);padding:15px 20px}.math,pre{padding:18px 22px;border-radius:9px;overflow:auto;line-height:1.7}.math{background:#edf0f6;text-align:center;font:19px/1.9 Georgia,serif;white-space:nowrap}pre{background:#122e36;color:#e5f5ef;font:14px/1.8 monospace}sub,sup{font-size:.72em;line-height:0}.wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.7;min-width:580px}th,td{padding:12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#e5ede9}td:first-child{font-weight:650}tr:last-child td{border-bottom:0}.flow{display:flex;align-items:stretch;gap:8px;margin:12px 0;font-size:15px;text-align:center}.flow div{display:grid;align-content:center;flex:1;border-radius:8px;padding:13px 6px;background:#e5f3ed;color:#075f53}.flow i{align-self:center;font:22px system-ui;color:#7c8e92}.teacher div{background:#e9edfa;color:#334e95}.flow .warm{background:var(--sand);color:#8a451f}.flow .dark{background:#163941;color:#fff}.flow small{color:inherit;font-size:13px}.bar{display:grid;grid-template-columns:130px 1fr 58px;gap:10px;font-size:14px;margin:10px 0;align-items:center;font-variant-numeric:tabular-nums}.bar span{height:19px;background:#eff2f1;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green);width:var(--w)}.bar.alt i{background:#7388b3}.chart{margin:16px 0}#refs li{font-size:15px;margin:12px 0;overflow-wrap:anywhere}li{margin:7px 0}#refs ol{padding-left:22px}summary{cursor:pointer;color:var(--green);font-weight:bold}details{border-bottom:1px solid var(--line);padding:14px 0}.k{display:inline-block;width:11px;height:11px;margin:0 4px;border-radius:2px}input{width:100%;accent-color:var(--green)}.wide{display:block;width:100%}
+@media(max-width:960px){main{display:block;max-width:860px;padding:0 5%}nav{position:static;height:auto;display:flex;overflow-x:auto;white-space:nowrap;padding:14px 0}nav small,nav b,nav button{display:none}nav a{padding:6px 12px}header{padding:20px 0}}
+@media(max-width:640px){body{font-size:16px}.row{grid-template-columns:1fr;gap:12px}figure{padding:14px}.flow{flex-direction:column;gap:2px}.flow i{transform:rotate(90deg);font-size:18px}.flow div{padding:8px}.bar{grid-template-columns:96px 1fr 43px;font-size:12px;gap:6px}.math{font-size:16px;padding:12px}.chart{margin:12px 0}}
+@media print{main{display:block;padding:0}nav,button,#progress,input{display:none}body{font-size:11pt;background:white;print-color-adjust:exact}figure,pre,table,.math,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}.wrap,.math,pre{overflow:visible;white-space:normal}pre{white-space:pre-wrap}section{margin-top:25px}details>*{display:block}}
+</style></head><body><div id="progress"></div><main><nav><b>JEPA</b><small>表征学习　/　技术详解</small>
+<a href="#intro">01　预测什么</a><a href="#arch">02　模型结构</a><a href="#mask">03　掩码与张量</a><a href="#loss">04　损失与防坍塌</a><a href="#train">05　一次训练迭代</a><a href="#data">06　读懂实验</a><a href="#video">07　从图像到视频</a><a href="#robot">08　机器人规划</a><a href="#limits">09　边界与常见误解</a><a href="#refs">10　论文与源码</a><button onclick="window.print()">打印 / 保存 PDF</button></nav>
+<article><header><div class="tag">自监督学习　 /　 视觉世界模型</div><h1><span>JEPA</span>从图像表征到机器人规划</h1><div class="muted">Joint Embedding Predictive Architecture　·　联合嵌入预测架构</div>
+<p>一艘帆船被遮住了上半部。凭借船身、桅杆和水面，你能推断上方大概有一面帆，却很难猜中每一道褶皱。JEPA 把这个直觉变成了一个训练问题：<strong>能否根据可见内容，预测另一部分内容在神经网络中的表示？</strong></p>
+<figure><div class="row"><svg id="scene" viewBox="0 0 320 320" role="img" aria-label="海上帆船与图像分块示意"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#98ced4"/><stop offset="1" stop-color="#ffebc8"/></linearGradient><pattern id="mesh" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" fill="none" stroke="#fff" stroke-opacity=".62" stroke-width="1.2"/></pattern><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#263f54"/><path d="M0 8L8 0" stroke="#486075"/></pattern></defs>
+<rect width="320" height="230" fill="url(#sky)"/><circle cx="253" cy="60" r="29" fill="#fff2af"/><path fill="#83b1ad" d="M0 175L66 119L122 163L202 108L320 171V240H0"/><path fill="#447f80" d="M0 155L44 180L72 170L152 203L310 137L320 151V220H0"/><path fill="#1e5960" d="M0 194L75 206L120 215L245 191L320 196V230H0"/><path fill="#2c969d" d="M0 213H320V320H0"/><path stroke="#a8d4c8" stroke-width="3" d="M8 225H75M265 228H305M36 267H97M108 283H180M206 258H295M13 303H65M242 299H320"/><path d="M170 45V234" stroke="#263f54" stroke-width="5"/><path fill="#fff9e8" d="M163 54L71 201Q118 186 163 197Z"/><path fill="#e27847" d="M177 79L239 204L177 195Z"/><path fill="#f9d890" d="M170 44L207 53L170 61"/><path fill="#173345" d="M59 218H261L225 249H98Z"/><path stroke="#f9e4c3" stroke-width="5" d="M75 230H245"/><g id="cover"></g><rect width="320" height="320" fill="url(#mesh)"/></svg>
+<div><div class="tag">交互图 01　 /　 观察输入</div><h3 style="margin-top:8px">同一张图，两种视野</h3><div class="buttons" id="modes"><button aria-pressed="true">上下文</button><button aria-pressed="false">完整图像</button><button aria-pressed="false">目标位置</button></div>
+<div class="stat" id="count"></div><div id="desc" aria-live="polite"></div><button id="shuffle" style="margin-top:14px">换一组遮挡位置 ↻</button></div></div><figcaption>图 1　每格代表一个图像块（patch）。深色斜纹表示上下文编码器看不到的区域，橙框标出目标。切换视图查看同一次训练中两条分支分别得到什么。图中只演示采样机制，没有运行模型。</figcaption></figure></header>
+<section id="intro"><em>01　 /　 OBJECTIVE</em><h2>预测什么，决定模型学什么</h2>
+<p>把一张图像写成两部分：可见上下文 x 和待预测区域 y。嵌入（embedding）是编码器把输入转换成的数值向量。JEPA 让预测器从 x 的嵌入推断 y 的嵌入。对图像来说，条件还包括目标区域的位置；对机器人来说，可以加入准备执行的动作。不同条件解决的是不同问题。</p>
+<div class="math">s<sub>x</sub> = f<sub>θ</sub>(x)　　s<sub>y</sub> = f<sub>ξ</sub>(y)　　ŝ<sub>y</sub> = g<sub>φ</sub>(s<sub>x</sub>, c)</div>
+<p>这里 f 是编码器，g 是预测器，c 代表条件。学习信号来自预测表征 ŝ<sub>y</sub> 和目标表征 s<sub>y</sub> 之间的差异。上式是概念表达。在 I-JEPA 中，目标表征实际由<strong>整张图编码后按位置提取</strong>，包含周围区域的信息。<a href="#s1">[1]</a></p>
+<div class="wrap"><table><thead><tr><th>学习方式</th><th>对帆船图做什么</th><th>训练时比较什么</th></tr></thead><tbody>
+<tr><td>对比学习 · SimCLR</td><td>对同一张图做两次增强</td><td>拉近正样本表征，相对推远其他图像的表征</td></tr><tr><td>掩码自编码 · MAE</td><td>从可见块重建遮挡块</td><td>解码像素与目标像素之间的误差</td></tr><tr><td>联合嵌入预测 · I-JEPA</td><td>根据船身和目标位置推断帆所在区域的特征</td><td>预测向量与目标编码器输出的差异</td></tr></tbody></table></div>
+<p>像素目标会对颜色、纹理和位置偏差逐一计分。特征目标给了编码器学习取舍的空间。例如，两面形状相似、纹理不同的帆可能得到相近特征。哪些区别会被保留下来取决于数据、模型和损失，不能预先假定表征只含语义。<a href="#s6">[6–7]</a></p>
+</section>
+<section id="arch"><em>02　 /　 ARCHITECTURE</em><h2>I-JEPA 的三块核心网络</h2>
+<figure><b>① 上下文分支 · 参与反向传播</b><div class="flow"><div>可见图块<small>保留原始坐标</small></div><i>→</i><div>上下文编码器<small>ViT　f<sub>θ</sub></small></div><i>→</i><div class="warm">预测器 g<sub>φ</sub><small>加入目标位置查询</small></div><i>→</i><div class="dark">预测特征<small>Ẑ<sub>T</sub></small></div></div>
+<div style="font-size:14px;text-align:center;color:#775325;padding:6px;border:1px dashed #cbac86;border-radius:8px">参数更新　θ ── 指数移动平均（EMA）──▶ ξ</div>
+<b style="display:block;margin-top:16px;color:#334e95">② 目标分支 · 停止梯度</b><div class="flow teacher"><div>完整图像<small>包含所有图块</small></div><i>→</i><div>目标编码器<small>ViT　f<sub>ξ</sub></small></div><i>→</i><div>按索引提取<small>仅保留目标位置 T</small></div><i>→</i><div class="dark">目标特征<small>sg(Z<sub>T</sub>)</small></div></div>
+<div class="math">ℒ = D(Ẑ<sub>T</sub>, sg(Z<sub>T</sub>))</div><figcaption>图 2　同一图像提供两路输入，两个输出按相同目标位置配对。前向数据沿两行流动，中间虚线框表示跨训练步的参数更新。sg 表示停止梯度。依据 I-JEPA 论文图 3 与官方实现绘制。<a href="#s1">[1–3]</a></figcaption></figure>
+<h3>上下文编码器如何理解残缺图像？</h3><p>视觉 Transformer（ViT）将每个图块投影成一个向量，加入位置编码，再让可见位置通过自注意力交换信息。被遮住的块不进入上下文编码器的 Transformer 层。即使只留下稀疏的块，保留原坐标也能让模型知道船身在帆的下方。</p>
+<h3>目标编码器为什么看完整图像？</h3><p>整图编码后，一个位置的向量可以融合其他位置的信息。例如，同一块白色三角形，结合桅杆和海面后可能带有“船帆”的线索。若先裁出白色小块再单独编码，目标就缺少这些线索。教师能看到答案，但学生只接收可见块和位置查询，目标向量仅用于计算误差。</p>
+<h3>预测器怎样知道要补哪里？</h3><p>预测器将上下文特征投影到较窄的内部维度。对每个待预测位置 j，创建一个<strong>共享的可学习掩码向量 + 该位置的位置编码</strong>。这些查询与上下文序列拼接后送入预测 Transformer，取出查询位置的输出并投影回编码器维度。共享掩码向量没有隐藏图块的真实内容，位置编码则让不同查询能得到不同结果。</p>
+<div class="note"><strong>联合嵌入里的“联合”</strong>指的是两路表征通过同一预测目标建立联系。I-JEPA 不需要把两路像素拼起来，也不需要人工提供“帆船”这个类别。推理时若只做图像分类，可以保留编码器并训练分类头，无需每次都运行双分支。</div></section>
+<section id="mask"><em>03　 /　 MASKING</em><h2>从一张图到一组可计算的张量</h2>
+<p>以官方 ViT-H/14 配置为例，224 × 224 的图像被切成 16 × 16 个块，每个块有 14 × 14 × 3 = 588 个输入值。编码器把每个块映射为 1280 维向量。预测器内部宽度为 384，深度为 12 层。<a href="#s2">[2–3]</a></p>
+<h3>多块遮挡如何采样</h3><ol><li>采样 4 个矩形目标块，每块的目标面积约占图像的 15%–20%，宽高比采样范围为 0.75–1.5。</li><li>采样一个覆盖约 85%–100% 图像面积的大上下文区域。这个比例描述的是移除目标之前的区域。</li><li>从上下文中剔除与目标重叠的位置，得到可见位置集合 C。不同目标之间可重叠，因此不能简单用 1 减去四块面积之和计算可见比例。</li><li>对同一份上下文分别查询各个目标块。一张图的上下文只需编码一次，不同目标的预测可以沿批次维度并行。</li></ol>
+<div class="wrap"><table><thead><tr><th>阶段</th><th>张量形状（示例）</th><th>含义</th></tr></thead><tbody>
+<tr><td>输入图像</td><td>B × 3 × 224 × 224</td><td>B 是一个批次中的图像数</td></tr><tr><td>完整目标特征</td><td>B × 256 × 1280</td><td>全部图块都参与目标编码</td></tr>
+<tr><td>可见上下文</td><td>B × 80 × 1280</td><td>假设剔除重叠后剩余 80 个块</td></tr><tr><td>单块预测器输入</td><td>B × 124 × 384</td><td>80 个上下文向量 + 44 个目标查询</td></tr>
+<tr><td>单块预测结果</td><td>B × 44 × 1280</td><td>与对应位置的教师特征逐一比较</td></tr><tr><td>四块并行预测</td><td>4B × 44 × 1280</td><td>假定四个目标均保留 44 个位置</td></tr></tbody></table></div>
+<p class="muted">80、44 是便于推演的假设值。实际数量受采样、网格取整和批内长度对齐影响。B 表示批量大小，通道数与空间位置数不可混用。</p>
+<p>掩码大小影响任务难度。只挖掉几个相邻像素，局部纹理就可能足以解题；如果只剩一小片天空，上下文又缺少可用线索。多块采样希望让可见信息分布在图像不同区域，同时让单个目标足够大。这个选择的效果可以在第 6 节的消融实验中检验。</p></section>
+<section id="loss"><em>04　 /　 OPTIMIZATION</em><h2>没有标签，学习信号从何而来？</h2>
+<p>记 I 为完整图像，Tₖ 为第 k 个目标块的位置集合，M 为目标块数。下式中的下标 j 指原图位置，目标和预测必须使用同一索引顺序。</p>
+<div class="math">Z = f<sub>ξ</sub>(I)　　 Ẑ<sub>Tₖ</sub> = g<sub>φ</sub>( f<sub>θ</sub>(I<sub>C</sub>), Tₖ )<br>ℒ = (1/M) ∑<sub>k</sub> (1/|Tₖ|) ∑<sub>j∈Tₖ</sub> d(ẑ<sub>k,j</sub>, sg(z<sub>j</sub>))</div>
+<p>先算每个目标位置的距离，再按块和样本汇总。若第一个目标位置对应船帆，监督它的就必须是教师在船帆相同位置输出的向量。把所有位置先平均成一个全局向量，会丢失这种空间对应关系。</p>
+<h3>论文公式与训练代码的差别</h3>
+<p>I-JEPA 论文第 3 节用平均 L2 距离描述目标。官方训练代码先沿特征维对教师输出做 LayerNorm，随后调用 <code>smooth_l1_loss</code>。默认 β = 1 时，单个分量的误差 e 对应以下损失。复现实验应明确采用哪个实现。<a href="#s1">[1–2]</a></p>
+<div class="math">SmoothL1(e) = ½e²　 (|e| &lt; 1)　　 或　 |e| − ½　 (|e| ≥ 1)</div>
+<p>例如，两个分量的误差分别为 0.2 和 2，对应损失为 0.02 和 1.5，平均为 0.76。小误差区间的梯度随误差减小，大误差区间的梯度幅值保持为 1。这个算例只解释损失函数，没有使用真实模型输出。</p>
+<h3>教师从哪里学？</h3>
+<p>目标编码器由上下文编码器初始化。训练中，优化器依据梯度更新 θ 和 φ，随后用指数移动平均（EMA）更新教师参数 ξ。停止梯度阻断当前损失对教师分支的直接更新，教师仍会随训练变化。</p>
+<div class="math">ξ<sub>t+1</sub> = m ξ<sub>t</sub> + (1 − m) θ<sub>t+1</sub></div>
+<figure><b>图 3　调整教师的更新速度</b><p>假设某个教师参数初值为 0，学生的对应参数突然变为 1，此后保持不变。拖动滑块，看教师如何追随学生。</p>
+<label for="mom">动量 m　<strong id="mv"></strong></label><input type="range" id="mom" min="900" max="1000" value="996" step="1">
+<svg class="wide" viewBox="0 0 640 245" role="img" aria-label="固定动量下教师参数随训练步数的变化"><g stroke="#d7dfdc"><path d="M48 20H610M48 112H610M48 204H610M48 20V204M329 20V204M610 20V204" fill="none"/></g><path d="M48 20H610" stroke="#b06433" stroke-width="3" stroke-dasharray="8 5"/><g font-size="15" fill="#374e59"><text x="15" y="26">1.0</text><text x="15" y="117">0.5</text><text x="24" y="209">0</text><text x="45" y="228">0</text><text x="307" y="228">250</text><text x="556" y="228">500 步</text></g><path id="curve" fill="none" stroke="#007464" stroke-width="4"/></svg>
+<div><span class="k" style="background:#b06433"></span>学生　<span class="k" style="background:#007464"></span>教师　<span id="mout" aria-live="polite"></span></div>
+<figcaption>解析曲线 ξₜ = 1 − mᵗ，固定动量下的理论示意。官方 ViT-H/14 配置把动量从 0.996 逐步调至 1.0。滑块设到 1 时，教师将保持初值。<a href="#s3">[3]</a></figcaption></figure>
+<h3>为什么不把所有图片都编码成同一个向量？</h3>
+<p>如果教师永远输出常数，预测器也输出同一常数，误差就会很小，但表征无法区分帆船和汽车。这种退化现象称为<strong>表征坍塌</strong>。I-JEPA 用慢速更新的教师、停止梯度、非对称预测器及不同的输入视野来构建训练过程。它们在实践中有助于稳定学习，但不能从损失公式推出“绝不会坍塌”。</p>
+<div class="note"><strong>复现时怎么检查？</strong> 除了损失，还可以观察一批不同图像的特征方差、协方差谱和冻结特征上的线性分类准确率。若损失下降而不同样本的向量趋于一致，就需要检查目标分支、归一化与更新逻辑。仅对单个向量做 LayerNorm 不能保证不同图像之间有差异。</div></section>
+<section id="train"><em>05　 /　 TRAINING LOOP</em><h2>一次训练迭代中发生了什么？</h2>
+<figure><div class="flow"><div>1　采样<small>上下文 C 与目标 T</small></div><i>→</i><div>2　编码<small>可见块与整图分流</small></div><i>→</i><div>3　预测<small>按位置产生向量</small></div></div><div style="text-align:center;color:#007464">↓　使用相同位置索引配对　↓</div><div class="flow teacher"><div>4　计算损失<small>教师停止梯度</small></div><i>→</i><div>5　优化学生<small>更新编码器与预测器</small></div><i>→</i><div>6　更新教师<small>EMA 后进入下一批</small></div></div><figcaption>图 4　单步训练流程。两条编码分支可独立计算，EMA 使用优化器更新后的学生权重。</figcaption></figure>
+<pre><code># 贴近官方训练逻辑的伪代码，省略分布式、混合精度及批处理细节
+teacher = deepcopy(encoder).requires_grad_(False)
+for image in loader:
+    C, targets = sample_masks(image)
+    optimizer.zero_grad()
+
+    with torch.no_grad():
+        z = teacher(image)                    # 整图
+        z = F.layer_norm(z, (z.size(-1),))    # 沿特征维归一化
+
+    context = encoder(image, keep=C)           # 只编码可见位置
+    losses = []
+    for T in targets:
+        pred = predictor(context, C, T)       # T 提供位置，不提供内容
+        truth = gather_tokens(z, T)
+        losses.append(F.smooth_l1_loss(pred, truth))
+
+    loss = torch.stack(losses).mean()
+    loss.backward()
+    optimizer.step()                          # encoder + predictor
+
+    with torch.no_grad():
+        m = next(momentum_schedule)
+        for t, s in zip(teacher.parameters(), encoder.parameters()):
+            t.mul_(m).add_(s, alpha=1-m)</code></pre>
+<p>代码按块循环便于阅读。实现中可以将等长目标并入批次维度。<code>keep</code>、<code>gather_tokens</code> 等为示意接口。最容易写错的地方是先让学生编码完整图像再删除目标向量；此时可见位置可能已经通过自注意力读到答案。</p>
+<h3>预训练完成后如何使用</h3><p>图像分类常用冻结的视觉编码器提取整图特征，经池化得到一个向量，再训练线性分类器。检测、深度估计等任务可以保留空间网格并接上专门的预测头。评估时要区分冻结编码器、只训练读出头和端到端微调，三者给下游任务的训练自由度不同。</p></section>
+<section id="data"><em>06　 /　 EVIDENCE</em><h2>三个实验，分别回答三个问题</h2>
+<p>下面使用 I-JEPA 原论文的 ImageNet-1K 线性评估结果。预训练不用类别标签；评估时冻结编码器，在其特征上训练线性分类器。Top-1 表示得分最高的类别命中真实标签的样本比例。<a href="#s1">[1]</a></p>
+<figure><b>图 5　冻结编码器后，类别信息有多容易读出？</b><div class="muted">全量训练标签 · Top-1 准确率（%）· 条形均从 0 起，满宽为 100%</div>
+<div class="chart" id="linear"></div><div class="muted"><span class="k" style="background:#007464"></span>I-JEPA，依次为 600、600、300 轮　<span class="k" style="background:#7388b3"></span>MAE，均为 1600 轮</div>
+<figcaption>来源：论文表 1。B、L、H 分别代表 Base、Large、Huge，斜线后的数字为图块边长。每对使用同一骨干规格。表中 ViT-H/14 采用常规分辨率，未混入另一个 448 像素版本。</figcaption></figure>
+<p>在 ViT-B/16 上，I-JEPA 比 MAE 高 4.9 个百分点；在 ViT-H/14 上，差值为 2.1 个百分点。这个结果支持“所学特征易于线性读取”，但每轮开销、训练配方和训练轮数都有差异，不能据此计算硬件加速倍数。</p>
+<figure><b>图 6　遮挡方式和预测目标有多重要？</b><div class="buttons" id="tabs"><button aria-pressed="true">遮挡方式 · 表 6</button><button aria-pressed="false">预测目标 · 表 7</button></div>
+<div class="muted">仅用 1% 的训练标签做线性评估 · Top-1（%）· 0–100</div><div id="ablate" class="chart"></div><figcaption id="abnote" aria-live="polite"></figcaption></figure>
+<div class="wrap"><table><thead><tr><th>消融因素</th><th>论文设置与准确率</th><th>解读时的限制</th></tr></thead><tbody><tr><td>遮挡方式</td><td>ViT-B/16，300 轮。多块 54.2%，象限 15.5%，单块 20.2%，随机 17.6%。</td><td>各方案的上下文可见比例也有差别，结果反映整套采样方案。</td></tr><tr><td>预测目标</td><td>ViT-L/16。教师表征 66.9%（500 轮），像素 40.7%（800 轮）。</td><td>相差 26.2 个百分点，两组训练轮数不同，不能当作等预算对照。</td></tr></tbody></table></div>
+<p>同样是“1% 标签”，表 6 和表 7 采用了不同规模的模型，因此也不能拿 66.9% 减 54.2% 来衡量更改某个组件的收益。</p></section>
+<section id="video"><em>07　 /　 VIDEO</em><h2>V-JEPA 如何从视频里学习运动？</h2>
+<p>在图像上，查询的是“这一块会有什么”；在视频上，查询位置又多出时间坐标。视频编码器可将相邻帧中的小块合并成时空单元（tubelet），为它们加入时间和空间位置。预测器用可见时空单元的特征，推断被遮挡区域的目标特征。V-JEPA 的预训练不依赖文字说明、人工类别、负样本或像素重建。<a href="#s4">[4]</a></p>
+<figure><b>图 7　同一段运动，两种可见性约束</b>
+<svg viewBox="0 0 700 295" class="wide" role="img" aria-label="上排为前后均可见的时空遮挡，下排为只能访问过去的未来预测"><defs><g id="frame"><rect width="124" height="84" rx="6" fill="#def0e9"/><path d="M0 69H124" stroke="#689990" stroke-width="2"/></g><g id="frames"><use href="#frame"/><use href="#frame" x="142"/><use href="#frame" x="284"/><use href="#frame" x="426"/><use href="#frame" x="568"/><g fill="#df743e"><circle cx="19" cy="54" r="13"/><circle cx="182" cy="34" r="13"/><circle cx="346" cy="20" r="13"/><circle cx="504" cy="34" r="13"/><circle cx="668" cy="54" r="13"/></g></g></defs>
+<g font-size="18" fill="#244351"><text y="24">A　时空补全 · 可利用目标前后的观测</text><use href="#frames" y="38"/><g fill="url(#hatch)"><rect x="163" y="47" width="45" height="58"/><rect x="313" y="40" width="64" height="60"/><rect x="480" y="47" width="45" height="58"/></g>
+<text y="157">B　因果预测 · 只给出历史，未来不可见</text><use href="#frames" y="171"/><g fill="url(#hatch)"><rect x="426" y="171" width="124" height="84" rx="6"/><rect x="568" y="171" width="124" height="84" rx="6"/></g><g text-anchor="middle"><text x="62" y="282">t − 2</text><text x="204" y="282">t − 1</text><text x="346" y="282">t</text><text x="488" y="282">t + 1</text><text x="630" y="282">t + 2</text></g></g></svg>
+<figcaption>橙球表示运动物体，斜纹表示不可见区域。上排可借助落点推断中间运动，下排必须在落点出现前预测。用于区分信息条件，未复刻具体论文的随机掩码比例。</figcaption></figure>
+<p>如果允许模型看到球落地后的画面，那么补全中间片段和提前预测轨迹是不同任务。一个模型即使擅长时空补全，也未必能够稳定地向未来滚动很多步。实际做动作预判时，要检查时间掩码是否泄露了未来信息。</p>
+<div class="wrap"><table><thead><tr><th>模型</th><th>学习条件与目标</th><th>典型用途</th></tr></thead><tbody><tr><td>I-JEPA</td><td>从可见图像块预测其他位置的表征</td><td>图像理解与空间特征提取</td></tr><tr><td>V-JEPA</td><td>从视频中的可见时空块预测被掩盖的特征</td><td>运动理解、视频分类</td></tr><tr><td>V-JEPA 2</td><td>大规模图像和视频预训练，不提供机器人控制动作</td><td>视觉表征、动作预判、下游适配</td></tr><tr><td>V-JEPA 2-AC</td><td>结合机器人交互轨迹，学习动作条件下的后续表征</td><td>用目标图像评估候选动作并规划</td></tr></tbody></table></div>
+<p>V-JEPA 使用约 200 万段视频。V-JEPA 2 的训练数据包含超过 100 万小时互联网视频，后续 2-AC 阶段则使用不足 62 小时的 DROID 机器人视频。这里的“无标签”不排除轨迹中记录的控制动作。视频段数与小时数也不能直接做倍率比较。<a href="#s4">[4–5]</a></p></section>
+<section id="robot"><em>08　 /　 ACTION-CONDITIONED MODEL</em><h2>机器人怎样用表征预测来选动作？</h2>
+<p>假设机械臂要把杯子推到桌面右侧的圆点上。只看视频能够学到“杯子通常怎样移动”，但要选动作还得回答“如果我向右推 3 厘米，杯子会到哪里”。动作条件世界模型把候选动作作为输入，预测对应的未来表征。规划器再依据目标给不同动作打分。<a href="#s5">[5]</a></p>
+<div class="math">z<sub>t</sub> = E(o<sub>t</sub>)　　 z<sub>goal</sub> = E(o<sub>goal</sub>)<br>ẑ<sub>t+1</sub> = F(z<sub>≤t</sub>, a<sub>≤t</sub>)<br>A* = arg min<sub>A</sub> D(ẑ<sub>t+H</sub>(A), z<sub>goal</sub>)</div>
+<p>E 把当前观测与目标图像映射到表征空间，F 根据历史和动作预测下一个表征。A 是长度 H 的候选动作序列，D 衡量预测终点与目标之间的差异。这个简化式省略了机器人状态、运动约束及具体搜索算法，说明预测和规划如何配合。</p>
+<figure><b>图 8　用一个简化算例体验动作选择</b><p>把杯子的水平位置压缩成一个标量。当前值为 0.2，三组候选动作对应不同的预测终点。调整目标，观察最优动作如何变化。</p><label for="goal">目标位置　<strong id="gv"></strong></label><input id="goal" type="range" min="0" max="100" value="73">
+<div id="choices" aria-live="polite"></div><figcaption>误差为预测终点和目标的绝对差值。数值为教学设定，真实视觉表征是高维向量，距离不能直接换算为厘米。若并列，示例选列表中的第一项。</figcaption></figure>
+<div class="flow"><div>观测当前状态</div><i>→</i><div>模拟候选动作</div><i>→</i><div>比较目标距离</div><i>→</i><div class="warm">执行首步</div><i>↻</i><div>重新观测</div></div>
+<p>这种循环称为滚动时域规划。重新观测可以纠正上一轮预测与现实之间的偏差，但模型仍可能忽略碰撞、打滑或抓取失败。V-JEPA 2-AC 论文报告了在两个实验室的 Franka 机械臂上用图像目标做抓取和放置的验证，不能从中推断任意新环境中的成功率。</p>
+<div class="note"><strong>与 Robota-Harness 如何联系？</strong> 在工具调用框架中，大模型可选择 <code>carry(cup, plate)</code>，随后由技能执行定位和控制。动作条件 JEPA 可以设想为一个“候选动作后果评估器”，给规划器提供额外依据。高层工具名还需映射到世界模型训练过的动作空间。这里是架构上的对照与组合设想，未声称两篇论文已经集成。</div></section>
+<section id="limits"><em>09　 /　 LIMITS</em><h2>理解 JEPA 的四个边界</h2>
+<h3>能否从预测特征还原出照片？</h3><p>标准 I-JEPA 输出的是按位置排列的向量。若要显示成图像，通常还要训练解码器或可视化探针。可视化中的纹理可能来自额外解码器，不能等同于编码器准确记住了原始像素。</p>
+<h3>能否表示多种合理未来？</h3><p>帆可能是红色或白色，球也可能向左或向右。确定性预测器在平方误差下倾向于条件均值。如果表征仍区分各种结果，均值可能不对应任何真实结果。引入随机隐变量、多候选预测或分布建模是可能的扩展，标准位置查询本身并不能表达所有不确定性。</p>
+<h3>预测器是否已经是一套控制策略？</h3><p>给定动作预测后果，与给定目标直接输出动作，方向不同。还需要规划或策略模块在候选动作之间作出选择。图像编码器学到有用特征，也不自动意味着它能推断接触力、毫米级偏差或不可见物体状态。</p>
+<h3>怎样判断新任务是否适合 JEPA？</h3><p>先列出任务必须保留的信息，再选评测方式。识别船型可以看冻结特征分类；追踪运动要测跨时间定位；机械臂插入任务则要检查接触前后状态区分度、多步预测误差以及真实闭环成功率。特征中被忽略的细节，可能恰好是下一项任务的关键信号。</p></section>
+<section id="refs"><em>10　 /　 SOURCES</em><h2>原始论文与实现</h2><ol>
+<li id="s1"><a href="https://arxiv.org/pdf/2301.08243">Assran 等，Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture</a>（2023）。第 3 节、图 3、表 1、6、7。架构、采样与实验数据。</li>
+<li id="s2">Meta 官方 I-JEPA 代码：<a href="https://github.com/facebookresearch/ijepa/blob/main/src/train.py">训练循环</a>、<a href="https://github.com/facebookresearch/ijepa/blob/main/src/models/vision_transformer.py">编码器与预测器</a>。核对 LayerNorm、Smooth L1、位置嵌入和教师更新。</li>
+<li id="s3"><a href="https://github.com/facebookresearch/ijepa/blob/main/configs/in1k_vith14_ep300.yaml">ViT-H/14 · ImageNet-1K · 300 轮配置</a>。掩码、预测器深度与动量范围。</li>
+<li id="s4"><a href="https://arxiv.org/abs/2404.08471">Bardes 等，Revisiting Feature Prediction for Learning Visual Representations from Video</a>（2024）。V-JEPA 的时空表征学习。</li>
+<li id="s5"><a href="https://arxiv.org/abs/2506.09985">Assran 等，V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning</a>（2025）。视频预训练、动作条件模型及机器人实验。<a href="https://github.com/facebookresearch/vjepa2">官方代码</a>。</li>
+<li id="s6"><a href="https://arxiv.org/abs/2111.06377">He 等，Masked Autoencoders Are Scalable Vision Learners</a>。像素重建基线。</li>
+<li><a href="https://arxiv.org/abs/2002.05709">Chen 等，A Simple Framework for Contrastive Learning of Visual Representations</a>。SimCLR 对比学习基线。</li></ol>
+<small>所有图形均由本文绘制。实验图使用论文报告的数值，交互示例为教学演示。正文、图表和交互可离线使用，访问原始文献需要联网。</small><p><a href="#">↑ 返回开头</a></p></section></article></main>
+<script>
+const $=id=>document.getElementById(id);
+let mode=0,index=0;
+const layouts=[[[4,2],[9,4],[0,0],[1,4]],[[0,1],[8,2],[3,7],[9,10]],[[1,4],[7,0],[9,7],[3,10]]];
+function scene(){
+ let cells=new Set(),r='';
+ for(let [x,y] of layouts[index]){
+ for(let a=x;a<x+7;a++)for(let b=y;b<y+6;b++)cells.add(b*16+a);
+ r+='<rect x="'+x*20+'" y="'+y*20+'" width="140" height="120" fill="'+(mode===0?'url(#hatch)':'#e78c4933')+'" stroke="#f79440" stroke-width="3"/>'}
+ $('cover').innerHTML=mode===1?'':r;
+ $('count').textContent=[256-cells.size+' / 256 可见','256 / 256 可见',cells.size+' 个不同位置'][mode];
+ $('desc').textContent=['学生根据剩下的图块预测遮挡区域。斜纹块不会送入学生的自注意力层。','教师先读取整张图，再取出指定位置的特征作为学习目标。','四个橙框各含 42 个位置。不同框可重叠，这里按并集统计，预测器分别接收各框的位置。'][mode];
+}
+function tabs(id,fn){const list=Array.from($(id).children);list.forEach((b,i)=>b.onclick=()=>{list.forEach(c=>c.setAttribute('aria-pressed',String(c===b)));fn(i)})}
+tabs('modes',i=>{mode=i;scene()});$('shuffle').onclick=()=>{index=(index+1)%3;if(mode===1)$('modes').children[0].click();scene()};scene();
+function ema(){let m=$('mom').value/1000;$('mv').textContent=m.toFixed(3);$('curve').setAttribute('d',Array.from({length:501},(_,t)=>(t?'L':'M')+(48+562*t/500)+' '+(20+184*Math.pow(m,t))).join(' '));$('mout').textContent='第 500 步的教师参数为 '+(1-Math.pow(m,500)).toFixed(3)}
+$('mom').oninput=ema;ema();
+function bars(id,items){$(id).innerHTML=items.map(([label,val,alt])=>'<div class="bar '+(alt?'alt':'')+'">'+label+'<span><i style="--w:'+val+'%"></i></span><b>'+val.toFixed(1)+'</b></div>').join('')}
+bars('linear',[['I-JEPA B/16',72.9],['MAE B/16',68,1],['I-JEPA L/16',77.5],['MAE L/16',76,1],['I-JEPA H/14',79.3],['MAE H/14',77.2,1]]);
+function ab(i){bars('ablate',i?[['教师表征',66.9],['像素',40.7,1]]:[['多块',54.2],['象限',15.5,1],['单块',20.2,1],['随机',17.6,1]]);$('abnote').textContent=i?'ViT-L/16，教师表征组训练 500 轮，像素组 800 轮。':'ViT-B/16，均训练 300 轮。多块与象限方案的可见比例约 25%，单块与随机约 40%。'}
+tabs('tabs',ab);ab(0);
+function plan(){let g=+$('goal').value;$('gv').textContent=(g/100).toFixed(2);let v=[30,62,91],errors=v.map(x=>Math.abs(g-x)),best=errors.indexOf(Math.min(...errors)),labels=['轻推','中推','重推'];$('choices').innerHTML=v.map((x,i)=>'<div class="bar '+(i===best?'':'alt')+'"><b>'+labels[i]+' · '+(x/100).toFixed(2)+'</b><span style="position:relative"><i style="--w:'+x+'%"></i><b style="position:absolute;top:0;height:100%;border-left:3px solid #df743e;left:calc('+g+'% - 2px)"></b></span>'+(errors[i]/100).toFixed(2)+'</div>').join('')+'<p><strong>选择'+labels[best]+'</strong>　橙线为目标，条长为预测位置，右列为误差。</p>'}
+$('goal').oninput=plan;plan();
+function progress(){let y=scrollY;$('progress').style.width=100*y/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%';let active='intro';document.querySelectorAll('section').forEach(s=>{if(s.getBoundingClientRect().top<150)active=s.id});document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+active))}
+addEventListener('scroll',progress,{passive:true});progress()
+</script></body></html>

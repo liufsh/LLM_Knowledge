@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JoyAI-Echo-1.5 论文总结报告</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #0f3460;
+    --highlight-bg: #f0f4ff;
+    --highlight-border: #4a7dff;
+    --text: #222;
+    --text-light: #555;
+    --border: #e0e0e0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    line-height: 1.8;
+    background: #fafafa;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Cover */
+  .cover {
+    text-align: center;
+    padding: 80px 20px 60px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: white;
+    border-radius: 12px;
+    margin-bottom: 40px;
+  }
+  .cover h1 {
+    font-size: 2.2em;
+    margin-bottom: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .cover .subtitle {
+    font-size: 1em;
+    color: #aab;
+    margin-bottom: 30px;
+  }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 8px 24px;
+    font-size: 0.95em;
+    color: #dde;
+  }
+
+  /* Sections */
+  .section {
+    background: white;
+    border-radius: 10px;
+    padding: 36px 40px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 1.5em;
+    color: var(--primary);
+    margin-bottom: 6px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--highlight-border);
+  }
+  h3 {
+    font-size: 1.15em;
+    color: var(--accent);
+    margin: 20px 0 10px;
+  }
+  h4.sub {
+    font-size: 1em;
+    color: var(--accent);
+    margin: 16px 0 6px;
+  }
+  p { margin: 12px 0; text-align: justify; }
+  code {
+    background: #f2f4f8;
+    border: 1px solid #e3e7ef;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.88em;
+    color: #0f3460;
+  }
+
+  /* Highlight box */
+  .highlight {
+    background: var(--highlight-bg);
+    border-left: 4px solid var(--highlight-border);
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+  }
+  .highlight strong { color: var(--accent); }
+
+  /* Formula */
+  .formula {
+    background: #f7f9fc;
+    border: 1px dashed #c9d4e8;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    text-align: center;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.95em;
+    color: var(--accent);
+    overflow-x: auto;
+  }
+  .formula .note {
+    display: block;
+    font-family: -apple-system, "Noto Sans SC", sans-serif;
+    font-size: 0.85em;
+    color: #777;
+    margin-top: 8px;
+  }
+
+  /* Lists */
+  ul { padding-left: 24px; margin: 10px 0; }
+  ol { padding-left: 24px; margin: 10px 0; }
+  li { margin: 6px 0; }
+
+  /* Figures */
+  .figure {
+    text-align: center;
+    margin: 24px 0;
+    padding: 16px;
+    background: #fafafa;
+    border-radius: 8px;
+    border: 1px solid #eee;
+  }
+  .figure img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+  .figure .caption {
+    font-size: 0.88em;
+    color: #666;
+    margin-top: 10px;
+    font-style: italic;
+  }
+
+  /* Innovation cards */
+  .innovations {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .card {
+    background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%);
+    border: 1px solid #d8e0f0;
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .card .num {
+    display: inline-block;
+    background: var(--highlight-border);
+    color: white;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-size: 0.85em;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .card h4 {
+    display: inline;
+    color: var(--accent);
+    font-size: 1.05em;
+  }
+  .card p { margin-top: 8px; font-size: 0.95em; }
+
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.92em;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+    vertical-align: top;
+  }
+  th {
+    background: var(--primary);
+    color: white;
+    font-weight: 600;
+  }
+  tr:hover { background: #f8f9ff; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.ours { background: #f0f4ff; }
+  tr.ours td { font-weight: 600; }
+  tr.group td {
+    background: #eef2fb;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .best { color: #0f3460; font-weight: 700; }
+  .second { text-decoration: underline; }
+  .table-wrap { overflow-x: auto; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    color: #999;
+    font-size: 0.85em;
+    padding: 30px 0;
+    border-top: 1px solid #eee;
+    margin-top: 20px;
+  }
+
+  .footer a { color: var(--accent); text-decoration: none; border-bottom: 1px dotted #bbb; }
+  .footer a:hover { border-bottom-style: solid; }
+
+  @media (max-width: 640px) {
+    .section { padding: 24px 20px; }
+    .cover h1 { font-size: 1.6em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 封面 ===== -->
+<div class="container">
+<div class="cover">
+  <h1>JoyAI-Echo-1.5：面向持久叙事与交互世界的长时程音视频生成</h1>
+  <div class="subtitle">
+    Nan Duan, Haoyang Huang, Weiyang Jin, Haoran Li, Yaowei Li, Yuming Li, Yijun Liu, Xin Lu,<br>
+    Xiaoxiao Ma, Yanwen Ma, Yaofeng Su, Yilang Sun, Haoyu Wang, Zeyue Xue, Songchun Zhang, Junhao Zhuang<br>
+    京东探索研究院（Joy Future Academy, JD）<br>
+    arXiv:2608.23383v2 [cs.CV] · 2026年8月25日
+  </div>
+  <div class="badge">论文总结报告</div>
+</div>
+
+<!-- ===== 1. 概述 ===== -->
+<div class="section">
+  <h2>一、论文概述</h2>
+  <p>
+    视频生成的下一个前沿不是把单个片段做得更好，而是<strong>连续性（continuity）</strong>与<strong>可控性（control）</strong>。
+    长片创作要求角色形象与声音在多个镜头间保持一致；交互式世界建模要求环境精确响应用户意图，
+    并在持续 rollout 中保持稳定。但现有视频模型基本都围绕<strong>固定时间窗口</strong>设计：它们会遗忘身份、
+    在以自生成历史为条件时发生漂移、也难以把异构的动作输入翻译成一致的运动。
+  </p>
+  <div class="highlight">
+    <strong>核心主张：</strong>JoyAI-Echo-1.5 由<strong>两个专用版本</strong>组成。
+    <strong>long-video 版本</strong>面向长篇音视频生成，引入<em>可组合的跨镜头记忆</em>，
+    从多个历史镜头聚合视觉证据、从<em>语音过滤后的全镜头音频</em>中提取稳健音色线索，
+    支持文本 / 图像 / 记忆条件的自由组合。
+    <strong>world-model 版本</strong>面向交互式世界建模，把异构导航输入转换为
+    <em>标定后的度量制 6-DoF 相机轨迹</em>，通过几何感知控制通路注入模型。
+    前者让故事跨越单镜头，后者让生成视频变成<strong>可探索的环境</strong>。
+  </div>
+  <p>
+    两个版本都被设计为<strong>突破固定时间窗口</strong>：通过「音视频教师强制 → 短程 / 长程自梯度强制（SGF）」
+    的渐进式改造，把一个双向多步骨干网络转化为<strong>因果少步生成器</strong>。
+    在模型自己生成的历史上训练，使系统直面累积误差，从而在有界算力预算内维持同步的音视频动态与长流式生成。
+  </p>
+
+  <h3>1.1 三项主要贡献</h3>
+  <div class="innovations">
+    <div class="card">
+      <div class="title"><span class="num">1</span>会记忆的长视频系统</div>
+      <p>多镜头音视频记忆 + 语音过滤的声音表征 + 分离的位置编码区域 + 可组合的文本/图像/记忆条件，
+      跨镜头保持身份一致。</p>
+    </div>
+    <div class="card">
+      <div class="title"><span class="num">2</span>会响应的世界模型</div>
+      <p>基于标定度量 6-DoF 轨迹的<strong>控制器无关</strong>动作接口，
+      在异构数据源、环境与视角之间实现精确相机控制。</p>
+    </div>
+    <div class="card">
+      <div class="title"><span class="num">3</span>能持续的生成器</div>
+      <p>因果少步训练管线：音视频教师强制 + 短程与长程自梯度强制，
+      让模型从自己的 rollout 分布中学习，在长时程生成中保持稳定。</p>
+    </div>
+  </div>
+
+  <div class="highlight">
+    <strong>关键成绩：</strong>WBench Navigation（158 case）综合第一（<strong>81.7</strong>），
+    蒸馏后的四步因果版本第二（81.0）；长视频基准 7 项指标中 6 项最优；
+    SANA-WM-Bench 961 帧（60 秒 @16FPS）长时程设定下 VBench 与重访一致性均领先。
+  </div>
+</div>
+
+<!-- ===== 2. 数据 ===== -->
+<div class="section">
+  <h2>二、数据构建</h2>
+
+  <h3>2.1 两阶段数据课程</h3>
+  <p>
+    JoyAI-Echo-1.5 采用两阶段数据课程。<strong>Stage I</strong> 复用 v1.0 的<em>身份中心语料</em>，
+    从同一反复出现角色的<strong>场景不相交</strong>片段中构建「记忆–目标」样本对，用于训练音视频记忆条件化。
+    <strong>Stage II</strong> 使用更高质量的视频，扩大分辨率与宽高比覆盖，提高无字幕与中文样本比例，
+    并纳入带字幕标注的单镜头与多镜头视频（后者显式描述跨剪辑的转场）。
+    两阶段共用同一套质量控制管线，只是采样分布与字幕格式针对各自目标做了调整。
+  </p>
+
+  <div class="figure">
+    <img src="echo15_figures/fig1_data_pipeline.png" alt="两阶段数据构建管线">
+    <div class="caption">图 1：JoyAI-Echo-1.5 的两阶段数据构建管线。原始视频经质量过滤后，
+    分别组织为身份中心的 Memory 语料与覆盖更广分辨率、语言、多镜头的高质量语料。</div>
+  </div>
+
+  <h4 class="sub">记忆–目标样本构建</h4>
+  <p>
+    每次训练迭代选一个片段 <code>S<sub>k,t</sub></code> 作为预测目标，
+    从剩余片段中采样一个<strong>可变大小</strong>的子集作为记忆：
+  </p>
+  <div class="formula">
+    M<sub>k,t</sub> = { S<sub>k,i₁</sub>, S<sub>k,i₂</sub>, …, S<sub>k,i<sub>K</sub></sub> },&nbsp;&nbsp; i<sub>j</sub> ≠ t
+    <span class="note">（式 2）记忆与目标片段来自同一身份但<strong>时间上不相邻</strong>，
+    这一分离刻意阻止模型直接复制外观，逼它去恢复对背景、姿态、动作、语音内容变化<strong>稳健</strong>的身份信息。
+    记忆槽数 K 在训练中随机变化，使模型在只有少量角色证据时依然可用。</span>
+  </div>
+
+  <h3>2.2 四轴质量过滤</h3>
+  <ul>
+    <li><strong>习得感知质量</strong>：用学习式视频质量估计器同时评估空间内容与时序行为，
+    剔除严重压缩伪影、异常色彩、曝光不稳、噪点干扰或美学持续偏低的样本。</li>
+    <li><strong>结构清晰度</strong>：拉普拉斯方差。这一项对记忆训练<strong>尤其关键</strong>——
+    人脸在失焦、运动模糊或低分辨率下<em>仍可被检出</em>，却无法提供可靠的身份监督。</li>
+    <li><strong>文字与叠加物过滤</strong>：OCR 与叠加检测器识别字幕、logo、水印、大面积文字与烧录图形，
+    不仅看文字内容，还看<strong>占据面积、时序持续性、与主角的重叠</strong>。
+    OCR 元数据仍保留用于字幕构建：空结果显式表述为「无屏幕文字或字幕」。</li>
+    <li><strong>运动统计</strong>：稠密光流。运动分数<strong>不</strong>用于只保留高运动样本，而是做<em>分布控制</em>——
+    对极低运动片段降采样，防止语料被静态说话头主导。</li>
+  </ul>
+  <div class="formula">
+    S<sup>sharp</sup><sub>t</sub> = Var( ∇²I<sub>t</sub> ),&nbsp;&nbsp;
+    S<sub>sharp</sub>(V) = Agg({ s<sup>sharp</sup><sub>t</sub> }<sub>t∈T</sub>)
+    <span class="note">（式 3–4）逐帧清晰度响应经稳健聚合得到片段级分数</span>
+  </div>
+  <div class="formula">
+    M(V) = (1/(T−1)) Σ<sub>t=1..T−1</sub> (1/|Ω|) Σ<sub>p∈Ω</sub> ‖u<sub>t</sub>(p)‖₂
+    <span class="note">（式 5）基于相邻帧稠密光流场的整帧运动幅度</span>
+  </div>
+  <p>
+    此外还有<strong>身份级覆盖与去重</strong>：所有过滤器同时作用于片段级与身份组级；
+    若某身份在过滤后不再拥有足够多的场景不相交高质量片段，<strong>整组删除</strong>，因为它无法支撑有意义的记忆–目标划分。
+    组内用感知哈希、颜色直方图、DINOv2 背景相似度压制近重复观测，
+    确保<strong>增加记忆槽是在引入新证据</strong>，而不是同一镜头的重复拷贝。
+  </p>
+
+  <h3>2.3 单镜头与多镜头双语字幕</h3>
+  <div class="formula">
+    c<sup>T2V</sup><sub>single</sub> = R ⊕ A ⊕ S ⊕ C ⊕ B ⊕ O ⊕ E ⊕ G
+    <span class="note">（式 6）R=角色与主体，A=动作与对话，S=风格，C=相机运动，B=背景，O=字幕/OCR 描述，E=音效，G=背景音乐</span>
+  </div>
+  <div class="formula">
+    c<sup>T2V</sup><sub>multi</sub> = H<sub>N</sub> ⊕ ⊕<sub>s=1..N</sub> [ Q<sub>s</sub> ⊕ R<sub>s</sub> ⊕ A<sub>s</sub> ⊕ C<sub>s</sub> ⊕ O<sub>s</sub> ⊕ E<sub>s</sub> ⊕ G<sub>s</sub> ]
+    <span class="note">（式 7）H<sub>N</sub> 声明镜头数量，Q<sub>s</sub> 是显式的 Shot s 边界；
+    为镜头顺序、主体变化、对话分配、相机变化与配乐连续性提供直接监督</span>
+  </div>
+  <p>
+    <strong>I2V 字幕改写</strong>：因为首帧已提供初始外观，第一镜头中基于标识符的完整主体描述
+    被替换为简洁的半指代短语（如「短发男子」「穿制服的中年男子」），合成标识符 <code>ID_A</code> 被移除。
+    音色、说话方式、对话、音效、背景音乐则<strong>保留</strong>，因为这些无法从图像可靠恢复。
+  </p>
+
+  <h4 class="sub">四种字幕格式对照</h4>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th style="width:12%">结构</th><th style="width:44%">T2V 字幕</th><th style="width:44%">I2V 字幕</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>单镜头</strong></td>
+        <td><code>ID_A</code> 是一位短棕发年轻男子，穿深灰连帽衫，声音清亮中音。他略偏离镜头而坐，自然眨眼，说「我的游戏常聚焦于……」室内健身房中的静态胸部以上特写，浅景深。无屏幕文字或字幕。无明显音效。无背景音乐。</td>
+        <td>[随机 I2V 前缀] 一位短发男子以清亮、稳定的中音和自然的交谈语气说话。他略偏离镜头而坐，自然眨眼，说「我的游戏常聚焦于……」静态胸部以上特写把他保持在焦点上，背景健身房柔和虚化。无屏幕文字或字幕。无明显音效。无背景音乐。</td>
+      </tr>
+      <tr>
+        <td><strong>多镜头</strong></td>
+        <td>本视频包含两个镜头。Shot 1：<code>ID_A</code> 是身着深绿礼服制服、声音低沉的中年男子；<code>ID_B</code> 是身着数码迷彩、声音明亮的中年男子。二人并肩边走边谈，中景跟随。OCR：军事标语与姓名牌。柔和钢琴音乐。Shot 2：<code>ID_C</code> 是身着深蓝警服、沉默的中年男子。警察队列在静态中景中前进。无 OCR 或字幕；钢琴音乐延续。</td>
+        <td>[随机 I2V 前缀] 本视频包含两个镜头。Shot 1：一位穿礼服制服的中年男子与一位穿迷彩的中年男子并肩边走边谈。前者声音低沉稳定，后者明亮自然。中景跟随；柔和钢琴音乐。Shot 2：一位神情严肃、身着深蓝警服的中年男子沉默地出现在前进的队列中。静态中景跟随该群体。无 OCR 或字幕；钢琴音乐延续。</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="font-size:0.9em;color:#666;">
+    表 1：四种字幕格式的代表性缩略示例。训练时中英文字幕<strong>同时保留</strong>。
+    T2V 保留显式身份定义，I2V 因外观由首帧提供而使用简洁自然指代。
+  </p>
+
+  <h3>2.4 动作标注与轨迹数据</h3>
+  <p>不同数据源提供的监督层级差别很大，论文用统一管线把三类来源都转成度量制 6-DoF 相机轨迹：</p>
+  <ul>
+    <li><strong>Unreal Engine 渲染</strong>：精确几何监督。虚拟角色在引擎原生物理与碰撞系统下由局部导航指令驱动，
+    每次 rollout 从<strong>1 个第一人称 + 4 个角色相对第三人称</strong>相机渲染，
+    逐帧同步记录 RGB、键盘输入、相机内参与度量单位的相机到世界真值位姿。训练时每序列随机采一个视角。</li>
+    <li><strong>内部游戏对局</strong>：脚本代理执行预定控制序列，可记录精确对齐的动作命令 + RGB + 立体声 + 场景元数据；
+    HUD 与准星在渲染时移除。因游戏引擎不暴露相机位姿矩阵，其 6-DoF 轨迹从视频估计后与动作日志做时序对齐。</li>
+    <li><strong>人类对局与网络视频</strong>：无动作日志也无相机遥测，因此<strong>直接用恢复出的相机轨迹作为运动监督</strong>。
+    抽取约 1 分钟的时序连续、镜头一致片段，用几何重建估计度量 6-DoF 相机运动。</li>
+  </ul>
+  <div class="highlight">
+    <strong>长序列度量位姿恢复：</strong>在短训练片段上直接估计运动常导致<strong>尺度歧义与轨迹不稳</strong>。
+    论文改为在约 1 分钟的连续长窗口上估计（度量深度辅助的 ViPE 管线，作用于时序下采样帧），
+    更长的时序上下文提供更大几何基线；随后用 <strong>SLERP 插值旋转、线性插值平移</strong>恢复帧率级轨迹，
+    <em>最后</em>才切成训练片段。
+  </div>
+</div>
+
+<!-- ===== 3. 统一音视频记忆条件化 ===== -->
+<div class="section">
+  <h2>三、统一音视频记忆条件化（核心机制）</h2>
+
+  <div class="figure">
+    <img src="echo15_figures/fig2_framework.png" alt="记忆条件化与少步 DMD 总览">
+    <div class="caption">图 2：JoyAI-Echo-1.5 的记忆条件化长篇生成与少步加速总览。
+    <strong>上</strong>：以单帧视觉记忆、语音过滤音频记忆与分离 RoPE 坐标做统一条件化，支持多种音视频生成任务；
+    <strong>下</strong>：记忆稳健的 DMD，结合非对称视频–音频优化与音频专用的对抗与能量约束。</div>
+  </div>
+
+  <h3>3.1 任务形式化</h3>
+  <div class="formula">
+    p<sub>θ</sub>(S | C, M₀, I) = ∏<sub>t=1..T</sub> p<sub>θ</sub>(S<sub>t</sub> | c<sub>t</sub>, M<sub>t−1</sub>, I<sub>t</sub>),&nbsp;&nbsp;
+    M<sub>t</sub> = U(M<sub>t−1</sub>, S<sub>t</sub>)
+    <span class="note">（式 8）S<sub>t</sub> = (V<sub>t</sub>, A<sub>t</sub>) 是同步音视频镜头；
+    M₀ 是生成前可选提供的记忆库；I<sub>t</sub> 指定当前目标镜头的首帧，且<strong>不占用记忆槽</strong>；
+    U 在 S<sub>t</sub> 生成后抽取其音视频信息更新记忆库</span>
+  </div>
+
+  <h3>3.2 音视频记忆构建</h3>
+  <p>每个记忆项写作 <code>m<sub>i</sub> = (m<sup>v</sup><sub>i</sub>, m<sup>a</sup><sub>i</sub>)</code>。
+  从可用历史中最多选 K 个镜头并按时间顺序排列。</p>
+  <div class="formula">
+    m<sup>v</sup><sub>i</sub> = E<sub>v</sub>( V<sub>i</sub>[f<sub>i</sub>] ),&nbsp;&nbsp;
+    f<sub>i</sub> ~ U{1, …, |V<sub>i</sub>|}
+    <span class="note">（式 9）每个历史镜头<strong>随机采一帧</strong>经视频 VAE 编码，
+    提供来自不同历史镜头的紧凑视觉观测，而非局限于单个相邻帧</span>
+  </div>
+  <div class="formula">
+    Ã<sub>i</sub> = F<sub>speech</sub>(A<sub>i</sub>),&nbsp;&nbsp; m<sup>a</sup><sub>i</sub> = E<sub>a</sub>(Ã<sub>i</sub>)
+    <span class="note">（式 10）音频用<strong>整个镜头的完整音频内容</strong>，先经语音分离算子 F<sub>speech</sub>
+    （当前实现用 MSST 工具包的语音提取模型）滤除背景音乐与环境声，再由音频 VAE 编码</span>
+  </div>
+  <div class="highlight">
+    <strong>相比 v1.0 的关键改动：</strong>v1.0 按<em>声学能量</em>选一小段音频窗口。
+    但最大响应窗口可能被<strong>音乐或其他响亮背景成分主导</strong>，而在自回归 rollout 中
+    生成音频会被反复写回记忆——这个偏差会被<strong>不断强化</strong>。
+    v1.5 改用每个镜头<strong>完整的语音过滤内容</strong>，提供更干净、更稳定的说话人信息。
+  </div>
+
+  <h3>3.3 分离的 RoPE 区域</h3>
+  <p>
+    所有历史条件与用户提供的记忆输入都用同一记忆格式表示。沿用 ShotStream 的<strong>不连续 RoPE 偏移</strong>思路，
+    论文为「当前目标 / 历史记忆 / 生成前提供的记忆」分配<strong>三个分离的时间 RoPE 区域</strong>：
+  </p>
+  <ul>
+    <li><strong>当前目标</strong>：视频与音频 token 保留原本时间对齐的坐标，位于 <strong>&lt; 500</strong> 的低偏移区。
+    图像条件 I<sub>t</sub> 的 token 留在当前目标镜头的坐标系里，放在时间坐标 0（作为干净首帧）。</li>
+    <li><strong>历史记忆</strong>：第 i 个历史镜头的视觉与音频成分共享同一时间 RoPE 中心。</li>
+    <li><strong>预置记忆</strong>：独立编码，放在 <strong>ρ<sub>j</sub> ≥ 5000</strong> 的高偏移区，
+    各中心间距足够大，使不同记忆项平移后的音频坐标跨度<strong>互不重叠</strong>。</li>
+  </ul>
+  <div class="formula">
+    μ<sub>i</sub> = 500 + 50(i − 1)
+    <span class="note">（式 11）相继的音视频记忆项中心依次落在 500, 550, 600, …；
+    采样视觉记忆帧的所有空间 token 都用 μ<sub>i</sub> 作时间坐标，同时保留原本的空间 RoPE 坐标</span>
+  </div>
+  <div class="formula">
+    r<sup>a</sup><sub>i,ℓ</sub> = μ<sub>i</sub> + τ<sup>a</sup><sub>i,ℓ</sub> − τ̄<sup>a</sup><sub>i</sub>,&nbsp;&nbsp;
+    τ̄<sup>a</sup><sub>i</sub> = (1/L<sup>a</sup><sub>i</sub>) Σ<sub>ℓ</sub> τ<sup>a</sup><sub>i,ℓ</sub>
+    <span class="note">（式 12）完整音频潜变量的时间 RoPE 坐标<strong>整体平移</strong>，
+    使其中点与同一中心 μ<sub>i</sub> 对齐。这保留了音频事件的相对时间结构，且<strong>不修改音频潜特征本身</strong></span>
+  </div>
+  <div class="formula">
+    M₀ = { m<sup>0</sup><sub>j</sub> }<sub>j=1..J</sub>,&nbsp;&nbsp;
+    m<sup>0,v</sup><sub>j</sub> = E<sub>v</sub>(X<sup>mem</sup><sub>j</sub>),&nbsp;&nbsp;
+    m<sup>0,a</sup><sub>j</sub> = E<sub>a</sub>( F<sub>speech</sub>(A<sup>mem</sup><sub>j</sub>) ),&nbsp;&nbsp; ρ<sub>j</sub> ≥ 5000
+    <span class="note">（式 13–14）这一分离让记忆<strong>留在目标镜头时间线之外</strong>，
+    同时允许记忆条件与图像条件<strong>同时提供</strong></span>
+  </div>
+
+  <h3>3.4 记忆交互：v1.5 移除了 v1.0 的两种掩码</h3>
+  <div class="highlight">
+    <strong>与 v1.0 的重要差异：</strong>v1.5 <strong>移除</strong>了 v1.0 中
+    「记忆专用的音频自注意力掩码」和「槽位配对的跨模态注意力掩码」。
+    所有有效 token 通过<strong>原始的自注意力与双向跨模态注意力</strong>路径自由交互。
+    它们的角色依然可区分，靠的是三点：记忆 token 使用<strong>专属 RoPE 坐标</strong>、
+    保持<strong>干净（噪声级为 0）</strong>、并被<strong>排除在预测损失之外</strong>；
+    而目标 token 遵循目标时间线并作为生成输出被优化。
+    这种统一交互去掉了额外的硬约束，天然支持记忆与图像条件的联合使用。
+  </div>
+
+  <h3>3.5 四种条件模式的联合训练</h3>
+  <div class="formula">
+    C<sub>t</sub> = ( c<sub>t</sub>, b<sub>M</sub> M<sub>t−1</sub>, b<sub>I</sub> I<sub>t</sub> )
+    <span class="note">（式 15）(b<sub>M</sub>, b<sub>I</sub>) = (0,0) / (0,1) / (1,0) / (1,1)
+    分别对应 <strong>T2AV / I2AV / MT2AV / MTI2AV</strong></span>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>模式</th><th>记忆 b<sub>M</sub></th><th>首帧 b<sub>I</sub></th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td><strong>T2AV</strong></td><td>0</td><td>0</td><td>文本到音视频，无记忆无输入图像</td></tr>
+      <tr><td><strong>I2AV</strong></td><td>0</td><td>1</td><td>以文本与首帧为条件</td></tr>
+      <tr><td><strong>MT2AV</strong></td><td>1</td><td>0</td><td>以音视频记忆为条件的文本到音视频</td></tr>
+      <tr><td><strong>MTI2AV</strong></td><td>1</td><td>1</td><td>记忆 + 文本 + 首帧联合条件</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    记忆构建语料主要提供 MT2AV 与 MTI2AV 样本，而<strong>同一样本表示</strong>在缺少对应条件时也支持 T2AV 与 I2AV。
+    随机化 b<sub>M</sub> 与 b<sub>I</sub> 可用性，避免把某一特定输入布局绑死，
+    也让记忆与首帧条件<strong>可组合使用</strong>，而不是把记忆条件生成与图像条件生成当成两个独立模型。
+  </p>
+  <div class="formula">
+    z<sup>q</sup><sub>σ</sub> = (1 − σ) z<sup>q</sup><sub>0</sub> + σ ϵ<sup>q</sup>,&nbsp;&nbsp;
+    u<sup>q</sup> = ϵ<sup>q</sup> − z<sup>q</sup><sub>0</sub>,&nbsp;&nbsp; q ∈ {v, a}
+    <span class="note">（式 16）整流流（rectified-flow）训练的插值与目标速度</span>
+  </div>
+  <div class="formula">
+    L = E [ ‖W<sub>v</sub> ⊙ (v<sup>v</sup><sub>θ</sub>(z<sub>σ</sub>, C<sub>t</sub>) − u<sup>v</sup>)‖²
+    + λ<sub>a</sub> ‖W<sub>a</sub> ⊙ (v<sup>a</sup><sub>θ</sub>(z<sub>σ</sub>, C<sub>t</sub>) − u<sup>a</sup>)‖² ]
+    <span class="note">（式 17）记忆 token 以<strong>零噪声级</strong>作为干净条件插入并排除在损失外；
+    当 b<sub>I</sub>=1 时首个目标视频帧同样保持干净并排除在视频损失外；
+    W<sub>v</sub>、W<sub>a</sub> 是只选中带噪目标 token 的二值损失掩码</span>
+  </div>
+</div>
+
+<!-- ===== 4. DMD 加速 ===== -->
+<div class="section">
+  <h2>四、少步加速：分布匹配蒸馏（DMD）</h2>
+  <p>
+    论文用 DMD 把原始多步音视频生成器转成<strong>8 步学生生成器</strong>。
+    训练数据是从大规模语料中筛出的紧凑子集，覆盖 T2AV / I2AV / MT2AV 与多镜头字幕样本，按预设混合比随机采样。
+  </p>
+  <div class="highlight">
+    <strong>一个容易忽略的坑：</strong>DMD 对视觉记忆的<strong>质量与分布</strong>特别敏感。
+    记忆外观中的低层差异（亮度、饱和度偏移）会让学生学到有偏的条件分布，
+    并在生成镜头被写回记忆时<strong>逐步放大</strong>。
+    因此在 DMD 训练前，论文先<strong>校准视觉记忆的低层统计量</strong>以匹配目标训练分布——
+    这显著提升了蒸馏稳定性，减少多镜头 rollout 中的质量漂移。
+  </div>
+
+  <h3>4.1 非对称音视频优化</h3>
+  <p>
+    视频与音频潜变量的结构截然不同。视频潜变量高度结构化、空间冗余，时序演化相对平滑；
+    音频潜变量则是密集一维时间信号，局部模式快速变化，音素内容、音高、瞬态、声学纹理可在极短区间内剧烈改变。
+  </p>
+  <ul>
+    <li><strong>视频分支</strong>必须大幅调整空间与时序表征，才能在缩短的采样轨迹上恢复视觉结构与运动。
+    限制其可训练容量会导致适配不足、视觉保真度下降。</li>
+    <li><strong>音频分支</strong>对激进的分布匹配更新<strong>更敏感</strong>。
+    潜变量的小偏差就可能抹掉感知上重要的局部细节；过度参数更新可能覆盖多步教师的声学先验，
+    引入<strong>沉闷、金属感、电子音</strong>的伪影。</li>
+  </ul>
+  <div class="formula">
+    θ<sup>train</sup><sub>G</sub> = { θ<sup>full</sup><sub>v</sub>, Δθ<sup>LoRA</sup><sub>a</sub>, Δθ<sup>LoRA</sup><sub>cross</sub> }
+    <span class="note">（式 18）<strong>视频分支全量微调</strong>，
+    <strong>音频分支与跨模态注意力模块用 LoRA</strong>。
+    LoRA 约束音频分支的有效更新空间，减缓它偏离训练良好的声学先验；
+    对跨模态注意力用 LoRA 则保留了调整音视频对应关系所需的灵活性，同时不激进修改音频表征本身</span>
+  </div>
+
+  <h3>4.2 由粗到细的 DMD 噪声调度</h3>
+  <p>
+    DMD 中，学生生成的干净预测会被重新加噪到辅助噪声级 σ，教师与 fake-score 模型在该处估计真实与生成分数。
+    σ 的选择很关键：<strong>高噪声级</strong>更强调粗粒度分布属性、有助稳定全局结构；
+    <strong>低噪声级</strong>保留更多样本特异信息、对细粒度细节提供更强监督。
+  </p>
+  <div class="highlight">
+    视频依赖高噪声 DMD 更新来建立稳定外观、场景布局、运动与时序结构；
+    音频质量恰恰对<strong>低噪声区间</strong>敏感。固定噪声区间无法同时满足两者。
+    <strong>两阶段调度</strong>：第一阶段用较大 timestep shift 与学习率，把分数匹配偏向高噪声以确立视频质量与结构；
+    从收敛检查点继续，第二阶段<strong>同时降低</strong> shift 与学习率，把优化转向低噪声以精修音频与细粒度细节。
+  </div>
+
+  <h3>4.3 记忆稳健与任务自适应</h3>
+  <p>
+    训练记忆来自真实长视频，但<strong>推理时记忆是从已生成镜头逐步抽取的</strong>。
+    即使很小的生成误差也会改变记忆分布并在多镜头 rollout 中累积。
+    只用无损记忆训练的学生会对这种差异敏感，导致视觉质量与跨镜头一致性逐渐退化。
+  </p>
+  <p>
+    解法是在 DMD 训练中对视觉记忆施加<strong>随机退化</strong>，并区分三个模型收到的记忆：
+  </p>
+  <ul>
+    <li><strong>学生生成器</strong>与 <strong>fake-score 模型</strong>收到<em>相同的</em>概率性退化记忆，
+    让 fake-score 能在不完美记忆条件下跟踪学生分布；</li>
+    <li><strong>real-score 模型</strong>收到<em>原始未退化</em>记忆，提供对应目标条件分布的稳定目标。</li>
+  </ul>
+  <p>
+    由此产生的分数差异，鼓励学生<strong>即使历史记忆含中等误差也能恢复出高质量的当前镜头</strong>。
+    这与前面的记忆分布校准互补：校准修正训练记忆中的<em>系统性</em>低层偏差，
+    退化模拟自回归 rollout 中遇到的<em>样本相关</em>误差。
+  </p>
+  <div class="formula">
+    L<sub>DMD</sub> = L<sup>v</sup><sub>DMD</sub> + λ<sub>a</sub>(κ) · L<sup>a</sup><sub>DMD</sub>
+    <span class="note">（式 19）κ ∈ {T2AV, I2AV, MT2AV}，其中
+    <strong>λ<sub>a</sub>(T2AV/I2AV) = 0.25</strong>，<strong>λ<sub>a</sub>(MT2AV) = 0.10</strong>。
+    在 T2AV/I2AV 中学生必须<em>从零</em>构建完整音频分布；
+    在 MT2AV 中记忆条件已提供音色、声学上下文与时间连续性线索，音频目标<strong>更容易学</strong>——
+    若用同一权重，MT2AV 的音频目标会不成比例地主导联合 DMD 优化</span>
+  </div>
+
+  <h3>4.4 音频专用的对抗与能量约束</h3>
+  <p>
+    即便有保守的 Audio-LoRA 参数化和低噪声精修阶段，把基于分数的 DMD 用到音频上仍有困难。
+    分布匹配梯度主要修正带噪潜状态下教师与学生分布的差异；对密集音频信号，
+    这种修正可能<strong>偏向主导声学模态而抑制细微时间变化</strong>，产生过平滑、沉闷或电子音输出。
+    论文还观察到 DMD 会让整体音频潜变量电平在训练中<strong>持续升高</strong>，解码后导致过响、削波与刺耳失真。
+  </p>
+  <div class="formula">
+    L<sup>a</sup><sub>energy</sub> = ψ( log(RMS(ẑ<sup>a</sup><sub>0</sub>) + ε) − log(RMS(z<sup>a</sup><sub>0</sub>) + ε) )
+    <span class="note">（式 20）匹配生成与真值音频潜变量的 RMS 电平。
+    稳健惩罚 ψ 限制极端样本的影响；<strong>在对数域</strong>计算差异使损失对<em>相对</em>而非绝对电平差敏感，
+    抑制持续的潜变量电平漂移，降低解码后削波风险</span>
+  </div>
+  <div class="formula">
+    L<sub>G</sub> = L<sup>v</sup><sub>DMD</sub> + λ<sub>a</sub>(κ) L<sup>a</sup><sub>DMD</sub>
+    + λ<sub>GAN</sub> L<sup>a</sup><sub>GAN</sub> + λ<sub>energy</sub> L<sup>a</sup><sub>energy</sub>
+    <span class="note">（式 21）第二项约束来自<strong>基于扩散的音频判别器</strong>：
+    复用<em>冻结音频教师</em>的中间特征作为判别器骨干，只训练轻量头部来区分生成与真实音频潜变量。
+    保留预训练音频表征、把对抗训练限制在新增头部，使判别器提供稳定的感知信号而<strong>不修改教师</strong>；
+    其局部对抗反馈与分布级 DMD 目标互补，保住瞬态、声学纹理等细粒度时间细节</span>
+  </div>
+</div>
+
+<!-- ===== 5. 动作条件世界建模 ===== -->
+<div class="section">
+  <h2>五、动作条件世界建模变体</h2>
+  <p>
+    世界建模变体在统一音视频记忆框架之上，增加一条<strong>显式的相机意图控制通道</strong>。
+    目标是让模型既能保持长时程记忆一致性，又能按用户给定的 6-DoF 相机轨迹交互式探索场景。
+  </p>
+  <div class="formula">
+    x<sub>1:N</sub> = G( x<sub>0</sub>, c<sub>text</sub>, M, A<sub>1:N</sub> )
+    <span class="note">（式 22）在初始帧 x<sub>0</sub>、文本 c<sub>text</sub>、记忆 M 与
+    <strong>动作序列 A<sub>1:N</sub></strong> 条件下生成后续帧。
+    动作即逐帧相机位姿意图</span>
+  </div>
+
+  <h3>5.1 统一度量的 6-DoF 相机意图接口</h3>
+  <p>
+    异构数据源的相机标注单位与坐标约定各不相同：SLAM 轨迹是<em>无量纲</em>尺度，
+    合成渲染是<em>米制</em>，游戏引擎用自己的世界单位。直接混合会让模型无法学到一致的"移动一个单位"的语义。
+  </p>
+  <div class="formula">
+    T<sub>i→i+1</sub> = T<sup>−1</sup><sub>i</sub> T<sub>i+1</sub>
+    &nbsp;&nbsp;⟶&nbsp;&nbsp;
+    a<sub>i</sub> = ( Δt<sub>x</sub>, Δt<sub>y</sub>, Δt<sub>z</sub>, Δr<sub>x</sub>, Δr<sub>y</sub>, Δr<sub>z</sub> )
+    <span class="note">（式 23–24）不用绝对位姿，而用<strong>相邻帧相对变换</strong>，
+    解耦"想往哪走"与"现在在哪"，使动作接口与全局坐标系无关</span>
+  </div>
+  <div class="formula">
+    s<sub>global</sub> = Q<sub>0.9</sub> ( { ‖Δt<sub>i</sub>‖ } )
+    &nbsp;&nbsp;⟶&nbsp;&nbsp;
+    Δt̂<sub>i</sub> = Δt<sub>i</sub> / s<sub>global</sub>
+    <span class="note">（式 25）在<strong>整个数据集</strong>上取平移模长的
+    <strong>90 分位数</strong>作为单一全局尺度因子，而非逐序列归一化。
+    逐序列归一化会破坏序列间的相对速度关系；全局分位数既抗离群值，
+    又让"一个单位的平移"在所有数据源中有<strong>相同物理含义</strong>。
+    旋转本身已是无量纲角度，不做缩放</span>
+  </div>
+
+  <h3>5.2 UCPE：统一相机位姿编码</h3>
+  <div class="formula">
+    h<sub>i</sub> = MLP<sub>action</sub>( â<sub>i</sub> ) ,&nbsp;&nbsp;
+    z'<sub>i</sub> = z<sub>i</sub> + Adapter( h<sub>i</sub> )
+    <span class="note">（式 26）动作向量经轻量 MLP 编码后，通过
+    <strong>零初始化适配器</strong>注入视频分支的各层。
+    零初始化保证训练启动时世界建模变体<strong>与原基座完全等价</strong>，
+    控制能力是渐进习得的，不会一开始就破坏预训练的视频先验</span>
+  </div>
+  <div class="highlight">
+    UCPE 采用<strong>相对轨迹条件化</strong>而非绝对位姿图：
+    这样同一段"向前 + 右转"的动作序列在任何起始位置、任何场景中都表示同一意图，
+    大幅提升跨数据源、跨场景类型（游戏 / 机器人 / 户外 / 室内 / 驾驶）的泛化。
+  </div>
+
+  <h3>5.3 三阶段课程</h3>
+  <div class="innovations">
+    <div class="card">
+      <p><span class="num">1</span><strong>AV-CPT（音视频持续预训练）</strong></p>
+      <p>在长视频语料上继续训练统一音视频骨干，巩固记忆条件化与跨模态对齐能力，此阶段<strong>不引入动作</strong>。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">2</span><strong>Action-SFT（动作监督微调）</strong></p>
+      <p>冻结大部分骨干，主要训练 UCPE 适配器与相关投影，让模型学会<strong>把 6-DoF 意图映射为视觉运动</strong>。
+      零初始化让这一阶段成为纯粹的能力叠加。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">3</span><strong>Joint-FT（联合微调）</strong></p>
+      <p>放开骨干与控制通道联合优化，同时保持记忆条件化目标，
+      解决"动作服从"与"长时程一致性"之间的相互干扰。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 6. 自回归流式音视频生成 ===== -->
+<div class="section">
+  <h2>六、因果流式后训练：音视频自梯度强制（SGF）</h2>
+  <p>
+    双向扩散模型必须看到完整序列才能生成，无法流式输出。
+    论文用三阶段把它转成<strong>因果、分块自回归</strong>的少步生成器：
+    音视频教师强制 → 短时程 SGF → 长时程 SGF。
+  </p>
+
+  <div class="figure">
+    <img src="echo15_figures/fig3_causal_mask.png" alt="流式后训练中使用的因果注意力掩码">
+    <div class="caption">图 3：流式后训练的因果注意力掩码。(a) 音视频教师强制：噪声块只能看到之前的干净历史与当前噪声块，
+    当前干净目标与未来块被屏蔽；(b) 长时程 SGF 的 Forward 2：因果上下文进一步被 sink-plus-FIFO KV 缓存约束</div>
+  </div>
+
+  <h3>6.1 音视频教师强制：因果初始化</h3>
+  <p>
+    把音视频潜流切成 N 个<strong>时间对齐的宏块</strong>。视频块与音频块覆盖相同时间区间，
+    但 token 数可以不同。每对块采样<strong>共享噪声级</strong> σᵢ，使配对音视频处于一致的扩散阶段。
+  </p>
+  <div class="formula">
+    x<sup>m</sup><sub>σᵢ,i</sub> = (1 − σ<sub>i</sub>) x<sup>m</sup><sub>i</sub> + σ<sub>i</sub> ε<sup>m</sup><sub>i</sub>
+    <span class="note">（式 27）m ∈ {v, a}，共享的 σᵢ 让配对音视频块同步加噪</span>
+  </div>
+  <div class="formula">
+    S(B<sub>i,clean</sub>) = { B<sub>j,clean</sub> : j ≤ i } ,&nbsp;&nbsp;
+    S(B<sub>i,noisy</sub>) = { B<sub>j,clean</sub> : j &lt; i } ∪ { B<sub>i,noisy</sub> }
+    <span class="note">（式 28）核心因果规则：噪声块可访问<strong>全部之前的干净块</strong>与<strong>本块内的噪声 token</strong>，
+    但看不到本块的干净目标和任何未来块。
+    该约束同时施加于<strong>视频自注意力、音频自注意力、以及音视频双向交叉注意力</strong>。
+    用 PyTorch FlexAttention 的块级 BlockMask 实现，利用结构化稀疏跳过被屏蔽块，
+    无需物化稠密掩码——训练时仍可<strong>并行预测所有块</strong></span>
+  </div>
+  <div class="formula">
+    L<sub>TF</sub> = Σ<sub>m</sub> λ<sub>m</sub> Σ<sub>i</sub> E ‖ v<sup>m</sup><sub>θ</sub>(x<sup>m</sup><sub>σᵢ,i</sub>, σ<sub>i</sub>) − (ε<sup>m</sup><sub>i</sub> − x<sup>m</sup><sub>i</sub>) ‖²
+    <span class="note">（式 29）沿用预训练模型<strong>原有的 flow-matching 目标</strong>，
+    仅用 <strong>LoRA</strong> 微调、冻结骨干，以保留预训练生成能力的同时适配新的因果注意力模式</span>
+  </div>
+
+  <h3>6.2 短时程 SGF：两次前向的上下文梯度重建</h3>
+  <p>
+    标准 Self Forcing 把历史 KV 缓存当作<strong>已 detach 的 rollout 状态</strong>，
+    梯度无法回流到"生成的上下文如何被写入因果记忆"这一步。
+    SGF 的做法是：<strong>在一次可微前向中重建采样到的 rollout 状态</strong>。
+  </p>
+  <h4 class="sub">Forward 1：自回归自 rollout（no_grad）</h4>
+  <p>
+    用<strong>与推理完全相同</strong>的少步采样器做完整的分块 rollout。
+    例如四步采样器：每个同步音视频块经 4 次去噪，再加一次 t=0 的干净上下文前向来预填因果 KV 缓存。
+    过程中采样一个<strong>退出步 t<sub>e</sub></strong>，为每块记录噪声潜变量 rᵢ=(r<sup>v</sup>ᵢ, r<sup>a</sup>ᵢ) 与最终干净潜变量 x̂ᵢ。
+    因为在 <code>no_grad</code> 下执行，它<strong>忠实复现推理时的状态分布</strong>而不保留串行计算图。
+  </p>
+  <h4 class="sub">Forward 2：可微上下文重建</h4>
+  <p>
+    用 Forward 1 记录的状态，在<strong>单次可微前向</strong>中重建该 rollout：
+    干净潜变量 {x̂ᵢ} 作为 stop-gradient 上下文输入放在 t=0，记录的噪声潜变量 {rᵢ} 保持其采样退出步 t<sub>e</sub>，
+    两者按式 28 的因果构造排布。基于 LTX-2.3 的骨干含<strong>五条</strong>传递 rollout 相关信息的注意力通路，全部施加同一块级因果掩码：
+  </p>
+  <ul>
+    <li><strong>视频自注意力</strong> / <strong>音频自注意力</strong>：防止各模态访问未来内容；</li>
+    <li><strong>A2V</strong> / <strong>V2A</strong> 交叉注意力：在双向跨模态交互中保持同样的时间因果；</li>
+    <li><strong>UCPE 空间注意力适配器</strong>：防止未来的相机条件特征泄漏进当前预测。</li>
+  </ul>
+  <div class="highlight">
+    <strong>文本交叉注意力保持不变</strong>——提示词是全局可用的，不含 rollout 相关的未来信息。
+    关键点：虽然退出步状态与干净潜变量都从 Forward 1 detach，
+    但它们的<strong>上下文表征在 Forward 2 中带梯度重算</strong>。
+    t=0 的干净上下文计算重建了 K/V 投影与上下文注意力操作，
+    也就是<strong>"生成内容被写入因果记忆"的那条通路</strong>。
+    后续块的损失因此能监督：各模态如何书写自身历史、
+    音视频历史如何经 A2V/V2A 交换、相机信息如何经 UCPE 融入。
+  </div>
+  <div class="formula">
+    x̄<sub>s,i</sub> = (1 − s) x̄<sub>i</sub> + s η<sub>i</sub>
+    <span class="note">（式 30）对重建出的干净预测再加噪到扩散步 s</span>
+  </div>
+  <div class="formula">
+    L<sub>SGF-DMD</sub> = E [ w(s) ⟨ sg( s<sub>fake</sub>(x̄<sub>s,i</sub>, s) − s<sub>real</sub>(x̄<sub>s,i</sub>, s) ) , x̄<sub>i</sub> ⟩ ]
+    <span class="note">（式 31）real-score 冻结（代表目标分布），fake-score 可训练（跟踪少步生成器的演化分布）；
+    每次生成器更新后做多次 fake-score 更新。
+    由于重建预测通过 A2V/V2A 耦合，该目标不仅监督各模态质量，
+    还监督它们<strong>可被未来读取的表征的一致性</strong>，从而缓解单模态误差累积与音视频同步漂移</span>
+  </div>
+
+  <h3>6.3 长时程 SGF：有界上下文与多跳梯度</h3>
+  <p>
+    长时程 rollout 通过<strong>顺序展开多个时间段</strong>构造，每段长度等于短时程 SGF 的训练视界。
+    为保持段边界连续，第 k 段的<strong>末帧被复用为第 k+1 段的首帧</strong>，
+    相邻段共享边界帧而不是各自从独立初始条件重启。
+    因此后面的段所依赖的历史，<strong>已经包含了早期段累积的预测误差</strong>。
+  </p>
+  <div class="formula">
+    H<sup>m</sup><sub>i</sub> = [ x̂<sup>m</sup><sub>1</sub>,…,x̂<sup>m</sup><sub>min(S<sub>m</sub>, i−1)</sub>
+    ‖ x̂<sup>m</sup><sub>max(S<sub>m</sub>+1, i−R<sub>m</sub>)</sub>,…,x̂<sup>m</sup><sub>i−1</sub> ]
+    &nbsp;&nbsp;⟹&nbsp;&nbsp; |H<sup>m</sup><sub>i</sub>| ≤ S<sub>m</sub> + R<sub>m</sub>
+    <span class="note">（式 32–33）<strong>sink-plus-FIFO 策略</strong>：
+    前半是 S<sub>m</sub> 个持久 <strong>attention sink</strong> 块（固定的长期前缀），
+    后半是 R<sub>m</sub> 个<strong>最近 FIFO</strong> 块。
+    每层直接访问的历史 K/V 条目数<strong>与 rollout 总时长无关</strong>。
+    该策略一致地施加于 video / audio / A2V / V2A / UCPE 五条通路，且<strong>训练与推理使用同一几何</strong></span>
+  </div>
+  <div class="highlight">
+    <strong>逐层多跳上下文梯度：</strong>sink-plus-FIFO 只约束<em>单个 Transformer 层内</em>一个 query 能直接读到的 K/V，
+    并<strong>不</strong>把整个堆叠网络的端到端感受野与梯度视界限制到同一窗口。
+    在较高层，当前 query 可见的一个近期 FIFO 块，本身已在<em>更低层</em>聚合了它自己 sink-plus-FIFO 邻域的信息。
+    于是当前块的损失可先传到直接可见的 K/V 表征，再顺着它们的低层隐状态继续传到<strong>更早块的 K/V 写入计算</strong>。
+  </div>
+  <div class="formula">
+    L<sub>i</sub> ⟶ KV<sup>(ℓ)</sup><sub>j</sub> ⟶ KV<sup>(ℓ−1)</sup><sub>h</sub>
+    <span class="note">（式 34）即使块 h 在块 i 的直接窗口之外，
+    只要块 j 曾在更低层注意到 h，梯度就能沿此路径抵达。
+    逐层复合后，<strong>有效的多层上下文梯度可达范围远超任一单层可见的 sink/FIFO 条目</strong>。
+    这一传播同样<strong>跨模态</strong>：视频损失可经 A2V 到达更早的音频表征，
+    音频损失可经 V2A 到达更早的视频表征，两者都可经 UCPE 的相机条件表征传播。
+    相邻段的<strong>共享边界在并行重建中被保留</strong>，不当作梯度边界</span>
+  </div>
+  <p>
+    这种传递性监督与<strong>完整 rollout 反传</strong>有本质区别：
+    Forward 1 记录的生成潜变量、噪声状态、采样决策、串行 KV 轨迹全部保持 detach；
+    梯度只流经 Forward 2 的<strong>并行重建</strong>（干净上下文投影、五条因果掩码注意力通路、目标侧去噪计算）。
+    因此长时程 SGF 能在<strong>不保留串行 rollout 递归 autograd 图</strong>的前提下，
+    用一张<strong>有界度稀疏重建图</strong>监督远端的记忆写入操作。
+  </p>
+  <div class="formula">
+    L<sub>Long-SGF</sub> = Σ<sup>K</sup><sub>k=1</sub> L<sup>(k)</sup><sub>DMD</sub>
+    <span class="note">（式 35）DMD 目标施加于<strong>每一个 rollout 段</strong>而非只监督最后一段，
+    监督分布于整条自生成轨迹。
+    另注：生成器保持原有 RoPE 配置不变，sink-plus-FIFO 只控制哪些历史 K/V 被保留与可见；
+    但 real/fake-score 网络初始化自固定时长预训练的双向模型，
+    因此其 <strong>DMD 评估被限制在预训练视界覆盖的时间跨度内</strong></span>
+  </div>
+
+  <h4 class="sub">稀疏背景时序正则：治"灰斑"伪影</h4>
+  <p>
+    四步蒸馏的 LTX 生成器偶尔会在<strong>局部稳定区域</strong>产生瞬时灰色斑点伪影，长时程 rollout 中尤为明显。
+    区分伪影与真实运动的办法是<strong>比较两个连续时间变化</strong>：t−2→t−1 的历史变化，与 t−1→t 的当前变化。
+  </p>
+  <div class="formula">
+    q*<sub>t,p</sub> = arg min<sub>q∈N(p)</sub> ‖ẑ<sub>t,p</sub> − ẑ<sub>t−1,q</sub>‖<sub>2</sub> ,&nbsp;&nbsp;
+    r*<sub>t,p</sub> = arg min<sub>r∈N(q*)</sub> ‖ẑ<sub>t−1,q*</sub> − ẑ<sub>t−2,r</sub>‖<sub>2</sub>
+    <span class="note">（式 36）先在 t−1 的局部邻域为 ẑ<sub>t,p</sub> 找最近 token，再把它回溯到 t−2 的最近对应</span>
+  </div>
+  <div class="formula">
+    d<sup>cur</sup><sub>t,p</sub> = ‖ẑ<sub>t,p</sub> − ẑ<sub>t−1,q*</sub>‖₂ / √C ,&nbsp;&nbsp;
+    d<sup>hist</sup><sub>t,p</sub> = ‖ẑ<sub>t−1,q*</sub> − ẑ<sub>t−2,r*</sub>‖₂ / √C
+    <span class="note">（式 37）两个变化幅度<strong>相当</strong> ⟹ 大概率是持续的物体或相机运动；
+    当前变化<strong>显著大于</strong>历史变化 ⟹ 更可能是瞬时伪影</span>
+  </div>
+  <div class="formula">
+    L<sub>bg-temp</sub> = (1/|A|) Σ<sub>(t,p)∈A</sub> ρ( [ d<sup>cur</sup><sub>t,p</sub> − α s<sub>t,p</sub> ]<sub>+</sub> )
+    &nbsp;&nbsp;;&nbsp;&nbsp;
+    L<sub>gen</sub> = L<sub>Long-SGF</sub> + λ<sub>bg</sub> L<sub>bg-temp</sub>
+    <span class="note">（式 38–39）自适应正常变化尺度 s<sub>t,p</sub> 综合历史变化、匹配 token 周围的局部空间变化、
+    以及一个稳定化的帧级下界，以适应纹理区域与全局帧级变化。
+    只选出 d<sup>cur</sup>/s 异常大的<strong>稀疏</strong>位置集 A，且只惩罚<strong>超出自适应容差的部分</strong>——
+    在压制瞬时灰斑的同时保住持续的场景、物体与相机运动</span>
+  </div>
+
+  <h3>6.4 自回归推理</h3>
+  <div class="formula">
+    (V<sub>i</sub>, A<sub>i</sub>) ∼ p<sub>Θ</sub>( · | H<sub>i</sub>, D<sub>i</sub> )
+    <span class="note">（式 40）推理用与训练<strong>相同</strong>的少步采样器与 sink-plus-FIFO 缓存；
+    过期 FIFO 条目被丢弃以保持缓存有界，sink/FIFO/当前块的时间 RoPE 索引随生成推进
+    <strong>重基到一个固定位置窗口</strong>。
+    D<sub>i</sub> 为变体特定条件：长视频变体为文本 + 记忆（可选图像），世界模型变体为媒体上下文 + 文本 + 轨迹</span>
+  </div>
+
+  <h3>6.5 走向因果记忆：块级循环状态</h3>
+  <p>
+    sink-plus-FIFO 对少步采样器下的<strong>局部</strong>音视频连续性已经够用，
+    但一个块<strong>离开 FIFO 之后</strong>就不够了——那些 token 不再可用，即使 sink 还保留着开头。
+    当相机转回来、或轨迹重访之前观察过的地点时，
+    生成器<strong>不该仅因为对应历史被逐出就把场景当成全新的</strong>。
+  </p>
+  <div class="formula">
+    (V<sub>i</sub>, A<sub>i</sub>) ∼ p<sub>Θ</sub>( · | H<sub>i</sub>, M<sub>i−1</sub>, D<sub>i</sub> ) ,&nbsp;&nbsp;
+    M<sub>i</sub> = F<sub>ψ</sub>( M<sub>i−1</sub>, C<sub>i</sub>, V<sub>i</sub> )
+    <span class="note">（式 41）引入一个<strong>只从过去写入</strong>的紧凑循环状态 M<sub>i</sub>。
+    H<sub>i</sub> 继续界定注意力范围，M<sub>i</sub> 存放<strong>FIFO 遗忘之后仍应留下的东西</strong>。
+    不改因果掩码、不改少步采样器、不改变体条件 D<sub>i</sub></span>
+  </div>
+  <div class="innovations">
+    <div class="card">
+      <p><span class="num">1</span><strong>无泄漏前缀（leak-free prefix）</strong></p>
+      <p>C<sub>i</sub> 的每个索引都满足 t &lt; t<sup>start</sup><sub>i</sub>，
+      因此写入<strong>永不观察当前干净目标或任何未来块</strong>；前缀按由旧到新排序并拼在噪声目标之前，
+      使从左到右的扫描顺序与流式生成的块顺序一致。
+      不含此类历史的<strong>首块窗口在训练中被丢弃</strong>——
+      保留它们会迫使模型退化为首帧兜底，并让 F<sub>ψ</sub> 条件于仍在去噪的目标，
+      这正是"让 B<sub>i,noisy</sub> 看到 B<sub>i,clean</sub>"的同构错误。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">2</span><strong>目标优先重基（target-first rebase）</strong></p>
+      <p>随 C<sub>i</sub> 一起传递的相机与轨迹编码同样重基，
+      但以<strong>当前块的第一个位姿</strong>为原点，而非第 i−1 块的原点。
+      否则 M<sub>i−1</sub> 与 C<sub>i</sub> 会停留在上一块的坐标系，
+      轨迹通路 ϕ 会在<strong>每个块边界都观察到一次人为跳变</strong>，即便底层轨迹是平滑的。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">3</span><strong>块级循环写入（bounded block-wise write）</strong></p>
+      <p>F<sub>ψ</sub> 实现为挂在选定 DiT 块上的<strong>稀疏状态空间扫描</strong>，
+      而不是文本交叉注意力里的全局记忆 token。</p>
+      <div class="formula" style="margin:12px 0 6px;">
+        s<sub>t</sub> = σ(δ) ⊙ s<sub>t−1</sub> + (1 − σ(δ)) ⊙ ũ<sub>t</sub> ,&nbsp;&nbsp;
+        y<sub>t</sub> = g<sub>t</sub> ⊙ s<sub>t</sub>
+        <span class="note">（式 42）δ 为逐通道可学习衰减，ũ<sub>t</sub> 为归一化块特征的有界输入投影，
+        g<sub>t</sub> 为 sigmoid 写入门。扫描跨"前缀 + 目标"运行，
+        因此第 i 块起始处的残差已含 C<sub>i</sub> 的摘要。
+        扫描输出以<strong>残差尺度限制在一个小区间</strong>的方式加入：
+        下界防止递归退化为恒等空操作，上界防止它覆写预训练骨干</span>
+      </div>
+      <p>V<sub>i</sub> 生成后，只保留最后几个潜变量对齐步作为 C<sub>i+1</sub>，取终态扫描状态为 M<sub>i</sub>。</p>
+    </div>
+  </div>
+  <div class="highlight">
+    论文诚实地报告了消融范围：C<sub>i</sub> 可换成后缀、最近优先尾部或 FoV 检索；
+    动作可以保留上一块坐标；F<sub>ψ</sub> 可以省略、给无界残差、或在无真实前缀的首块窗口上训练。
+    在相同骨干、块长与 SGF 调度下比较，<strong>上述配置（无泄漏前缀 + 目标优先重基 + 有界块级写入 + 带历史的训练窗口）效果最好</strong>。
+    它不改变式 40，只规定 H<sub>i</sub> 包含什么、以及在滑窗前把多少历史写进 M<sub>i</sub>。
+  </div>
+</div>
+
+<!-- ===== 7. Director Agent ===== -->
+<div class="section">
+  <h2>七、Director Agent：智能体化的规划与控制</h2>
+  <p>
+    长视频创作起点是<strong>开放式的用户意图</strong>，而视频生成器需要的是<strong>每个镜头发生什么的具体描述</strong>。
+    一句简短请求很少会指明完整叙事、稳定的角色身份、场景转换、对话、镜头推进，
+    也不会说明该复用哪些早先的视觉证据。
+    Director Agent 把生成组织为一个<strong>持久的、按镜头推进的过程</strong>：
+    把意图发展成剧本、做提示增强（PE）、管理音视频记忆、协调生成与局部修订。
+    <strong>视频模型只负责合成，智能体决定生成什么、以什么上下文为条件</strong>。
+  </p>
+
+  <div class="figure">
+    <img src="echo15_figures/fig4_director_agent.png" alt="Director Agent 工作流总览">
+    <div class="caption">图 4：Director Agent 工作流。给定用户请求与可选参考，智能体进行镜头规划与提示增强（PE），
+    既支持单镜头短视频生成，也支持通过记忆检索、镜头级审查修订与记忆准入的迭代式长视频生成</div>
+  </div>
+
+  <div class="highlight">
+    <strong>核心目标是自主完成。</strong>收到简要说明与可选参考媒体后，智能体可以理解请求、规划故事、准备每个镜头、
+    生成同步长音视频、检查中间结果、更新连续性记忆、组装成片，
+    <strong>无需在每个镜头处等待人类决定</strong>——这是默认的自主路径。
+    同一路径同时暴露<strong>human-in-the-loop 检查点</strong>：
+    用户可以充当评审、实时编辑剧本或当前提示、重选记忆，并从受影响的镜头恢复生成。
+  </div>
+
+  <h3>7.1 持久项目工作区与三种职责分离</h3>
+  <p>
+    工作区保存用户请求、演进中的剧本、紧凑的故事档案、有序镜头计划、生成产物、
+    角色与场景记忆库、以及审查中做出的决定；它还记录<strong>相邻镜头之间的关系</strong>与提供给每次生成请求的参考。
+    这对长视频很重要：后续镜头以<strong>已接受的视觉证据</strong>和用户最新决定为条件，
+    而不是以对话的重建或一个未经验证的计划为条件。
+    工作区因此可以<strong>从中间镜头恢复</strong>，而一次修订只改变受影响镜头及其下游状态。
+  </p>
+  <p>论文明确分离了长视频流水线中容易混为一谈的三种职责：</p>
+  <ul>
+    <li><strong>规划（Planning）</strong>决定故事该包含什么、如何切分为可观察的节拍；</li>
+    <li><strong>生成（Generation）</strong>在选定参考下把一个准备好的节拍变成同步音视频；</li>
+    <li><strong>审查与记忆准入（Review &amp; Memory Admission）</strong>决定哪个结果被接受、
+    哪些视觉证据可以安全地暴露给后续镜头。</li>
+  </ul>
+  <p>
+    保持这些决定显式化让工作流<strong>可检查</strong>：
+    一次失败的生成可以被修订而<strong>不会静默改动剧本</strong>；
+    一个不合适的记忆提案可以被替换而<strong>不改动已接受的镜头</strong>。
+  </p>
+
+  <h3>7.2 规划与提示增强</h3>
+  <div class="formula">
+    C = { c<sub>t</sub> }<sup>T</sup><sub>t=1</sub> = PE( D(u) )
+    <span class="note">（式 43）D 产出叙事计划，c<sub>t</sub> 为第 t 个外部镜头的增强字幕，T 为规划镜头数。
+    这描述的是<strong>规划与生成之间的接口</strong>而非新的学习目标：智能体写条件，视频模型采样对应镜头</span>
+  </div>
+  <p>
+    规划记录中除散文外还含一份<strong>紧凑故事档案</strong>：
+    为每个反复出现的主体给出稳定身份、外观、服装与<strong>声音锚点</strong>，并记录场景、重要道具、视点与相关声学上下文。
+    稳定的主体 ID 在<strong>之后所有字幕中复用</strong>，使后续提及某角色时可以指向已建立的身份，
+    同时仍允许该镜头指定新的姿态、动作或相机关系。档案还区分<strong>持久事实与镜头局部事实</strong>——
+    角色的外套和声音会持续，而湿掉的袖子或临时的面部反应只属于观察到它的那个镜头。
+  </p>
+  <h4 class="sub">三种连续性关系</h4>
+  <p>规划器为<strong>每一对相邻镜头</strong>标注三者之一，写入镜头计划，之后在选取代表性场景帧、真实尾帧与图像参考时被一致使用：</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>关系</th><th>含义</th><th>对场景上下文的影响</th></tr></thead>
+      <tbody>
+        <tr><td><strong>场景转换</strong><br>Scene transition</td><td>改变地点或已建立的空间状态</td><td>以<strong>全新场景上下文</strong>开始（P<sub>t</sub> = ∅）</td></tr>
+        <tr><td><strong>同场景普通剪辑</strong><br>Ordinary edit</td><td>保持场景，改变视点或镜头构图</td><td>沿用同场景布局记录</td></tr>
+        <tr><td><strong>连续动作</strong><br>Continuous action</td><td>保持上一镜头的终止状态与运动方向</td><td>使用保留的<strong>真实尾帧</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h4 class="sub">结构化字幕的五个字段</h4>
+  <div class="formula">
+    c<sub>t</sub> = [ r<sup>story</sup><sub>t</sub> ; r<sup>visual</sup><sub>t</sub> ; r<sup>camera</sup><sub>t</sub> ;
+    r<sup>audio</sup><sub>t</sub> ; r<sup>temporal</sup><sub>t</sub> ]
+    <span class="note">（式 44）PE 把字幕当作<strong>一组协同字段</strong>而非无差别段落。
+    最终提示中它们仍以自然语言书写，记号只是把角色显式化</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>字段</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td><strong>story</strong> 叙事节拍</td><td>主体、动作、对话、要求的结局</td></tr>
+        <tr><td><strong>visual</strong> 可见内容</td><td>外观、服装、道具、场景几何、光照、风格</td></tr>
+        <tr><td><strong>camera</strong> 相机构图</td><td>镜别、视点、构图、有动机的运动</td></tr>
+        <tr><td><strong>audio</strong> 同步声音</td><td>对话、Foley、环境声、音乐，与视觉事件对齐</td></tr>
+        <tr><td><strong>temporal</strong> 镜头内时序</td><td>初始状态、触发、准备、连续动作、完成、反应、最终停留</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="highlight">
+    PE 保留请求的<strong>硬不变量</strong>——主体、身份、道具、对话、语言、时长与结局——
+    并把每个节拍展开为<strong>初始状态 → 触发 → 动作 → 完成 → 反应 → 最终停留</strong>。
+    它<strong>只添加能改善执行的可观察证据</strong>（接触力学、环境响应、材质特定声音），
+    <strong>不会</strong>为了把字幕写长而引入新事件、新主体或新结局。
+    相机字段的选择服务于"暴露证据"：全景给地理关系，近景给表情或操作，有动机的重构图揭示后果。
+    PE <strong>只命名提供给当前镜头的参考</strong>，保持文本与媒体条件一致。
+  </div>
+
+  <h3>7.3 短视频路径（T = 1）</h3>
+  <p>
+    短视频使用与长视频<strong>相同</strong>的规划、PE、可选图像条件、生成与用户修订流程，只是把请求当作单镜头剧本。
+    智能体仍然解析事件、起始状态、结束状态、相机观察与同步声音；
+    区别是<strong>没有后续镜头需要继承结果</strong>。
+    给定用户提供的首帧参考时，多模态模型解读可见姿态、视点、环境、光照与终止动作状态，
+    对增强字幕做<strong>局部的图像感知重写</strong>——只调整开场姿态与依赖状态的动作，
+    而故事节拍、主体身份、对话、语言与参考角色<strong>保持固定</strong>。
+    由于没有后续镜头，被接受的短片<strong>不更新跨镜头角色库</strong>。
+  </p>
+
+  <h3>7.4 逐镜头长视频生成循环</h3>
+  <p>
+    智能体按时间线顺序执行确认后的剧本，<strong>只在当前镜头被解决之后</strong>才准备下一个镜头。
+    Auto Mode 用默认审查与记忆策略跑通"从简要说明到最终合并"；
+    交互模式把同样的状态暴露给人类评审，可暂停当前镜头、修改其提示或记忆选择、并从该处恢复。
+  </p>
+  <div class="formula">
+    M<sub>t−1</sub> = { m<sup>(k)</sup><sub>t−1</sub> | k ∈ IDs(c<sub>t</sub>) } ∪ P<sub>t</sub>
+    <span class="note">（式 45）角色记忆库按<strong>稳定角色 ID</strong> 分区，
+    每个条目存放一次<strong>已批准的视觉观察</strong>、配对的音频证据及其来源镜头。
+    m<sup>(k)</sup> 提供身份与说话人线索，P<sub>t</sub> 提供同场景代表帧（场景转换后 P<sub>t</sub> = ∅）。
+    若用户要求换用另一条已有记忆，智能体<strong>重建 M<sub>t−1</sub> 并只重生成当前镜头</strong></span>
+  </div>
+  <div class="formula">
+    S<sub>t</sub> ∼ p<sub>θ</sub>( · | c̃<sub>t</sub>, M<sub>t−1</sub>, I<sub>t</sub> ) ,&nbsp;&nbsp;
+    S<sub>t</sub> = (V<sub>t</sub>, A<sub>t</sub>)
+    <span class="note">（式 46）支持四种模式：全新生成、首帧生成、同场景参考生成、连续生成。
+    I<sub>t</sub> 为可选图像条件——用户首帧、已接受的上一镜头尾帧，或全新镜头时为 ∅。
+    图像感知 PE <strong>只重写</strong>把 c<sub>t</sub> 接到 I<sub>t</sub> 所需的开场状态</span>
+  </div>
+  <div class="formula">
+    B<sup>(k)</sup><sub>t</sub> = Update( B<sup>(k)</sup><sub>t−1</sub>, m̂<sup>(k)</sup><sub>t</sub> )&nbsp;若 m̂<sup>(k)</sup><sub>t</sub> 被准入；否则 B<sup>(k)</sup><sub>t</sub> = B<sup>(k)</sup><sub>t−1</sub>
+    <span class="note">（式 47）镜头被接受后收集候选帧与同步音频，
+    由 <strong>VLM 提出主体裁剪与场景代表帧</strong>；Auto Mode 默认自行裁决，用户也可批准或重选。
+    角色裁剪进入对应库，<strong>场景帧仅用于连续性</strong>，真实尾帧留给连续生成。
+    <strong>未解决的提案不改动原有记忆库</strong>；被拒绝的产物不会进入后续上下文</span>
+  </div>
+  <p>
+    所有规划镜头被接受后，按剧本顺序<strong>带同步音频合并</strong>。
+    Auto Mode 直接交付成片，交互模式允许交付前做一次全片终审。
+  </p>
+</div>
+
+<!-- ===== 8. 任意步超分辨率 ===== -->
+<div class="section">
+  <h2>八、任意步超分辨率：MeanFlow 平均速度蒸馏</h2>
+  <p>
+    前面各节的生成器在训练语料的 <strong>720 级分辨率</strong>上产出同步音视频，
+    再由一个专门的超分（SR）阶段在交付分辨率上恢复细纹理、压制生成伪影。
+    这种分解把<strong>主要推理成本集中在 SR 阶段</strong>——它要在每一帧的完整输出分辨率上评估一个大骨干。
+    分辨率与时长都由交付需求固定后，<strong>网络评估次数是唯一剩下的杠杆</strong>。
+  </p>
+  <div class="highlight">
+    <strong>为什么不用常规做法？</strong>
+    少步蒸馏在训练时就拉这个杠杆，把<strong>单一步数烧进权重</strong>；
+    免训练 ODE 求解器保持灵活，但恰恰在这里最重要的<strong>极少步区间急剧退化</strong>。
+    论文的做法是用 <strong>MeanFlow</strong> 把 flow-matching SR 教师蒸馏成一个<strong>区间平均速度</strong>模型，
+    把步数变成<strong>推理期的旋钮</strong>：一套权重服务任意 N 步采样，无需重训、无需外部求解器。
+  </div>
+
+  <div class="figure">
+    <img src="echo15_figures/fig5_sr_effect.jpg" alt="SR 阶段对生成器输出的定性效果">
+    <div class="caption">图 5：SR 阶段的定性效果，集中在生成器原生分辨率下<strong>最先退化的两类内容</strong>：小字与小人脸。
+    远处店招上糊成一团的笔画变成可辨认的字形；仅几十像素宽的面部（包括运动中）恢复出清晰特征，
+    而非生成器产出的粗糙色块。每格显示带框标注检查区域的生成器输出（左），以及该区域在 SR 前后的放大对比</div>
+  </div>
+
+  <h3>8.1 把 SR 当作条件生成</h3>
+  <div class="formula">
+    y = (1 − α) z<sup>LR</sup> + α ε<sub>y</sub> ,&nbsp;&nbsp; α ∼ U(0.3, 0.6)
+    <span class="note">（式 48）在 Wan2.1 VAE 潜空间做条件复原：
+    低分条件占据与目标<strong>相同的潜网格</strong>，其潜变量 z<sup>LR</sup> 在网络输入端沿<strong>通道维</strong>与带噪目标潜变量拼接，
+    模型任务因此简化为<strong>重新合成条件中不含的高频内容</strong>。
+    为杜绝"直接复制条件"这条捷径，条件被<strong>随机破坏</strong>，α <strong>每次前向重抽</strong>；
+    训练与采样施加同一扰动</span>
+  </div>
+  <p>
+    <strong>面向 AIGC 的退化设计：</strong>这个 SR 级联在生成器之后而非用于相机素材，
+    其条件分布由<strong>生成伪影</strong>而非传感器噪声主导。
+    经典盲 SR 流水线逐帧独立合成模糊、噪声与压缩，因此<strong>不匹配</strong>；
+    扩散生成视频的失效模式是<strong>时序结构化</strong>的——闪烁、运动抖动、色偏。
+    论文前置了<strong>时序连贯的退化</strong>，其参数在时间上服从低频轨迹，
+    并把总强度<strong>退火到与上游生成器匹配的弱设定</strong>。
+    目标侧用一个 batch 内感知质量门保持监督干净：被拒片段用保留片段的<strong>时间翻转副本</strong>替换。
+  </p>
+  <div class="highlight">
+    <strong>文本条件退火：</strong>教师从 T2V 骨干改造为 TV2V 复原器，
+    但希望最终模型在推理时<strong>不依赖字幕</strong>——交付期的 SR 不该要求上游提示可得，
+    其保真度也不该取决于提示写得好不好。
+    但<strong>从第 0 步就去掉字幕是错的</strong>：骨干的交叉注意力与调制通路完全是在字幕条件生成上预训练的，
+    在新增条件通路正在学习的<em>同一时刻</em>把它们逐出该状态，会让<strong>两个适配相互竞争</strong>。
+    因此采用<strong>提示退火</strong>：使用真实字幕的概率在训练早期<strong>线性衰减到零</strong>，
+    之后所有样本共用一个固定复原提示。
+    退火把两个适配<strong>在时间上分开</strong>——文本通路先留在预训练状态、梯度信号集中于条件投影，
+    之后文本分布才坍缩到固定提示。所得模型推理时<strong>无字幕</strong>，同时保留了提供低分输入所缺细节的生成先验。
+  </div>
+  <div class="formula">
+    L<sub>SR</sub> = E ‖ v<sub>θ</sub>(x<sub>t</sub>, t, y) − (ε − x<sub>0</sub>) ‖²
+    <span class="note">（式 49）教师用标准条件 flow-matching 目标训练，
+    t 取自被<strong>时间偏移变换</strong>扭曲的 logit-normal 分布，把训练密度集中在<strong>较高噪声级</strong>。
+    教师经约 <strong>10.4k 优化步</strong>的分阶段课程（退化强度与分辨率递进）得到，
+    最终落在匹配交付分辨率的<strong>多宽高比 bucket</strong> 上。
+    推理时它是常规多步流模型：产出一个结果需要<strong>数十个求解器步</strong>，每步都是输出分辨率上的完整前向</span>
+  </div>
+
+  <h3>8.2 蒸馏任意步采样器</h3>
+  <div class="formula">
+    u(x<sub>t</sub>, r, t) = (1/(t−r)) ∫<sup>t</sup><sub>r</sub> v(x<sub>τ</sub>, τ) dτ
+    &nbsp;&nbsp;⟹&nbsp;&nbsp; x<sub>r</sub> = x<sub>t</sub> − (t − r) u(x<sub>t</sub>, r, t)
+    <span class="note">（式 50）用<strong>区间平均速度</strong>取代瞬时速度，
+    使概率流 ODE 在 [r, t] 上的<strong>精确解</strong>成为一次减法。
+    建模该量的网络 u<sub>θ</sub>(x<sub>t</sub>, r, t) 天然是<strong>区间积分器</strong>：
+    它不是在近似 ODE 求解器的一步，<strong>它就是那一步</strong>，对任何被查询的区间都如此</span>
+  </div>
+  <div class="formula">
+    (d/dt) u(x<sub>t</sub>, r, t) = v(x<sub>t</sub>, t) − (t − r) (du/dt) ,&nbsp;&nbsp;
+    du/dt = ∂<sub>x</sub>u · v + ∂<sub>t</sub>u
+    <span class="note">（式 51）MeanFlow 恒等式把<strong>不可解的区间积分</strong>转成局部回归目标：
+    已知的条件速度 ε − x<sub>0</sub>，再由网络自身的<strong>雅可比–向量积（JVP）</strong>修正，在 stop-gradient 下求值</span>
+  </div>
+  <div class="formula">
+    L<sub>MF</sub> = E ‖ u<sub>θ</sub> − sg(u<sub>θ</sub> + w Δ) ‖² ,&nbsp;&nbsp;
+    Δ = (ε − x<sub>0</sub>) − u<sub>θ</sub> − λ (t − r) · <span style="text-decoration:overline">du/dt</span>
+    <span class="note">（式 52）显式梯度形式：对 u<sub>θ</sub> 的梯度为 −2wΔ，<strong>更新方向被直接设定</strong>。
+    逐样本权重 <strong>w = 1/(‖Δ‖ + c)</strong> 在 stop-gradient 下计算——
+    带梯度的权重会打开一条"<strong>放大损失以缩小权重</strong>"的反传路径——
+    并对 JVP 估计最不稳定的高噪声样本降权。
+    进入 w 的切向量范数被<strong>重标定为与空间/时间张量形状无关</strong>，使单一 c 在所有分辨率 bucket 上通用。
+    λ 在前 <strong>2,000 步</strong>从 0 线性升到 1，在网络获得区间依赖的过程中从纯 flow matching 平滑插值到完整 MeanFlow 目标。
+    (t, r) 取自<strong>两次独立采样的最大与最小值</strong>（同一族移位 logit-normal，蒸馏阶段 time-shift = 2.0），
+    因此蒸馏时<strong>不引入新的时间步调度</strong>，且每个样本都训练真正的区间目标（t &gt; r）</span>
+  </div>
+  <div class="highlight">
+    <strong>用有限差分做 JVP。</strong>论文诚实说明了工程约束：
+    精确的前向模式 JVP 在其训练栈中<strong>不可用</strong>——
+    融合注意力核没有实现前向模式规则、非重入激活检查点不会把切向量传过重算的前向、
+    分片数据并行的反向也不支持它。
+    因此沿 ODE 轨迹用<strong>中心有限差分</strong>估计 du/dt：把 (x<sub>t</sub>, t) 沿方向 (v, 1) <strong>联合</strong>扰动 ±h，
+    <strong>一次差分同时捕获</strong>式 51 的 ∂<sub>x</sub>u·v 与 ∂<sub>t</sub>u 两项。
+    两次探测前向<strong>不追踪梯度</strong>，网络输出保持全精度、差分在<strong>双精度</strong>下进行——
+    半精度尾数会被这种近乎相消的减法摧毁；
+    两次探测<strong>共享同一随机状态与固定的条件张量 y</strong>，
+    使式 48 的随机条件噪声不会泄漏进差分。跨越区间边界时逐样本改用<strong>单侧差分</strong>。
+    步长 h 通过与生产模型的更高精度参考求值对扫标定（一次<strong>单工作点的内部工程测量，而非消融实验</strong>），
+    所选值位于<strong>截断误差与舍入误差平衡</strong>的区间；
+    式 52 的自适应权重与 warmup 吸收残余幅值误差，因为该目标<strong>主要消费切向量的方向</strong>。
+    在其配置上实测，该估计器的<strong>步时开销为纯 flow matching 的 2.0×，且不增加激活显存</strong>——
+    峰值显存仍由那一次带梯度的前向决定。
+  </div>
+  <div class="formula">
+    t<sub>k</sub> = s(1 − k/K) / (1 + (s − 1)(1 − k/K)) ,&nbsp;&nbsp; k = 0,…,K
+    <span class="note">（式 53）给定任意 K 次网络评估预算，
+    把均匀网格通过<strong>与训练相同的时间偏移变换</strong>扭曲后划分噪声轴，shift s = 2.0，
+    端点固定为最大训练噪声级与零——把有限的几次评估<strong>集中到训练密度所在的高噪声区</strong></span>
+  </div>
+  <div class="formula">
+    x<sub>t<sub>k+1</sub></sub> = x<sub>t<sub>k</sub></sub> − (t<sub>k</sub> − t<sub>k+1</sub>) u<sub>θ</sub>(x<sub>t<sub>k</sub></sub>, t<sub>k+1</sub>, t<sub>k</sub>)
+    <span class="note">（式 54）采样器<strong>只由</strong>式 53 的网格与这一次减法组成，
+    <strong>不存在 scheduler 对象</strong>。K = 1 即单步生成；更大的 K 沿连续谱以算力换保真。
+    训练中每次验证都从<strong>同一 checkpoint</strong> 并排渲染 K ∈ {1, 2, 4}</span>
+  </div>
+  <div class="highlight">
+    <strong>论文明确划清了两条界线。</strong>
+    它<strong>不是</strong> §3.2 与 §5.2 意义上的固定步数蒸馏学生——那些 DMD 目标在训练时就<strong>锁定了特定采样器</strong>；
+    它也<strong>不该</strong>被多步校正器驱动——那既<strong>冗余</strong>（式 54 已经是精确的区间积分），
+    又<strong>不正确</strong>（此类校正器假设网络预测<em>瞬时</em>速度 v，而 u<sub>θ</sub> 预测的是<strong>平均</strong>速度 u ≠ v）。
+    交付性质是：每输出像素的 SR 成本变为 <strong>K 次前向，K 在请求时选择</strong>——
+    同一个模型既服务单步的延迟敏感交互，也服务更高步数的质量导向离线渲染。
+  </div>
+
+  <h3>8.3 无损热启动</h3>
+  <p>
+    <strong>退化对角线：</strong>MeanFlow 把 flow matching 作为其<strong>边界情形</strong>包含在内——
+    当 r = t 时式 50 退化为 u(x<sub>t</sub>, t, t) = v(x<sub>t</sub>, t)，式 52 的目标<strong>精确退化</strong>为式 49 的 flow-matching 目标。
+    因此收敛的多步教师<strong>已经在 (r, t) 平面的 r = t 对角线上解出了 MeanFlow 目标</strong>；
+    蒸馏的本质是把教师在<em>一条线</em>上学到的函数<strong>扩展到其上方的三角形</strong>，
+    而不是训练一个必须先重新逼近教师的不同模型。
+  </p>
+  <div class="highlight">
+    <strong>零初始化的区间分支：</strong>学生架构给骨干增加<strong>第二条条件分支</strong>，镜像时间步通路：
+    对<strong>区间长度 t − r</strong> 做正弦嵌入，经<strong>自己的 MLP 与自己的调制投影</strong>，输出加到对应的时间步分支激活上。
+    <strong>喂 t − r 而不是 r</strong>，使退化情形对应一个<strong>固定的零输入</strong>；
+    保持投影分离（各分支<strong>先投影再相加</strong>）把新分支的梯度与预训练调制权重<strong>解耦</strong>。
+    每条新通路的<strong>末端线性层零初始化</strong>，于是第 0 步该分支<strong>贡献恰为零</strong>，
+    学生的前向<strong>按构造复现教师</strong>；训练开始时的自检验证 r = t 时损失流水线确实退化为 flow matching，以确认接线正确。
+    <strong>热启动因此是无损的</strong>：不需要适配器蒸馏、不需要特征匹配、不需要重收敛阶段。
+  </div>
+  <p>
+    <strong>课程与混淆控制：</strong>蒸馏是全参数的，并<strong>原封不动继承教师的整套条件栈</strong>——
+    潜变量拼接与式 48 的条件加噪、退化流水线、配对 HR/LR 数据、逐阶段分辨率 bucket——
+    以便学生与教师的任何行为差异都<strong>归因于目标函数而非数据分布漂移</strong>。
+    训练分两阶段：先在中等分辨率 bucket 上从收敛教师初始化，
+    再在教师自己的高分辨率多宽高比 bucket 上<strong>携带优化器状态</strong>继续；
+    §8.2 的形状无关切向量归一化正是使这次分辨率切换<strong>无需重调损失权重</strong>的原因。
+    优化器沿用教师设置，只把<strong>二阶矩系数 β₂ 从 0.95 提到 0.99</strong>，以适应有限差分目标更高的梯度方差。
+  </p>
+  <div class="highlight">
+    高分辨率阶段还加了一个<strong>跨 rank 有限性门</strong>：在裁剪之前跳过非有限梯度上的优化器步。
+    这既在瞬时不稳定中保住 Adam 状态，也堵住了一个隐蔽失效模式——
+    <strong>NaN 梯度会静默绕过标准范数裁剪，因为比较 <code>nan &lt; 1.0</code> 求值为 false</strong>。
+    配合切向量 warmup，整条轨迹是教师的<strong>连续形变</strong>：
+    学生以教师起步，被退火到 MeanFlow 目标，终点是<strong>一套在任意步数预算下都满足式 54 的权重</strong>。
+  </div>
+</div>
+
+<!-- ===== 9. 长时程音视频生成结果 ===== -->
+<div class="section">
+  <h2>九、结果（一）：长时程音视频生成</h2>
+  <p>
+    评测基准为精心构建的 <strong>100 个故事 / 3,000 个镜头</strong>，沿用 JoyAI-Echo-1.0 的协议，从四个互补维度考察：
+  </p>
+  <ul>
+    <li><strong>跨镜头一致性</strong>：成对 ViCLIP 相似度（视觉语义）、
+    Self-CIDS（角色身份，基于 GroundingDINO + Torchreid + FaceNet）、3DSpeaker 相似度（说话人）；</li>
+    <li><strong>视频质量</strong>：按 VBench-Long，把所有生成镜头拼成长视频后切成 <strong>2 秒片段</strong>，评估美学与成像质量；</li>
+    <li><strong>文本一致性</strong>：CLIP score 衡量生成视觉内容与输入故事脚本的对齐；</li>
+    <li><strong>语音内容保真</strong>：用 Whisper 转录生成语音，对参考对话计算<strong>词级 recall</strong>。
+    v1.5 <strong>改用 recall 取代 v1.0 的 accuracy 指标，并在同一协议下重新评测了所有方法</strong>。</li>
+  </ul>
+  <div class="highlight">
+    除特别说明外，<strong>所有 JoyAI-Echo-1.5 结果都启用了 Director Agent</strong> 做镜头级规划与记忆选择。
+    对比的三类基线：<strong>联合音视频生成</strong>（JavisDiT++、LTX-2.3、LTX-2.5，各生成约 10 秒镜头后拼接；
+    LTX 系列启用提示增强，并把首镜头之后的每个镜头条件于前一镜头末帧）；
+    <strong>级联生成</strong>（ShotStream+MMAudio、StoryMem+MMAudio，先生成 10 秒无声镜头再由 MMAudio 按镜头级音频描述合成音频）；
+    <strong>原生长片生成</strong>（HappyOyster 的 Directing 模式）。
+  </div>
+
+  <h3>9.1 定量对比</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th rowspan="2">方法</th>
+          <th colspan="3">跨镜头一致性</th>
+          <th colspan="2">视频质量</th>
+          <th>文本</th>
+          <th>语音</th>
+        </tr>
+        <tr>
+          <th>ViCLIP ↑</th><th>Self-CIDS ↑</th><th>Voice ↑</th>
+          <th>Aesthetic ↑</th><th>Imaging ↑</th><th>CLIP ↑</th><th>Recall ↑</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>JavisDiT++</td><td class="num">0.6955</td><td class="num">0.5621</td><td class="num">0.7933</td><td class="num">0.5019</td><td class="num">0.6084</td><td class="num">0.2522</td><td class="num">0.0951</td></tr>
+        <tr><td>LTX-2.3</td><td class="num">0.7047</td><td class="num">0.6135</td><td class="num">0.6847</td><td class="num">0.5436</td><td class="num">0.4751</td><td class="num">0.2559</td><td class="num">0.9304</td></tr>
+        <tr><td>LTX-2.5</td><td class="num">0.7775</td><td class="num">0.6640</td><td class="num">0.7603</td><td class="num"><span class="best">0.6019</span></td><td class="num">0.5804</td><td class="num">0.2683</td><td class="num">0.9545</td></tr>
+        <tr><td>ShotStream + MMAudio</td><td class="num">0.7988</td><td class="num">0.7308</td><td class="num">0.7945</td><td class="num">0.5255</td><td class="num">0.6044</td><td class="num">0.1998</td><td class="num">0.0297</td></tr>
+        <tr><td>StoryMem + MMAudio</td><td class="num">0.7897</td><td class="num">0.7491</td><td class="num">0.7643</td><td class="num">0.5265</td><td class="num">0.6320</td><td class="num">0.2368</td><td class="num">0.0301</td></tr>
+        <tr><td>HappyOyster (Directing)</td><td class="num">0.7535</td><td class="num">0.6940</td><td class="num">0.7705</td><td class="num">0.5606</td><td class="num">0.6701</td><td class="num">0.2544</td><td class="num">0.1085</td></tr>
+        <tr><td>JoyAI-Echo-1.0</td><td class="num">0.8026</td><td class="num">0.7793</td><td class="num">0.8129</td><td class="num">0.5679</td><td class="num">0.7058</td><td class="num">0.2658</td><td class="num">0.9489</td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5</td>
+          <td class="num"><span class="best">0.8264</span></td>
+          <td class="num"><span class="best">0.7937</span></td>
+          <td class="num"><span class="best">0.8524</span></td>
+          <td class="num"><span class="second">0.5705</span></td>
+          <td class="num"><span class="best">0.7467</span></td>
+          <td class="num"><span class="best">0.2868</span></td>
+          <td class="num"><span class="best">0.9674</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 2：基线方法定量对比。所有指标均为越高越好；<span class="best">加粗</span>为最佳，<span class="second">下划线</span>为次佳。</p>
+  <div class="highlight">
+    JoyAI-Echo-1.5 在<strong>七项指标中的六项取得最佳</strong>，美学质量排第二。
+    相对 v1.0：ViCLIP <strong>+0.0238</strong>（0.8264）、Self-CIDS <strong>+0.0144</strong>（0.7937）、
+    Voice <strong>+0.0395</strong>（0.8524）——跨镜头视觉与说话人一致性显著提升。
+    同时 Imaging（0.7467）、CLIP（0.2868）、语音 Recall（0.9674）也都最佳，
+    说明<strong>长程一致性的收益并非以牺牲局部生成质量、文本对齐或语音保真为代价换来的</strong>。
+    值得注意的是：两个级联系统（ShotStream / StoryMem + MMAudio）的 Recall 只有 0.03 左右——
+    MMAudio 从镜头级音频描述合成音频，<strong>并不生成台词内容</strong>。
+  </div>
+
+  <h3>9.2 用户研究（GSB）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>评测维度</th><th>JoyAI-Echo-1.5 更好</th><th>相似</th><th>HappyOyster 更好</th></tr></thead>
+      <tbody>
+        <tr><td>故事指令遵循</td><td class="num">38.6%</td><td class="num">43.8%</td><td class="num">17.7%</td></tr>
+        <tr><td>对话 / 背景音遵循</td><td class="num">39.2%</td><td class="num">37.3%</td><td class="num">23.5%</td></tr>
+        <tr><td>记忆 / 身份一致性</td><td class="num">24.8%</td><td class="num">59.5%</td><td class="num">15.7%</td></tr>
+        <tr class="ours"><td>音视频同步</td><td class="num">48.4%</td><td class="num">31.4%</td><td class="num">20.3%</td></tr>
+        <tr><td>音频质量</td><td class="num">44.4%</td><td class="num">22.2%</td><td class="num">33.3%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 3：与 HappyOyster 的 Good–Similar–Bad 成对人工评测（随机化、匿名、并排对比）。因四舍五入，各行合计可能不恰为 100%。</p>
+  <p>
+    五个维度上 v1.5 的偏好率均高于 HappyOyster。<strong>最大优势在音视频同步</strong>（48.4% vs 20.3%）。
+    记忆/身份一致性上 v1.5 为 24.8% vs 15.7%，但有 <strong>59.5% 被判为相似</strong>——
+    论文的解读是：两个系统在许多情形下都能<strong>充分</strong>维持身份，
+    v1.5 的优势体现在<strong>确实出现可感差异时更常被偏好</strong>。
+  </p>
+
+  <h3>9.3 定性结果</h3>
+  <div class="figure">
+    <img src="echo15_figures/fig7_v15_vs_v10.jpg" alt="JoyAI-Echo-1.5 与 1.0 在同一长片故事下的定性对比">
+    <div class="caption">图 7：同一长片故事与镜头级指令下，JoyAI-Echo-1.5 与 JoyAI-Echo-1.0 的对比。
+    从时间上相隔较远的镜头采样帧，展示 v1.5 更好的角色一致性、场景稳定性与视觉渲染</div>
+  </div>
+  <p>
+    相比 v1.0，v1.5 在时间上相距很远的镜头之间<strong>更可靠地保持</strong>反复出现角色的面部结构、发型、服装线索与说话人身份；
+    曝光与色彩平衡也更稳定，长时间生成中<strong>过饱和、对比度伪影与场景漂移的累积更少</strong>。
+    这些改善在<strong>多次场景切换、相机镜别变化、新角色引入之后</strong>尤为明显。
+  </p>
+  <div class="figure">
+    <img src="echo15_figures/fig6_10min_rollout.jpg" alt="10 分钟长音视频序列的定性可视化">
+    <div class="caption">图 6：Director Agent 下生成的 <strong>10 分钟</strong>长音视频序列可视化。
+    该示例讲述一个设定在中立港口城市的战时撤离故事：一名无线电操作员在军事管控收紧、城市逐渐陷入混乱之际帮助两名平民逃离；
+    他们的逃亡与检查站、不断变化的联盟、以及留下者面临的日益增长的危险越发交织；
+    这名操作员最终把自己的广播网络变成一场更大规模的撤离行动，连接分散的群体、帮助他们找到出城路线</div>
+  </div>
+  <p>
+    尽管时间跨度大、镜头转换频繁，生成序列在<strong>相距很远的时间戳之间</strong>仍保持可辨认的角色身份、
+    连贯的场景演化与稳定的视觉质量。
+  </p>
+  <div class="highlight">
+    <strong>模型与流水线的互补作用：</strong>
+    在<strong>生成器层面</strong>，统一音视频记忆条件化提供持久的身份与说话人线索，
+    同时仍允许每个目标镜头遵循自己的文本描述；
+    高质量训练语料提升局部渲染质量并拓宽空间与语言覆盖；
+    转换感知的多镜头字幕强化了模型在镜头边界附近表示主体、动作、相机视角与场景上下文<em>变化</em>的能力。
+    在<strong>系统层面</strong>，Director Agent 选取有据可依的记忆观察、并在后续生成前修订镜头级计划，
+    <strong>减少错误角色、动作或场景属性的传播</strong>。
+  </div>
+</div>
+
+<!-- ===== 10. 世界建模结果 ===== -->
+<div class="section">
+  <h2>十、结果（二）：动作条件世界建模</h2>
+  <p>
+    评测两个世界模型变体：<strong>JoyAI-Echo-1.5</strong>（原始未蒸馏的双向多步模型）与
+    <strong>JoyAI-Echo-1.5-Causal</strong>（蒸馏后的四步因果变体）。
+    基准为 <strong>WBench</strong> 与 <strong>SANA-WM-Bench</strong> 两个公开榜单，
+    加上自建 <strong>World-Model Benchmark（WMB）</strong>的主观评测。
+    前者评估广泛的交互世界行为，后者聚焦相机轨迹遵循与长时程视觉持久性。
+  </p>
+
+  <h3>10.1 WBench Navigation（158 例）</h3>
+  <p>
+    官方 158 例 Navigation split，覆盖第一与第三人称交互导航，按官方多轮评测协议报告五个维度与总均分。
+    <strong>Quality</strong> 聚合感知与时序视频质量；<strong>Setting</strong> 评估场景与主体符合度；
+    <strong>Interaction</strong> 衡量对所请求交互的服从（含导航轨迹遵循）；
+    <strong>Consistency</strong> 聚合空间、几何、光度、透视、主体与片段级一致性；
+    <strong>Physical</strong> 衡量视觉合理性与因果保真。
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>模型</th><th>Avg.</th><th>Quality</th><th>Setting</th><th>Interaction</th><th>Consistency</th><th>Physical</th></tr></thead>
+      <tbody>
+        <tr class="ours"><td>JoyAI-Echo-1.5</td><td class="num"><span class="best">81.7</span></td><td class="num">81.5</td><td class="num">79.4</td><td class="num"><span class="second">87.2</span></td><td class="num"><span class="second">89.8</span></td><td class="num">70.6</td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5-Causal</td><td class="num"><span class="second">81.0</span></td><td class="num">81.1</td><td class="num">88.3</td><td class="num"><span class="best">87.9</span></td><td class="num">77.5</td><td class="num">70.1</td></tr>
+        <tr><td>HiDream-O1-World</td><td class="num">80.7</td><td class="num"><span class="second">81.9</span></td><td class="num">81.9</td><td class="num">79.5</td><td class="num">88.0</td><td class="num"><span class="best">72.1</span></td></tr>
+        <tr><td>LingBot-World (fast v2)</td><td class="num">79.4</td><td class="num">81.8</td><td class="num">76.8</td><td class="num">82.8</td><td class="num">86.5</td><td class="num">69.1</td></tr>
+        <tr><td>Kling 3.0</td><td class="num">79.0</td><td class="num">81.4</td><td class="num">91.0</td><td class="num">69.4</td><td class="num">83.7</td><td class="num">69.3</td></tr>
+        <tr><td>LingBot-World (base-camera)</td><td class="num">78.5</td><td class="num">78.9</td><td class="num">72.6</td><td class="num">80.1</td><td class="num"><span class="best">89.9</span></td><td class="num">71.2</td></tr>
+        <tr><td>Wan 2.7</td><td class="num">78.1</td><td class="num">81.5</td><td class="num"><span class="second">91.4</span></td><td class="num">64.4</td><td class="num">81.6</td><td class="num"><span class="second">71.8</span></td></tr>
+        <tr><td>HY-World 1.5 (AR-distill)</td><td class="num">78.1</td><td class="num">78.1</td><td class="num">72.2</td><td class="num">86.8</td><td class="num">86.9</td><td class="num">66.3</td></tr>
+        <tr><td>HY-Video 1.5</td><td class="num">77.9</td><td class="num">77.6</td><td class="num">85.6</td><td class="num">71.4</td><td class="num">87.4</td><td class="num">67.4</td></tr>
+        <tr><td>LingBot-World (fast)</td><td class="num">77.4</td><td class="num">79.4</td><td class="num">77.9</td><td class="num">79.2</td><td class="num">84.9</td><td class="num">65.7</td></tr>
+        <tr><td>HappyOyster</td><td class="num">76.8</td><td class="num">77.3</td><td class="num">74.2</td><td class="num">84.9</td><td class="num">84.3</td><td class="num">63.5</td></tr>
+        <tr><td>Lyra 2.0 (4-step AR)</td><td class="num">76.4</td><td class="num">77.1</td><td class="num">73.2</td><td class="num">85.6</td><td class="num">79.3</td><td class="num">66.7</td></tr>
+        <tr><td>Seedance 1.5</td><td class="num">76.2</td><td class="num"><span class="best">82.1</span></td><td class="num">82.9</td><td class="num">66.3</td><td class="num">81.3</td><td class="num">68.4</td></tr>
+        <tr><td>Cosmos3-Super</td><td class="num">76.0</td><td class="num">76.4</td><td class="num"><span class="best">91.6</span></td><td class="num">58.0</td><td class="num">85.0</td><td class="num">69.2</td></tr>
+        <tr><td>SANA-WM (4-step AR)</td><td class="num">76.0</td><td class="num">79.3</td><td class="num">76.1</td><td class="num">82.2</td><td class="num">80.7</td><td class="num">61.9</td></tr>
+        <tr><td>DreamX-World (5B AR)</td><td class="num">75.0</td><td class="num">77.5</td><td class="num">80.8</td><td class="num">78.6</td><td class="num">74.9</td><td class="num">63.3</td></tr>
+        <tr><td>ABot-World</td><td class="num">74.7</td><td class="num">76.8</td><td class="num">71.4</td><td class="num">84.0</td><td class="num">79.5</td><td class="num">61.7</td></tr>
+        <tr><td>Cosmos 2.5</td><td class="num">74.6</td><td class="num">72.9</td><td class="num">83.3</td><td class="num">63.1</td><td class="num">86.5</td><td class="num">67.4</td></tr>
+        <tr><td>Cosmos3-Nano</td><td class="num">74.2</td><td class="num">77.4</td><td class="num">87.3</td><td class="num">59.1</td><td class="num">83.7</td><td class="num">63.6</td></tr>
+        <tr><td>LTX-2.3</td><td class="num">74.2</td><td class="num">77.1</td><td class="num">85.2</td><td class="num">66.4</td><td class="num">77.2</td><td class="num">64.9</td></tr>
+        <tr><td>Genie 3</td><td class="num">73.9</td><td class="num">75.2</td><td class="num">72.5</td><td class="num">73.4</td><td class="num">82.6</td><td class="num">65.7</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 4：WBench Navigation split（158 例）对比，按 Average 排序。</p>
+  <div class="highlight">
+    两个变体都位居榜首：未蒸馏双向多步模型总均分 <strong>81.7</strong>，蒸馏四步因果变体 <strong>81.0</strong> 排第二。
+    <strong>这个很小的差距说明因果少步蒸馏基本保住了原多步模型的交互世界建模能力</strong>。
+    未蒸馏模型的 Consistency 达 <strong>89.8</strong>（全体第二），体现跨多轮交互的强世界状态保持。
+    值得注意的是，<strong>因果变体的 Interaction 反而最高（87.9，略超未蒸馏的 87.2）</strong>——
+    尽管从双向多步生成转为四步因果自回归推理，蒸馏模型仍保有很强的控制响应性。
+  </div>
+
+  <div class="figure">
+    <img src="echo15_figures/fig8_wbench_qualitative.jpg" alt="WBench Navigation 代表性案例定性对比">
+    <div class="caption">图 8：未蒸馏双向多步 JoyAI-Echo-1.5 在 WBench Navigation 代表性案例（覆盖多样视觉域）上的定性对比。
+    给定相同初始观察与导航条件，本模型更好地保持场景身份与结构，并在连续交互步之间产生更连贯的视点演化</div>
+  </div>
+  <p>
+    竞争方法常出现<strong>突兀的视点跳变、意外变焦、主体尺度变化、布局漂移或场景身份丢失</strong>；
+    JoyAI-Echo-1.5 在多样视觉域上产生更连贯的世界演化，与其在 WBench 上强的 Interaction 与 Consistency 分数一致。
+  </p>
+  <p>
+    因果少步世界模型的对比（图 9，含 A→A→A→A、Left→Left→Right→Right、Left→W→Right 三个多轮交互案例；
+    Left/Right/Up/Down 为相机旋转，W/S/A/D 为平移）显示：
+    LingBot2-Fast 与 Evoke 在多次交互上仍有竞争力，但随 rollout 推进<strong>仍有明显动作偏差</strong>，
+    并伴随主体身份与视觉风格的逐步退化；其余基线的视点漂移、结构变化或外观不一致累积更明显。
+    JoyAI-Echo-1.5-Causal 更准确地遵循给定控制，并在连续轮次间更好地保持场景布局、主体身份与视觉风格。
+    图 10 进一步考察了约 <strong>60 秒</strong>连续因果流式生成：模型持续响应导航控制，
+    同时基本保持场景身份、主体外观、视觉风格与主要空间结构——
+    表明因果生成器对<strong>远超训练视界</strong>的自回归误差累积具有稳健性。
+  </p>
+
+  <h3>10.2 SANA-WM-Bench</h3>
+  <p>
+    三种互补设置：(1) 每条轨迹<strong>前 241 帧</strong>的短时程评测；
+    (2) 未蒸馏多步模型在官方 <strong>961 帧</strong>（16 FPS 下 60 秒）长时程协议下；
+    (3) 蒸馏因果模型在 961 帧下。
+    轨迹保真与视觉质量指标为<strong>旋转误差 R（度）、相对平移误差 T、相机运动一致性误差 CMC、VBench Overall</strong>（0–100）。
+    961 帧评测额外用 <strong>PSNR / SSIM / LPIPS</strong> 衡量<strong>视点重访一致性</strong>——
+    比较那些回到<em>近似同一相机位姿</em>的生成帧对，
+    从而<strong>无需真值帧</strong>即可评估长期场景持久性；
+    并报告时序质量退化 <strong>ΔIQ = q₁ − q₆</strong>（首个与最后一个 10 秒窗口的 VBench Imaging Quality 之差）。
+  </p>
+
+  <h4 class="sub">短时程（241 帧，每 split 80 个场景）</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>方法</th><th>VBench ↑</th><th>R ↓</th><th>T ↓</th><th>CMC ↓</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="5">Simple-Trajectory Split</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">79.41</td><td class="num">4.474</td><td class="num">0.406</td><td class="num">0.453</td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">81.13</td><td class="num">3.092</td><td class="num">0.282</td><td class="num">0.310</td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">82.05</td><td class="num">2.256</td><td class="num">0.284</td><td class="num">0.298</td></tr>
+        <tr><td>DreamX-World</td><td class="num"><span class="second">82.42</span></td><td class="num">1.839</td><td class="num">0.261</td><td class="num">0.273</td></tr>
+        <tr><td>SANA-WM</td><td class="num">81.75</td><td class="num"><span class="best">0.489</span></td><td class="num"><span class="second">0.194</span></td><td class="num"><span class="second">0.195</span></td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5</td><td class="num"><span class="best">83.91</span></td><td class="num"><span class="second">0.523</span></td><td class="num"><span class="best">0.160</span></td><td class="num"><span class="best">0.162</span></td></tr>
+        <tr class="group"><td colspan="5">Hard-Trajectory Split</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">79.37</td><td class="num">12.819</td><td class="num">0.583</td><td class="num">0.717</td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">81.67</td><td class="num">6.367</td><td class="num">0.357</td><td class="num">0.426</td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">81.24</td><td class="num">6.346</td><td class="num">0.387</td><td class="num">0.437</td></tr>
+        <tr><td>DreamX-World</td><td class="num"><span class="second">82.03</span></td><td class="num">8.804</td><td class="num">0.467</td><td class="num">0.556</td></tr>
+        <tr><td>SANA-WM</td><td class="num">81.79</td><td class="num"><span class="best">1.248</span></td><td class="num"><span class="best">0.199</span></td><td class="num"><span class="best">0.206</span></td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5</td><td class="num"><span class="best">83.96</span></td><td class="num"><span class="second">1.697</span></td><td class="num"><span class="second">0.256</span></td><td class="num"><span class="second">0.266</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 5：SANA-WM-Bench 短时程对比（各轨迹前 241 帧）。</p>
+  <p>
+    241 帧设置下，JoyAI-Echo-1.5 在两个 split 上都取得<strong>最高 VBench Overall</strong>（Simple 83.91、Hard 83.96），
+    Simple split 上还取得<strong>最低的平移与 CMC 误差</strong>，旋转精度接近 SANA-WM；
+    Hard split 上 SANA-WM 的轨迹误差更低，而 JoyAI-Echo-1.5 保持最高的整体视觉质量。
+  </p>
+
+  <h4 class="sub">长时程 961 帧（60 秒 @ 16 FPS）——未蒸馏多步模型</h4>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th rowspan="2">方法</th><th colspan="4">轨迹与视觉质量</th><th colspan="3">重访一致性</th><th>时序质量</th></tr>
+        <tr><th>VBench ↑</th><th>R ↓</th><th>T ↓</th><th>CMC ↓</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>ΔIQ ↓</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="9">Simple-Trajectory Split</td></tr>
+        <tr><td>Infinite-World</td><td class="num">79.18</td><td class="num">16.55</td><td class="num">1.98</td><td class="num">2.08</td><td class="num">12.60</td><td class="num">0.284</td><td class="num">0.595</td><td class="num">6.72</td></tr>
+        <tr><td>LingBot-World</td><td class="num"><span class="best">81.82</span></td><td class="num">10.47</td><td class="num">2.01</td><td class="num">2.05</td><td class="num"><span class="second">14.59</span></td><td class="num"><span class="best">0.366</span></td><td class="num"><span class="best">0.394</span></td><td class="num"><span class="second">0.04</span></td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">68.82</td><td class="num">17.89</td><td class="num">2.36</td><td class="num">2.45</td><td class="num">12.83</td><td class="num">0.321</td><td class="num">0.616</td><td class="num">23.59</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">78.53</td><td class="num">12.96</td><td class="num">1.83</td><td class="num">1.92</td><td class="num">12.29</td><td class="num">0.326</td><td class="num">0.553</td><td class="num">2.41</td></tr>
+        <tr><td>SANA-WM</td><td class="num">79.29</td><td class="num"><span class="second">7.59</span></td><td class="num"><span class="second">1.59</span></td><td class="num"><span class="second">1.63</span></td><td class="num">14.16</td><td class="num">0.333</td><td class="num">0.458</td><td class="num">3.79</td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5</td><td class="num"><span class="second">81.36</span></td><td class="num"><span class="best">3.22</span></td><td class="num"><span class="best">0.918</span></td><td class="num"><span class="best">0.927</span></td><td class="num"><span class="best">15.10</span></td><td class="num"><span class="second">0.335</span></td><td class="num"><span class="second">0.451</span></td><td class="num"><span class="best">0.02</span></td></tr>
+        <tr class="group"><td colspan="9">Hard-Trajectory Split</td></tr>
+        <tr><td>Infinite-World</td><td class="num">79.51</td><td class="num">41.31</td><td class="num">2.49</td><td class="num">2.84</td><td class="num">12.04</td><td class="num">0.248</td><td class="num">0.617</td><td class="num">4.16</td></tr>
+        <tr><td>LingBot-World</td><td class="num"><span class="best">81.89</span></td><td class="num">18.99</td><td class="num">1.65</td><td class="num">1.81</td><td class="num">14.08</td><td class="num">0.332</td><td class="num"><span class="best">0.436</span></td><td class="num"><span class="second">0.58</span></td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">70.46</td><td class="num">35.46</td><td class="num">2.34</td><td class="num">2.64</td><td class="num">13.72</td><td class="num">0.328</td><td class="num">0.654</td><td class="num">25.88</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">78.79</td><td class="num">18.79</td><td class="num">1.67</td><td class="num">1.82</td><td class="num">12.17</td><td class="num">0.317</td><td class="num">0.556</td><td class="num"><span class="best">0.32</span></td></tr>
+        <tr><td>SANA-WM</td><td class="num">79.60</td><td class="num"><span class="best">10.02</span></td><td class="num"><span class="second">1.66</span></td><td class="num"><span class="second">1.72</span></td><td class="num">14.10</td><td class="num">0.327</td><td class="num">0.469</td><td class="num">3.09</td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5</td><td class="num"><span class="second">81.72</span></td><td class="num"><span class="second">12.05</span></td><td class="num"><span class="best">1.265</span></td><td class="num"><span class="best">1.358</span></td><td class="num"><span class="best">14.58</span></td><td class="num"><span class="second">0.333</span></td><td class="num"><span class="second">0.482</span></td><td class="num">0.93</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 6：官方 961 帧设置下的长时程对比（JoyAI-Echo-1.5 为未蒸馏多步模型）。</p>
+  <div class="highlight">
+    Simple split 上取得 VBench 81.36、<strong>最低的平移与 CMC 误差</strong>、以及<strong>最高的重访 PSNR 15.10 dB</strong>，
+    ΔIQ 仅 0.02。
+    <strong>论文诚实地点出核心局限：</strong>
+    Simple split 上 961 帧的旋转误差为 <strong>3.22°</strong>，而 Hard split 上升到 <strong>12.05°</strong>——
+    <strong>困难长时程轨迹下累积的位姿漂移仍是关键挑战</strong>。
+  </div>
+
+  <h4 class="sub">长时程 961 帧——蒸馏因果模型对比</h4>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th rowspan="2">方法</th><th colspan="4">轨迹与视觉质量</th><th colspan="3">重访一致性</th><th>时序质量</th></tr>
+        <tr><th>VBench ↑</th><th>R ↓</th><th>T ↓</th><th>CMC ↓</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>ΔIQ ↓</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="9">Simple-Trajectory Split</td></tr>
+        <tr><td>Evoke</td><td class="num"><span class="second">80.11</span></td><td class="num"><span class="second">9.859</span></td><td class="num"><span class="second">2.159</span></td><td class="num"><span class="second">2.190</span></td><td class="num">13.50</td><td class="num"><span class="second">0.2774</span></td><td class="num"><span class="second">0.5010</span></td><td class="num">−0.49</td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">79.20</td><td class="num">22.516</td><td class="num">2.391</td><td class="num">2.541</td><td class="num">11.90</td><td class="num">0.1715</td><td class="num">0.5906</td><td class="num">2.59</td></tr>
+        <tr><td>SANA-WM + Causal Refiner</td><td class="num">79.55</td><td class="num">17.875</td><td class="num">2.222</td><td class="num">2.338</td><td class="num"><span class="best">14.41</span></td><td class="num">0.2660</td><td class="num">0.5748</td><td class="num"><span class="best">−0.75</span></td></tr>
+        <tr><td>SANA-WM w/o Refiner</td><td class="num">78.21</td><td class="num">15.359</td><td class="num">2.288</td><td class="num">2.393</td><td class="num">9.19</td><td class="num">0.1661</td><td class="num">0.6321</td><td class="num">−0.12</td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5-Causal</td><td class="num"><span class="best">80.13</span></td><td class="num"><span class="best">5.009</span></td><td class="num"><span class="best">1.592</span></td><td class="num"><span class="best">1.611</span></td><td class="num"><span class="best">14.41</span></td><td class="num"><span class="best">0.2998</span></td><td class="num"><span class="best">0.4802</span></td><td class="num">2.09</td></tr>
+        <tr class="group"><td colspan="9">Hard-Trajectory Split</td></tr>
+        <tr><td>Evoke</td><td class="num"><span class="second">80.75</span></td><td class="num"><span class="second">20.097</span></td><td class="num"><span class="second">1.924</span></td><td class="num"><span class="second">2.060</span></td><td class="num">13.06</td><td class="num"><span class="second">0.2592</span></td><td class="num"><span class="second">0.5292</span></td><td class="num"><span class="second">0.30</span></td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">78.74</td><td class="num">34.416</td><td class="num">2.125</td><td class="num">2.413</td><td class="num">12.34</td><td class="num">0.2183</td><td class="num">0.5732</td><td class="num">3.84</td></tr>
+        <tr><td>SANA-WM + Causal Refiner</td><td class="num">79.60</td><td class="num">23.794</td><td class="num">1.932</td><td class="num">2.124</td><td class="num"><span class="second">13.89</span></td><td class="num">0.2605</td><td class="num">0.5696</td><td class="num"><span class="best">−0.24</span></td></tr>
+        <tr><td>SANA-WM w/o Refiner</td><td class="num">78.27</td><td class="num">18.717</td><td class="num">2.006</td><td class="num">2.142</td><td class="num">9.26</td><td class="num">0.1729</td><td class="num">0.6077</td><td class="num">2.06</td></tr>
+        <tr class="ours"><td>JoyAI-Echo-1.5-Causal</td><td class="num"><span class="best">81.06</span></td><td class="num"><span class="best">14.221</span></td><td class="num"><span class="best">1.735</span></td><td class="num"><span class="best">1.829</span></td><td class="num"><span class="best">14.04</span></td><td class="num"><span class="best">0.2910</span></td><td class="num"><span class="best">0.4893</span></td><td class="num">1.30</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 7：961 帧设置下蒸馏因果世界模型的长时程对比。</p>
+  <p>
+    JoyAI-Echo-1.5-Causal 在两个 split 上都取得<strong>最高 VBench</strong>（80.13 / 81.06），
+    并在所评估的因果模型中取得<strong>最好的轨迹精度与最强的重访一致性</strong>。
+    相比未蒸馏的 961 帧模型，因果少步蒸馏在轨迹精度与重访一致性上带来<strong>中等程度的退化</strong>，
+    但基本保住了长时程视觉质量。
+  </p>
+
+  <div class="figure">
+    <img src="echo15_figures/fig11_iq_bars.png" alt="Simple 与 Hard split 上的成像质量对比">
+    <div class="caption">图 11：Simple / Hard 轨迹 split 上的成像质量对比，报告首窗、均值、最小与末窗 IQ</div>
+  </div>
+  <div class="highlight">
+    本方法的<strong>首窗、均值与最小 IQ</strong> 都明显高于 Evoke 与 SANA-WM+Causal Refiner，末窗 IQ 也有竞争力。
+    Simple split（Ours / Evoke / SANA-WM+Refiner）：First <strong>73.04</strong>/69.07/70.27、
+    Mean <strong>71.67</strong>/68.30/69.01、Min <strong>70.94</strong>/66.96/67.08、Final 70.94/69.56/<strong>71.02</strong>；
+    Hard split：First <strong>72.96</strong>/69.20/69.95、Mean <strong>71.36</strong>/68.96/68.28、
+    Min <strong>70.60</strong>/68.69/65.86、Final <strong>71.65</strong>/68.90/70.20。
+    <strong>论文对此给出了值得注意的诚实解读：</strong>
+    虽然这些基线的 ΔIQ 更小，但它们更低的初始与整体 IQ 说明——
+    <strong>小的下降幅度也可能来自"始终维持低成像质量"，而非更强的长时程质量保持能力</strong>。
+  </div>
+  <p>
+    定性上（图 12，约 60 秒因果 rollout，每 12 秒采样）：
+    LingBot-World-v2 逐步改变场景构图与视点；无 Causal Refiner 的 SANA-WM 可能出现大幅外观与风格漂移；
+    Causal Refiner 改善了局部时序稳定性，<strong>但未能完全阻止长期的结构与外观漂移</strong>；
+    Evoke 短期外观基本连贯，但视点演化与场景配置的偏差在更长视界下越发明显。
+    JoyAI-Echo-1.5-Causal 在这些例子上表现出最强的长时程一致性，
+    且这些性质在<strong>较晚的时间戳上仍相对稳定</strong>，而非随自回归历史累积而逐步退化。
+  </p>
+
+  <h3>10.3 自建 WMB 用户研究（200 例）</h3>
+  <p>
+    WMB 覆盖<strong>游戏、人形机器人、自然户外、家居室内、驾驶</strong>五类场景，
+    含 <strong>132 例第三人称 + 68 例第一人称</strong>，采用随机化匿名并排对比。
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>评测维度</th><th>JoyAI-Echo-1.5</th><th>相似</th><th>Happy Oyster</th></tr></thead>
+      <tbody>
+        <tr><td>语义遵循</td><td class="num">13.63%</td><td class="num">56.94%</td><td class="num">29.44%</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">39.50%</td><td class="num">45.06%</td><td class="num">15.44%</td></tr>
+        <tr><td>运动质量</td><td class="num">18.94%</td><td class="num">56.51%</td><td class="num">24.56%</td></tr>
+        <tr class="ours"><td>时空一致性</td><td class="num">57.69%</td><td class="num">31.88%</td><td class="num">10.44%</td></tr>
+        <tr><td>视觉美学</td><td class="num">52.88%</td><td class="num">23.32%</td><td class="num">23.81%</td></tr>
+        <tr class="ours"><td><strong>总体偏好</strong></td><td class="num">63.13%</td><td class="num">9.82%</td><td class="num">27.06%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 8：与 Happy Oyster 的 GSB 人工评测（世界模型变体）。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>评测维度</th><th>JoyAI-Echo-1.5</th><th>相似</th><th>LingBot-World-v2</th></tr></thead>
+      <tbody>
+        <tr class="ours"><td>语义遵循</td><td class="num">34.00%</td><td class="num">50.86%</td><td class="num">15.14%</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">14.64%</td><td class="num">77.65%</td><td class="num">7.71%</td></tr>
+        <tr><td>运动质量</td><td class="num">25.29%</td><td class="num">54.71%</td><td class="num">20.00%</td></tr>
+        <tr class="ours"><td>时空一致性</td><td class="num">32.64%</td><td class="num">52.65%</td><td class="num">14.71%</td></tr>
+        <tr><td>视觉美学</td><td class="num">32.50%</td><td class="num">47.57%</td><td class="num">19.93%</td></tr>
+        <tr class="ours"><td><strong>总体偏好</strong></td><td class="num">46.50%</td><td class="num">31.92%</td><td class="num">21.57%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:0.88em;color:#666;">表 9：与 LingBot-World-v2 的 GSB 人工评测（世界模型变体）。</p>
+  <p>
+    对 LingBot-World-v2，五个维度的显式偏好率均更高，<strong>语义遵循</strong>（34.0% vs 15.1%）与
+    <strong>时空一致性</strong>（32.6% vs 14.7%）优势最大，总体偏好 46.5% vs 21.6%。
+    对 HappyOyster，优势集中在<strong>时空一致性</strong>（57.7% vs 10.4%）、
+    <strong>视觉美学</strong>（52.9% vs 23.8%）与<strong>初始世界一致性</strong>（39.5% vs 15.4%）；
+    <strong>但 HappyOyster 在语义遵循与运动质量上被偏好的次数更多</strong>——论文未加掩饰地报告了这一点，
+    同时 v1.5 的总体偏好显著更高（63.1% vs 27.1%）。
+  </p>
+</div>
+
+<!-- ===== 11. 核心贡献总结 ===== -->
+<div class="section">
+  <h2>十一、核心贡献总结</h2>
+  <div class="innovations">
+    <div class="card">
+      <p><span class="num">1</span><strong>可组合的统一音视频记忆条件化</strong></p>
+      <p>四种模式（T2AV / I2AV / MT2AV / MTI2AV）共用<strong>一套参数与一套接口</strong>，
+      记忆以<strong>零噪声级干净条件</strong>插入并<strong>排除在损失外</strong>。
+      记忆与目标的角色仅由<strong>分离的 RoPE 区域 + 干净状态 + 损失排除</strong>区分——
+      因此 v1.0 的音频自注意力掩码与槽位配对跨模态掩码被<strong>整体移除</strong>，接口反而更简洁。
+      音频记忆改为<strong>经 MSST 语音过滤的全镜头</strong>音频，而非 v1.0 的能量窗口片段。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">2</span><strong>非对称的少步音视频蒸馏</strong></p>
+      <p>视频分支<strong>全量微调</strong>、音频与跨模态分支用 <strong>LoRA</strong>；
+      <strong>由粗到细</strong>的两阶段 DMD 噪声调度先立视频结构、再精修音频细节；
+      <strong>任务自适应</strong>音频权重（0.25 / 0.10）避免 MT2AV 的"简单"音频目标主导优化；
+      加上 <strong>RMS 能量损失</strong>与<strong>复用冻结教师特征</strong>的扩散式音频判别器，
+      把沉闷/金属感/削波这些具体的音频退化逐个按住。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">3</span><strong>自梯度强制：让梯度穿过"记忆写入"</strong></p>
+      <p>Forward 1 在 <code>no_grad</code> 下忠实复现推理状态分布，Forward 2 <strong>并行可微重建</strong>该轨迹。
+      梯度不穿过串行 rollout，却能经<strong>五条因果掩码注意力通路</strong>回到"生成内容如何被写入因果记忆"这一步。
+      长时程阶段用 <strong>sink-plus-FIFO</strong> 把单层注意力扇入定为常数，
+      而<strong>逐层多跳路径</strong>让有效梯度可达范围远超任一单层窗口，并跨模态传播。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">4</span><strong>统一度量的相机意图接口</strong></p>
+      <p>用<strong>相邻帧相对 6-DoF 变换</strong>解耦"想往哪走"与"现在在哪"，
+      再用<strong>全数据集平移模长的 90 分位数</strong>作单一全局尺度——
+      让"一个单位平移"在 SLAM、合成渲染、游戏引擎三类异构标注中有相同物理含义。
+      UCPE 通过<strong>零初始化适配器</strong>注入，保证启动时与基座完全等价。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">5</span><strong>块级循环因果记忆</strong></p>
+      <p>解决"块离开 FIFO 之后就彻底消失"的问题：
+      引入<strong>只从过去写入</strong>的紧凑循环状态，实现为挂在选定 DiT 块上的<strong>稀疏状态空间扫描</strong>。
+      三个关键设计——<strong>无泄漏前缀</strong>、<strong>目标优先重基</strong>、<strong>有界块级写入</strong>——
+      都是为了不破坏既有因果规则：不改因果掩码、不改采样器、不改变体条件。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">6</span><strong>Director Agent：显式分离三种职责</strong></p>
+      <p><strong>规划</strong>决定故事内容与切分，<strong>生成</strong>把节拍变成同步音视频，
+      <strong>审查与记忆准入</strong>决定什么被接受、什么可以暴露给后续镜头。
+      持久工作区使一次修订<strong>只改受影响镜头及其下游</strong>：
+      失败生成可修订而不静默改剧本，不合适的记忆提案可替换而不改动已接受镜头。</p>
+    </div>
+    <div class="card">
+      <p><span class="num">7</span><strong>任意步超分：步数变成推理旋钮</strong></p>
+      <p>用 MeanFlow 把 flow-matching SR 教师蒸馏成<strong>区间平均速度</strong>模型：
+      采样器只有一个网格加一次减法，<strong>没有 scheduler 对象</strong>，一套权重服务任意 K。
+      <strong>零初始化区间分支</strong>让热启动<strong>无损</strong>——
+      喂 t−r 使退化情形对应固定零输入，第 0 步学生前向按构造复现教师。
+      精确前向 JVP 不可用，改用<strong>双精度中心有限差分</strong>，两次探测共享随机状态与固定条件张量以防噪声泄漏。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 12. 结论与局限 ===== -->
+<div class="section">
+  <h2>十二、结论与局限</h2>
+  <p>
+    论文提出了一个把音视频生成从<strong>孤立片段</strong>推向<strong>持久故事与交互世界</strong>的框架。
+    长视频系统用<strong>可组合的跨镜头音视频记忆</strong>，在灵活的文本、图像与记忆条件下
+    保持角色外观、说话人身份与叙事连续性；
+    世界模型系统把<strong>异构导航输入翻译成校准过的度量 6-DoF 轨迹</strong>，
+    在多样环境与视点下实现精确且<strong>与控制器无关</strong>的交互。
+    配合少步蒸馏、因果音视频教师强制、以及短/长时程自梯度强制，
+    模型能高效生成同步音视频，<strong>并在自生成历史下保持稳定</strong>。
+  </p>
+  <div class="highlight">
+    论文给出的结论性判断是：<strong>记忆、几何控制、以及 rollout 感知的训练，
+    是"能记住过去、能响应用户意图、能持续演化"的视频系统的三个互补基础</strong>。
+  </div>
+
+  <h3>12.1 论文自陈的关键局限</h3>
+  <div class="highlight" style="border-left-color:#c47f2a;background:#fff8ee;">
+    <p style="margin-top:0;"><strong>困难长时程轨迹下累积的旋转漂移，仍是关键局限。</strong>
+    表 6 的数字把这一点摆得很清楚：961 帧下 Simple split 的旋转误差为 <strong>3.22°</strong>，
+    Hard split 则升到 <strong>12.05°</strong>——在 Hard split 上，SANA-WM 的旋转误差（10.02°）反而更低。
+    论文由此指向的未来方向是：<strong>更强的几何一致性、持久的世界状态表示、更可靠的开放式交互</strong>。</p>
+    <p style="margin-bottom:0;">其他值得如实记录的地方：</p>
+    <ul style="margin-bottom:0;">
+      <li>241 帧 Hard split 上，SANA-WM 在 R / T / CMC 三项轨迹指标上<strong>全面优于</strong>本方法，
+      本方法胜在整体视觉质量（VBench 83.96 vs 81.79）；</li>
+      <li>表 2 中 <strong>Aesthetic 只排第二</strong>（0.5705，LTX-2.5 为 0.6019）；</li>
+      <li>WMB 用户研究中 <strong>HappyOyster 在语义遵循与运动质量上被偏好更多</strong>；</li>
+      <li>蒸馏因果模型的 <strong>ΔIQ 高于多个基线</strong>；论文对此的说明是：
+      基线更小的 ΔIQ 可能来自"始终维持低成像质量"而非更强的长时程质量保持——
+      这个解读需要结合图 11 的首窗/均值/最小 IQ 一起看才成立，论文也正是这样呈现的；</li>
+      <li>有限差分 JVP 的步长 h 是<strong>单工作点的内部工程测量</strong>标定的，
+      论文明确声明<strong>这不是消融实验</strong>；该估计器带来 <strong>2.0× 的步时开销</strong>。</li>
+    </ul>
+  </div>
+
+  <h3>12.2 一句话总结</h3>
+  <p>
+    JoyAI-Echo-1.5 的技术主线可以概括为：<strong>把"什么该被记住"与"记忆如何被写入"分别做成可训练的对象</strong>——
+    前者靠分离 RoPE 区域上的干净记忆条件化与块级循环状态，后者靠让梯度穿过 Forward 2 的并行重建图。
+    在此之上，非对称 DMD、统一度量的相机接口、Director Agent 与任意步超分，
+    各自解决了从"能生成一个镜头"到"能交付一部十分钟成片 / 一个可交互世界"路上的一段具体工程距离。
+  </p>
+</div>
+
+<div class="footer">
+  <p>本报告依据论文 <strong>JoyAI-Echo-1.5</strong>（arXiv:2608.23383v2 [cs.CV]，2026 年 8 月 25 日）整理，
+  图片提取自论文原文。</p>
+  <p>项目主页：<a href="https://echo-team-joy-future-academy-jd.github.io/Echo-1.5-Page/">echo-team-joy-future-academy-jd.github.io/Echo-1.5-Page</a>
+  &nbsp;·&nbsp;
+  代码：<a href="https://github.com/jd-opensource/JoyAI-Echo">github.com/jd-opensource/JoyAI-Echo</a></p>
+</div>
+
+</div><!-- /container -->
+
+</body>
+</html>

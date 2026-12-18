@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UE 世界模型预训练数据生产管线 论文总结报告</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #0f3460;
+    --highlight-bg: #f0f4ff;
+    --highlight-border: #4a7dff;
+    --text: #222;
+    --text-light: #555;
+    --border: #e0e0e0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    line-height: 1.8;
+    background: #fafafa;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Cover */
+  .cover {
+    text-align: center;
+    padding: 80px 20px 60px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: white;
+    border-radius: 12px;
+    margin-bottom: 40px;
+  }
+  .cover h1 {
+    font-size: 2.2em;
+    margin-bottom: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .cover .subtitle {
+    font-size: 1em;
+    color: #aab;
+    margin-bottom: 30px;
+  }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 8px 24px;
+    font-size: 0.95em;
+    color: #dde;
+  }
+
+  /* Sections */
+  .section {
+    background: white;
+    border-radius: 10px;
+    padding: 36px 40px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 1.5em;
+    color: var(--primary);
+    margin-bottom: 6px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--highlight-border);
+  }
+  h3 {
+    font-size: 1.15em;
+    color: var(--accent);
+    margin: 20px 0 10px;
+  }
+  h4.sub {
+    font-size: 1em;
+    color: var(--accent);
+    margin: 16px 0 6px;
+  }
+  p { margin: 12px 0; text-align: justify; }
+  code {
+    background: #f2f4f8;
+    border: 1px solid #e3e7ef;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.88em;
+    color: #0f3460;
+  }
+
+  /* Highlight box */
+  .highlight {
+    background: var(--highlight-bg);
+    border-left: 4px solid var(--highlight-border);
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+  }
+  .highlight strong { color: var(--accent); }
+
+  /* Formula / pipeline flow */
+  .formula {
+    background: #f7f9fc;
+    border: 1px dashed #c9d4e8;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    text-align: center;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.95em;
+    color: var(--accent);
+    overflow-x: auto;
+  }
+
+  /* Lists */
+  ul { padding-left: 24px; margin: 10px 0; }
+  ol { padding-left: 24px; margin: 10px 0; }
+  li { margin: 6px 0; }
+
+  /* Figures */
+  .figure {
+    text-align: center;
+    margin: 24px 0;
+    padding: 16px;
+    background: #fafafa;
+    border-radius: 8px;
+    border: 1px solid #eee;
+  }
+  .figure img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+  .figure .caption {
+    font-size: 0.88em;
+    color: #666;
+    margin-top: 10px;
+    font-style: italic;
+  }
+
+  /* Innovation cards */
+  .innovations {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .card {
+    background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%);
+    border: 1px solid #d8e0f0;
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .card .num {
+    display: inline-block;
+    background: var(--highlight-border);
+    color: white;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-size: 0.85em;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .card h4 {
+    display: inline;
+    color: var(--accent);
+    font-size: 1.05em;
+  }
+  .card p { margin-top: 8px; font-size: 0.95em; }
+
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.92em;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+    vertical-align: top;
+  }
+  th {
+    background: var(--primary);
+    color: white;
+    font-weight: 600;
+  }
+  tr:hover { background: #f8f9ff; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.group td {
+    background: #eef2fb;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .table-wrap { overflow-x: auto; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    color: #999;
+    font-size: 0.85em;
+    padding: 30px 0;
+    border-top: 1px solid #eee;
+    margin-top: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .section { padding: 24px 20px; }
+    .cover h1 { font-size: 1.6em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 封面 ===== -->
+<div class="container">
+<div class="cover">
+  <h1>为世界模型构建预训练数据<br>基于 Unreal Engine 的动作条件视频生成管线</h1>
+  <div class="subtitle">
+    Haoyu Wang, Songchun Zhang, Haoran Li, Haoyang Huang, Zeyue Xue, Nan Duan<br>
+    京东探索研究院 (Joy Future Academy, JD) · 清华大学 · 香港科技大学<br>
+    arXiv:2609.03557v1 &nbsp;|&nbsp; 2026年9月4日
+  </div>
+  <div class="badge">论文总结报告</div>
+</div>
+
+<!-- ===== 1. 概述 ===== -->
+<div class="section">
+  <h2>一、论文概述</h2>
+  <p>
+    这是一篇<strong>工程系统报告</strong>，而非模型架构论文。它描述了一条构建在 Unreal Engine
+    之上的<strong>大规模合成数据生产管线</strong>，用于产出「动作条件（action-conditioned）、
+    多视角」视频数据，供交互式视频世界模型做预训练。该管线是 <strong>EchoWM</strong>
+    世界模型所使用的 UE 合成数据生产组件。
+  </p>
+  <div class="highlight">
+    <strong>核心问题：</strong>动作条件视频模型需要「视觉变化」与「控制信号」在时间上精确对齐的大规模数据。
+    但普通真实世界视频里，导致每次画面变化的动作通常是<em>未知的</em>，只能事后推断或重建。
+    本文的思路是反过来：让动作<strong>由管线主动生成</strong>，角色状态和相机位姿<strong>直接从引擎读出</strong>，
+    从根上消除标注误差。
+  </p>
+  <p>
+    工程上的关键矛盾在于：物理上合理的角色运动依赖引擎的<strong>实时运行时</strong>（碰撞、重力、接触求解），
+    而高画质视频依赖 <strong>Movie Render Queue（MRQ）</strong> 的<strong>离线渲染</strong>工作流——
+    两者不能在同一进程里同时跑。管线因此被拆成两阶段：Stage I 在 PIE（Play In Editor）中跑真实物理并记录轨迹，
+    Stage II 用新进程回放该轨迹并交给 MRQ 高质量渲染。
+  </p>
+  <div class="highlight">
+    <strong>生产规模：</strong>25 台服务器 × 8 张 NVIDIA RTX 5090（共 200 GPU）；
+    从 2,384 个 Fab 资产包中筛出 <strong>429 个可用关卡</strong>，配合 <strong>40 个人形角色</strong>；
+    已产出 <strong>2,691 小时 1080p</strong> 与 <strong>6,076 小时 720p</strong> 视频，
+    每帧带同步的 5 路相机视角、动作与位姿元数据。
+  </div>
+  <p>
+    论文的价值不只在「做出了多少数据」，还在于它<strong>诚实记录了生产失败催生的实现决策</strong>，
+    以及对「用感知质量代理（美学分/亮度分）来筛世界模型数据」这一做法局限性的讨论。
+  </p>
+</div>
+
+<!-- ===== 2. 动机与相关工作 ===== -->
+<div class="section">
+  <h2>二、研究动机与相关工作</h2>
+  <p>
+    近期的视频世界模型（Genie、GameNGen、WorldPlay、Matrix-Game 3.0、SANA-WM、DreamX-World、EchoWM 等）
+    正快速走向<strong>高分辨率、长时程、可交互</strong>的生成。这类模型对训练数据提出了新要求：
+    除了视觉多样性，还必须有<strong>可靠的视频—动作—相机时间对齐</strong>。
+  </p>
+
+  <h3>2.1 三类数据来源的取舍</h3>
+  <table>
+    <tr><th>数据来源</th><th>优势</th><th>局限</th></tr>
+    <tr><td>互联网视频</td><td>视觉多样性极广</td><td>动作与相机运动几乎无法直接观测，只能推断/重建</td></tr>
+    <tr><td>游戏录制数据</td><td>有明确的控制信号</td><td>通常绑定于某一款特定游戏或环境，难以扩展</td></tr>
+    <tr><td>合成 3D 环境（本文）</td><td>动作与空间量直接可得，无需估计</td><td>引入分布偏差；需显式筛查碰撞、渲染性、曝光、材质质量</td></tr>
+  </table>
+  <p>
+    因此当代世界模型系统普遍采用<strong>异构数据引擎</strong>：Matrix-Game 3.0、DreamX-World、EchoWM
+    都把合成/仿真数据作为更大数据构建管线的一部分。本文聚焦的正是其中的<strong>合成数据生产组件</strong>。
+  </p>
+
+  <h3>2.2 与数据构建类工作的关系</h3>
+  <p>
+    SpatialVID 把大量野外视频处理成数百万片段并补充相机位姿、深度、动态掩码、字幕与运动指令；
+    Cosmos 同样把大规模视频策管视为世界基础模型开发的一等组件。本文共享这种「以数据为中心」的视角，
+    但运行在<strong>完全合成的控制设定</strong>下。本文当前使用的美学与亮度过滤器即改编自
+    <strong>SpatialVID 的评分工具</strong>，而这类感知过滤与下游世界模型效用之间的关系，论文明确表示仍是开放问题。
+  </p>
+</div>
+
+<!-- ===== 3. 数据生成总览 ===== -->
+<div class="section">
+  <h2>三、数据生成总览</h2>
+
+  <h3>3.1 动作条件多视角数据</h3>
+  <p>
+    每个样本包含成对的视频与动作信息：一个虚拟角色在 3D 关卡中移动，
+    <strong>5 台相机</strong>从不同视点同步观察。每一帧都记录方向键状态，以及相关的角色与相机变换。
+    动作空间为 <strong>9 个离散状态</strong>：
+  </p>
+  <div class="formula">{ W, A, S, D, WA, WD, SA, SD, IDLE }</div>
+  <p>
+    一条标准轨迹含 <strong>1,800 帧</strong>（对应 1 分钟视频，30 fps），产出 5 路同步相机流。
+    合成设定的价值在于：每一次渲染出的视觉变化，都有一个<strong>显式已知</strong>的控制信号，
+    而不是一个被推断出来的信号。
+  </p>
+
+  <div class="figure">
+    <img src="ue_figures/fig1_multiview_samples.jpg" alt="Figure 1: Representative rendered observations">
+    <div class="caption">图 1：数据集中 5 种相机配置的代表性渲染观测。顶行为俯视（top-down）视角，底行为背后（back）视角，中间四例为第一人称视角，左右两侧为对应的左/右侧视角。图中刻意采样了不同环境，以同时体现视点变化与场景多样性。</div>
+  </div>
+
+  <h3>3.2 两阶段生成</h3>
+  <p>
+    由于实时物理仿真与高质量离线渲染的执行需求不同，管线把轨迹生成与最终渲染分成两个独立阶段：
+  </p>
+  <ul>
+    <li><strong>Stage I — 基于物理的轨迹生成：</strong>引擎进入 PIE 模式跑真实物理仿真。
+    合成的方向输入发送给角色，碰撞、重力、坡度、与几何体的接触全部由 UE 求解。
+    该阶段<strong>不需要生产级画质</strong>，只记录角色位置、朝向、动作状态，以及构造相机轨迹所需的信息。</li>
+    <li><strong>Stage II — 轨迹回放与离线渲染：</strong>新的 UE 进程读取轨迹文件，
+    逐帧把角色与相机摆放到记录的状态上，由 MRQ 高质量渲染。该阶段<strong>不重采样动作</strong>，
+    也不依赖第二次物理仿真来决定运动。</li>
+  </ul>
+  <div class="highlight">
+    <strong>职责划分：</strong>Stage I 决定「发生了什么」，Stage II 决定「渲得多好」。
+    中间的轨迹文件是两个阶段之间的<strong>契约（contract）</strong>。
+    这个两阶段工作流是引擎执行模型带来的<em>实际约束</em>，而不是一个独立的建模假设。
+  </div>
+
+  <div class="figure">
+    <img src="ue_figures/fig2_workflow.png" alt="Figure 2: End-to-end data production workflow">
+    <div class="caption">图 2：端到端数据生产工作流。六个阶段依次为资产准备与策管、验证与质量控制、分布式任务调度、Stage I 轨迹生成、Stage II 离线渲染、输出管理与上传；底部横贯的是运行时可靠性与运维层（批量执行、进度标记与部分恢复、失败快照、GPU/容器监控、自动恢复）。</div>
+  </div>
+</div>
+
+<!-- ===== 4. 资产与数据集策管 ===== -->
+<div class="section">
+  <h2>四、资产与数据集策管</h2>
+
+  <h3>4.1 资产准备</h3>
+  <h4 class="sub">场景资产与配置</h4>
+  <p>
+    场景资产从 Fab 市场批量采购，集中存于对象存储，再按需分发到节点本地磁盘。
+    管线<strong>刻意避免直接从对象存储加载场景</strong>：UE 场景加载会产生大量小文件随机访问，
+    对这种模式网络存储的延迟非常低效。
+  </p>
+  <p>
+    第三方资产包目录结构并不统一——有的多套一层嵌套，有的关卡与内容组织方式完全不同。
+    因此管线<strong>记录每个包的实际内容目录</strong>，而不是假设一个固定路径约定。
+    一份全局渲染配置充当场景资产的清单，记录资产标识、内容目录、候选关卡、以及每个关卡是否启用生产；
+    并支持关卡级参数覆盖（最常用的是为空间受限场景调整行走速度）。
+    配置由扫描资产目录自动生成，扫描时会排除三类关卡：
+  </p>
+  <ul>
+    <li>打开后只有部分场景内容的<strong>子关卡</strong></li>
+    <li>只是把模型排开供预览的<strong>展示关卡（showcase）</strong></li>
+    <li>依赖分区加载、在无头自动化中<strong>失败率显著更高</strong>的超大开放世界关卡</li>
+  </ul>
+
+  <h4 class="sub">角色资产</h4>
+  <p>
+    角色需要额外校准，因为原始网格与骨骼并不提供管线所需的全部信息。每个角色的配置记录：
+    模型路径、9 个动作状态对应的动画、碰撞尺寸、模型缩放、朝向修正、行走速度、
+    运动模式（行走/飞行/游泳）、以及可选的初始高度偏移。
+  </p>
+  <div class="highlight">
+    <strong>一个具体的坑：</strong>碰撞尺寸由模型包围盒自动估计，乘一个略大于 1 的安全系数，
+    并夹在一个最小尺寸之上。但在扩展到非人形资产时，<strong>碰撞尺寸与视觉高度不能当作同一个量</strong>。
+    对于极扁平的角色（例如翼展很宽的蝙蝠），被夹紧后的最小碰撞尺寸在物理上仍属合理，
+    却会严重高估用于相机取景的高度。因此在计算相机摆放时，改用<strong>实际视觉高度</strong>而非夹紧后的碰撞尺寸。
+  </div>
+  <p>
+    角色资产在每个节点上只存一份，通过<strong>符号链接</strong>在多个渲染 slot 间共享。
+    场景资产体积大得多，因此只在对应任务活跃期间才被复制进 slot 专属的 UE 工程目录。
+  </p>
+
+  <h3>4.2 生产前筛查</h3>
+  <p>关卡进入大规模生产前要过两道筛：先做低成本的可渲染性检查，再做自动视觉质量评估。</p>
+
+  <h4 class="sub">可渲染性筛查</h4>
+  <p>
+    对每个候选关卡渲染 <strong>5 段 10 秒、540p 的短片</strong>并人工检视。以下情况直接拒绝：
+    加载即崩溃、没有有效可行走区域、因碰撞几何错误或不可见碰撞导致角色持续悬空、
+    角色与场景几何严重互穿。失败关卡在全局配置里被禁用。
+  </p>
+  <p>
+    这一步需要人工检视，但论文认为其成本远小于「让一个无效关卡反复占用生产 slot、
+    持续产出废数据甚至完全无输出」的代价。
+  </p>
+
+  <h4 class="sub">视觉质量过滤</h4>
+  <p>
+    可渲染并不等于视觉数据有用。管线采用改编自 <strong>SpatialVID 评分流程</strong>的自动打分：
+    每一路相机视角用两个指标评估——<code>aes</code>（美学分，由预训练图像质量模型给出，
+    意图捕捉构图、色彩、清晰度）与 <code>lum</code>（亮度分，基于平均图像亮度，
+    用于剔除过暗或过曝样本）。
+  </p>
+  <p>
+    正式生产前，每个可渲染关卡用 <strong>20 段 10 秒 540p 片段</strong>评估。采样片段通过自动过滤的条件是：
+  </p>
+  <div class="formula">aes &gt; 5.5,&nbsp;&nbsp;&nbsp;&nbsp; 25 &lt; lum &lt; 140</div>
+  <p>
+    然后计算每个关卡的通过率，<strong>仅当超过 25% 的采样输出满足条件</strong>时才保留该关卡进入生产。
+    需要注意：拼贴的五视角预览图<strong>不参与打分</strong>，因为其复合图像统计量与单个相机视角不可直接比较。
+  </p>
+
+  <h3>4.3 数据集规模与多样性</h3>
+  <div class="table-wrap">
+  <table>
+    <tr><th>统计项</th><th style="text-align:right">数值</th></tr>
+    <tr><td>采购的 Fab 资产包</td><td class="num">2,384</td></tr>
+    <tr><td>保留用于生产的关卡</td><td class="num">429</td></tr>
+    <tr><td>人形角色</td><td class="num">40</td></tr>
+    <tr><td>同步相机视角</td><td class="num">5</td></tr>
+    <tr><td>动作状态</td><td class="num">9</td></tr>
+    <tr><td>每条标准轨迹帧数</td><td class="num">1,800</td></tr>
+    <tr><td>标准轨迹时长</td><td class="num">60 s</td></tr>
+    <tr><td>计算节点</td><td class="num">25</td></tr>
+    <tr><td>每节点 GPU</td><td class="num">8 × RTX 5090</td></tr>
+    <tr><td>已产出 1080p 视频</td><td class="num">2,691 h</td></tr>
+    <tr><td>已产出 720p 视频</td><td class="num">6,076 h</td></tr>
+    <tr><td>五视角生产吞吐</td><td class="num">33 min / node-hour</td></tr>
+    <tr><td>斜向 + 后退 + 横向动作占比</td><td class="num">46.6%</td></tr>
+  </table>
+  </div>
+  <div class="caption" style="font-size:0.88em;color:#666;font-style:italic;text-align:center;margin-top:-6px;">表 1：数据集与生产统计</div>
+
+  <div class="figure">
+    <img src="ue_figures/fig3_scene_diversity.png" alt="Figure 3: Semantic diversity of the production scene pool">
+    <div class="caption">图 3：生产场景池的语义多样性。内环为主类别，外环为细粒度类别。四大类分别为历史与奇幻（29.4%）、科幻与未来（21.7%）、自然与风景（21.7%）、城市与建筑（19.1%），其余 8.2% 归为 Other。</div>
+  </div>
+
+  <div class="highlight">
+    <strong>两点分布性结论：</strong>四大语义类别各占约 19–29%，说明数据集<strong>没有被单一场景类型主导</strong>；
+    动作空间覆盖全部 9 个状态，其中斜向、后退与横向移动合计占 <strong>46.6%</strong>，
+    说明生成的轨迹<strong>没有被简单的向前直行主导</strong>。
+  </div>
+</div>
+
+<!-- ===== 5. 系统架构 ===== -->
+<div class="section">
+  <h2>五、系统架构</h2>
+
+  <h3>5.1 分布式生产架构</h3>
+  <p>
+    大规模运行涉及三类长驻进程：一个<strong>中央任务分配器</strong>、每个计算节点一个<strong>节点调度器</strong>、
+    每个节点一个独立的<strong>输出上传器</strong>。
+  </p>
+
+  <div class="figure">
+    <img src="ue_figures/fig4_architecture.png" alt="Figure 4: Distributed production architecture">
+    <div class="caption">图 4：分布式生产架构。中央服务只做粗粒度分配，每个节点独立管理高频的 slot 生命周期操作与输出传输。</div>
+  </div>
+
+  <ul>
+    <li><strong>任务分配器：</strong>维护全局关卡池分配，通过 HTTP 向节点派发任务，
+    但<strong>不启动也不监控</strong>单个 UE 进程。</li>
+    <li><strong>节点调度器：</strong>本地管理执行——资产准备、Stage I 与 Stage II 进程启动、
+    卡死检测、重试与清理。</li>
+    <li><strong>输出上传器：</strong>独立把完成的产物传到对象存储，
+    <strong>仅在上传成功后</strong>删除本地副本，避免网络 I/O 阻塞渲染。</li>
+  </ul>
+  <div class="highlight">
+    <strong>设计理由：</strong>把高频执行管理保持在本地，避免了把上百个渲染 slot 的进程级状态
+    统统汇报给中央服务。分配器只处理粗粒度的全局分配，执行状态由各节点自持。
+  </div>
+
+  <h3>5.2 缓存感知的任务调度</h3>
+  <p>
+    朴素调度器会让每个节点从全局关卡列表里均匀采样。实践中这样表现很差，因为 UE 会为每个场景
+    构建大量<strong>场景特有的本地状态</strong>：编译着色器、构建加速结构、缓存纹理。
+    一个场景的<strong>首次渲染冷启动延迟可超过十分钟</strong>，而后续渲染可复用本地缓存。
+  </p>
+  <p>
+    为保持局部性，管线把关卡列表划分为<strong>与节点数相等的若干池</strong>，
+    每个节点<strong>持久绑定</strong>到一个池，反复只渲染该子集内的场景。池耗尽后打乱顺序开始新一轮。
+    由于轨迹初始化是随机的，<strong>重复渲染同一关卡仍会产出不同数据</strong>。
+  </p>
+  <div class="highlight">
+    <strong>关键工程细节：</strong>池分配<strong>持久化到磁盘</strong>。
+    如果分配器重启后重新生成分配，节点会切换到新的场景子集，
+    从而丢掉已累积缓存的全部收益。在生产中，池式调度让重复访问场景的
+    <strong>单场景渲染时间降到冷启动渲染时间的一半以下</strong>。
+  </div>
+
+  <h3>5.3 Slot 级执行</h3>
+  <p>
+    每节点 8 张 GPU，运行多个渲染 slot。一个 slot 对应一个独立的 UE 进程生命周期。
+    <strong>多个进程可以共享一张 GPU</strong>，因为单进程并不会持续吃满设备——
+    大量时间花在加载资产、编译着色器或等待磁盘 I/O 上。
+    最优并发因子靠<strong>经验调优</strong>，因为并发过高会造成内存压力与进程干扰。
+  </p>
+  <p>Slot 遵循固定生命周期：</p>
+  <div class="formula">任务分配 → 资产准备 → 轨迹生成 (Stage I) → 渲染 (Stage II) → 清理</div>
+  <p>
+    收到关卡后，调度器把所需场景资产复制进 slot 专属 UE 工程并启动 Stage I 生成轨迹文件。
+    Stage I 结束后，调度器判断哪些轨迹<strong>成功产出</strong>，
+    <strong>只对这些轨迹</strong>启动 Stage II。渲染完成后删除复制的场景资产，slot 回到空闲池。
+  </p>
+  <p>
+    场景资产按需复制，是因为 UE 要求内容位于工程目录内。若让每个 slot 常驻全部场景集合，
+    既需要过量磁盘容量，也会显著拉长引擎启动时的工程扫描时间。
+    此外，无头执行需要虚拟显示环境：<strong>每个 slot 分配独立的虚拟显示标识</strong>，
+    使并发 UE 进程互不干扰。
+  </p>
+</div>
+
+<!-- ===== 6. 轨迹生成 ===== -->
+<div class="section">
+  <h2>六、轨迹生成（Stage I）</h2>
+
+  <h3>6.1 执行与初始化</h3>
+  <p>
+    Stage I 需要在数千个 UE 帧上执行控制逻辑且无人工交互。虽然 UE 可以在启动时拉起一个 Python 脚本，
+    但轨迹生成<strong>不能写成常规的阻塞脚本</strong>——因为引擎必须在各个控制步之间持续推进。
+  </p>
+  <div class="highlight">
+    <strong>帧驱动控制：</strong>管线注册一个<strong>逐帧回调（per-frame callback）</strong>。
+    启动脚本完成初始化并安装一个函数，该函数在每个引擎帧被调用；每次调用只执行当前状态所需的那一步操作
+    （例如检查关卡是否已加载、下发当前动作、读取角色变换、或迁移到下一状态），随后<strong>立即把控制权交还引擎</strong>。
+  </div>
+  <p>
+    由此，整个自动化被实现为一个<strong>帧驱动状态机</strong>。诸如「等待场景初始化」这类条件
+    是跨帧增量式判定的，而不是用会阻塞引擎推进的忙等循环。Stage I 状态机可概括为：
+  </p>
+  <div class="formula">初始化 → 进入运行时 → 准备场景/角色 → 预热 → 轨迹循环 ⇄ 重生 → 退出运行时 → 计算相机 → 下一条轨迹</div>
+  <p>
+    轨迹执行期间，动作通过 UE 的运行时仿真施加，角色变换在每帧被<strong>读回</strong>。
+    控制代码<strong>不做解析式的运动积分</strong>；碰撞、重力、落地、坡面通行全部由引擎自己解算。
+  </p>
+
+  <h4 class="sub">角色准备与出生点</h4>
+  <p>
+    每条轨迹开始时，按配置的模型、动画映射、缩放、朝向修正与碰撞尺寸采样并实例化一个角色。
+    角色模型与动画在任务内被缓存，避免重复加载。
+  </p>
+  <p>
+    轨迹质量对<strong>初始位置很敏感</strong>。管线优先使用关卡自带的玩家出生点或相机锚点；
+    若没有合适位置，则在大型场景物体附近采样（这些物体近似于兴趣点）。
+    选定水平位置后，把角色置于候选点<strong>上方</strong>，让它在引擎物理下自由下落直到稳定接地。
+    在时间上限内<strong>无法稳定落地的候选点被拒绝并重采样</strong>。
+    飞行与游泳角色使用与其运动模式匹配的高度偏移与重力设置。
+  </p>
+
+  <h3>6.2 动作采样与恢复</h3>
+  <p>
+    在每个动作决策点，从预定义概率分布中采样 9 个离散动作状态之一，
+    并<strong>保持随机采样的若干帧数</strong>后再选下一个动作。
+    这种<strong>时间保持（temporal holding）</strong>避免了「每帧独立重采样」会导致的高频反转与可见抖动。
+    因此，持续时长分布控制着「局部运动连贯性」与「动作切换频率」之间的权衡。
+  </p>
+
+  <h4 class="sub">兴趣点引导</h4>
+  <p>
+    纯随机运动会让角色只在初始位置附近的有限区域徘徊。为在<strong>不改变动作分布</strong>的前提下
+    扩大空间覆盖，管线逐步把角色的<strong>朝向</strong>调整为指向一个采样出的兴趣点，
+    同时<strong>动作采样概率保持不变</strong>。
+  </p>
+
+  <h4 class="sub">死角恢复</h4>
+  <p>
+    管线检测「角色收到了非零移动输入，但连续多帧位移几乎为零」的情况。
+    一旦该条件持续超过阈值，就执行一次<strong>脱困机动</strong>：把角色旋转一个较大角度后继续运动。
+    若反复脱困都失败，则<strong>放弃该局部位置</strong>，在别处重生角色。
+  </p>
+
+  <h3>6.3 多视角相机轨迹</h3>
+  <p>
+    角色轨迹固定之后，Stage I 计算 5 条同步相机轨迹：<strong>背后跟随视角、左侧视角、右侧视角、
+    抬高的俯视视角、以及角色头部附近的第一人称视角</strong>（见图 1）。
+    四个外部相机通过<strong>相对角色的偏移</strong>定义，因此其期望世界坐标位置随角色朝向演化。
+  </p>
+  <div class="highlight">
+    <strong>遮挡处理：</strong>固定相对偏移可能把外部相机放到场景几何体<em>背后或内部</em>。
+    每帧从角色向期望相机位置<strong>投射一条射线</strong>；检测到障碍时把相机<strong>向内移动</strong>，
+    使其保持在遮挡几何体前方。但直接施加这一修正，会在窄物体短暂遮挡时产生可见的<strong>跳变（snapping）</strong>。
+    因此相机距离采用<strong>非对称平滑</strong>：出现障碍时<strong>快速收缩</strong>以避免穿模，
+    障碍消失后<strong>较慢地扩张</strong>以减少视觉弹跳。
+  </div>
+  <p>
+    由于相机轨迹是在物理角色运动<strong>完成之后</strong>计算的，
+    遮挡查询与相机修正作用在一个已固定的运动序列上，<strong>不会反过来影响底层轨迹</strong>。
+  </p>
+</div>
+
+<!-- ===== 7. 离线渲染 ===== -->
+<div class="section">
+  <h2>七、离线渲染（Stage II）</h2>
+
+  <h3>7.1 为什么用 MRQ？</h3>
+  <p>
+    最初的实现是在 Stage I 期间用 UE 的 <code>SceneCapture</code> 组件<strong>直接抓帧</strong>。
+    这避免了轨迹回放，让仿真与图像采集在同一进程内完成。但在脚本化的生产设置下，
+    团队<strong>无法获得足够稳定的高质量抗锯齿</strong>——尝试过多条控制路径与多种控制台变量配置后，
+    输出中可见的锯齿依然存在。
+  </p>
+  <p>
+    于是最终图像生成被迁移到 UE 的 <strong>Movie Render Queue（MRQ）</strong>，
+    即引擎面向高质量线性内容的离线渲染管线。与实时抓取不同，MRQ <strong>不受交互式帧时间预算约束</strong>，
+    可以在每个输出帧上花费远多的计算。特别地，它支持<strong>空间与时间超采样</strong>：
+    多次渲染求值被累积成单个输出帧——
+  </p>
+  <ul>
+    <li><strong>空间采样：</strong>在<em>同一时刻</em>以子像素采样偏移求值</li>
+    <li><strong>时间采样：</strong>在输出帧间隔内的<em>多个子帧时刻</em>求值</li>
+  </ul>
+  <p>
+    这两种机制带来的抗锯齿与时间渲染质量，显著优于 Stage I 抓取方案。
+    MRQ 还暴露了一批对无人值守高质量生产有用的控制：可配置预热、可复用渲染设置、
+    控制台变量覆盖、图像序列输出。
+  </p>
+  <div class="highlight">
+    <strong>这正是两阶段拆分的根因：</strong>MRQ 的渲染模式与 Stage I 的实时物理执行天然不兼容——
+    Stage I 必须<strong>连续推进世界</strong>来解算角色运动、碰撞与重力，
+    而 MRQ 按自己的离线渲染流程控制时间轴求值，<strong>可能对同一个输出帧求值多次</strong>。
+    因此先记录已实现的物理轨迹，再把它重建为一条<strong>确定性时间轴</strong>交给 MRQ；
+    Stage II 渲染的是「已经确定的运动」，而不是重跑一遍角色控制器与物理仿真。
+  </div>
+
+  <h3>7.2 基于 MRQ 的渲染工作流</h3>
+  <p>
+    Stage I 轨迹完成后，Stage II 把记录的角色与相机状态重建为一条 MRQ 可求值的 UE 时间轴：
+    为每条轨迹创建 1 个角色对象与 5 个相机对象，并以 Stage I 记录的变换作为<strong>唯一真值来源</strong>。
+    Stage II <strong>不重采样动作</strong>、<strong>不重跑角色控制器与物理仿真</strong>，直接回放已实现的运动。
+    时间轴与关卡准备好后，MRQ 把 5 路相机流渲成图像序列，随后编码为视频。
+  </p>
+
+  <h4 class="sub">变换重建</h4>
+  <p>
+    每条变换轨道包含平移、旋转与<strong>缩放</strong>通道。尽管多数轨迹的缩放是常量，
+    <strong>仍必须显式写入</strong>。早期实现只填了平移与旋转，假设角色会保留其配置缩放；
+    结果时间轴求值把缩放<strong>重置</strong>了，产出尺寸错误的角色。因此回放管线<strong>显式写出全部变换分量</strong>。
+  </p>
+  <p>
+    垂直摆放还需额外注意：Stage I 记录的角色位置对应<strong>碰撞胶囊体中心</strong>，
+    而非可见网格原点；且 UE 可能在内部把有效胶囊尺寸约束到与配置请求值不同。
+    因此 Stage I 记录<strong>引擎实际使用的胶囊高度</strong>，
+    Stage II 在重建垂直网格偏移时使用这个观测值，避免回放时角色系统性地<strong>漂浮或下沉</strong>。
+  </p>
+
+  <h4 class="sub">关卡净化（Level sanitization）</h4>
+  <p>
+    第三方资产包可能带有为演示场景设计的交互或影视化行为，这与自动化渲染冲突。
+    典型情况是：某些关卡在加载后<strong>自动播放内置的 cinematic 序列</strong>，
+    这些序列会<strong>接管活动相机</strong>，使渲染输出意外地从管线控制的视角切到展示相机。
+    因此在轨迹回放开始前，管线<strong>扫描关卡并移除此类 sequence actor</strong>，
+    确保相机控制权始终留在生成的轨迹手里。
+  </p>
+
+  <h4 class="sub">纹理常驻（Texture residency）</h4>
+  <p>
+    纹理流送引入了第二个渲染专属问题。UE 通常<strong>渐进式加载</strong>纹理细节以保持交互性能，
+    但在离线渲染下，这一行为会让<strong>开头若干帧带有低分辨率纹理</strong>，直到高分辨率 mip 级别常驻。
+    因此在 MRQ 渲染开始前，管线调整纹理流送设置，让<strong>视觉一致性优先于交互式内存效率</strong>：
+    增大可用纹理池、鼓励相关纹理保持完全常驻、放宽常规流送约束、并把纹理细节<strong>偏置向更高分辨率</strong>。
+    这些设置降低了渲染轨迹起始段出现模糊纹理的风险。
+  </p>
+
+  <h4 class="sub">帧输出与视频编码</h4>
+  <p>
+    MRQ 为 5 路相机产出图像序列。渲染完成后，管线把每一路编码为独立视频，
+    并额外生成一个<strong>五视角拼贴预览</strong>便于快速检视。
+    编码成功后<strong>原始图像序列被删除</strong>——它们的存储需求比编码后视频高约<strong>一个数量级</strong>，
+    会迅速耗尽节点本地磁盘容量。
+  </p>
+</div>
+
+<!-- ===== 8. 可靠性与运维 ===== -->
+<div class="section">
+  <h2>八、可靠性与运维</h2>
+
+  <h3>8.1 输出组织</h3>
+  <p>输出按层级组织为：</p>
+  <div class="formula">scene / level / instance / trajectory</div>
+  <p>
+    每个 <code>instance</code> 对应一次生产任务的执行，包含生成的轨迹及其视频、动作记录、
+    相机状态与执行元数据。<strong>instance 标识由节点身份、时间戳与本地序号组合而成</strong>，
+    从而防止并发或重复处理同一关卡时覆盖已有输出。
+  </p>
+  <p>
+    此外，团队为已完成轨迹设计了一个轻量可视化界面（图 5）：
+    它把渲染出的多视角视频与对应的帧级动作状态同步，并在 3D 空间中可视化记录的角色与相机轨迹。
+    用户可以逐帧拖动，同时观察当前动作、角色运动与相对相机位置。
+  </p>
+
+  <div class="figure">
+    <img src="ue_figures/fig5_inspector.png" alt="Figure 5: Trajectory inspection interface">
+    <div class="caption">图 5：用于定性验证与生产调试的轨迹检视界面。左侧面板是同步的多视角视频，右侧面板显示帧级动作状态与 3D 角色/相机轨迹。</div>
+  </div>
+
+  <div class="highlight">
+    <strong>注意其定位：</strong>该检视器<strong>不参与</strong>自动验收或恢复逻辑。
+    它用于抽检生成数据，以及诊断那些<strong>仅靠日志难以发现</strong>的问题——
+    例如意外的相机运动、动作对齐错误、异常的角色移动、或始终困在小范围内的轨迹。
+  </div>
+
+  <h3>8.2 完成检测与部分恢复</h3>
+  <p>
+    调度器与 UE 渲染进程是<strong>相互独立</strong>的：UE 没有给调度器提供方便的外部查询接口，
+    而且引擎<strong>随时可能崩溃</strong>。因此管线用一个<strong>追加写的进度日志</strong>作为
+    <strong>单向通信通道</strong>：每条轨迹完成后引擎按固定格式写一个标记，调度器数标记来判断进度。
+    <strong>不需要双向握手</strong>——渲染方写、调度方读。这种松耦合对任意一侧的瞬时故障都很鲁棒。
+  </p>
+  <p>
+    另有一个 <strong>instance 级完成标记</strong>，仅在全部轨迹结束且引擎正常关闭后写入。
+    它缺失即表示该 instance 被中断，需要走部分恢复检查。恢复规则是：
+  </p>
+  <ul>
+    <li>若 instance 在完成部分轨迹后崩溃，<strong>保留</strong>同时具备完成标记与预期视频文件的轨迹</li>
+    <li><strong>删除</strong>不完整的轨迹</li>
+    <li>若没有任何有效轨迹剩余，<strong>丢弃</strong>整个 instance</li>
+  </ul>
+  <div class="highlight">
+    <strong>设计假设：</strong>这套设计假定<strong>故障会在任意时刻发生</strong>，
+    而不是把「部分执行」当作异常情况来处理。
+  </div>
+
+  <h3>8.3 异步上传与失败快照</h3>
+  <p>
+    上传器独立于渲染运行：扫描已完成的本地输出、上传到对象存储、
+    <strong>仅在传输成功后</strong>删除本地副本。一条<strong>静默期规则（quiet-period rule）</strong>
+    禁止上传器触碰最近被修改过的目录，避免与仍在写文件的视频编码器<strong>竞争</strong>。
+  </p>
+  <p>
+    渲染任务失败时，调度器把失败上下文打包成专门的<strong>失败快照</strong>，
+    内含引擎日志、退出码、失败原因、slot 与 GPU 标识、以及进度信息。
+    失败快照被<strong>单独上传</strong>——因为本地日志可能在清理阶段被删除，
+    否则事后就无法分析了。
+  </p>
+
+  <h3>8.4 集群启动与监控</h3>
+  <p>
+    一个集群管理脚本支持启动、停止、状态检视与健康检查。启动时它会校验节点可达性、容器可用性，
+    以及<strong>是否已有调度器在跑</strong>（避免重复启动）。
+  </p>
+  <div class="highlight">
+    <strong>一条硬性运维约束：</strong>调度器必须以<strong>指定的非特权用户</strong>运行。
+    以管理员权限启动它，会导致该节点上的 UE 进程<strong>数秒内终止</strong>，
+    并留下难以清理的临时文件。
+  </div>
+  <p>生产进度通过三路互补信号跟踪，各有其适用边界：</p>
+  <table>
+    <tr><th>信号</th><th>特性</th><th>适用判断</th></tr>
+    <tr><td>调度器日志</td><td>最新鲜</td><td>刚完成的轨迹</td></tr>
+    <tr><td>对象存储清单</td><td>权威但滞后（受上传排队与静默期保护影响）</td><td>已交付输出的准确计数</td></tr>
+    <tr><td>分配器状态</td><td>反映分配而非产能</td><td>任务池均衡与分配行为，<em>不</em>用于看吞吐</td></tr>
+  </table>
+  <p>
+    两个中央监控循环负责 GPU 驱动访问失败与磁盘压力。
+    <strong>监控刻意跑在生产节点之外</strong>：一个正在承受极端负载、磁盘写满、或图形故障的节点，
+    <strong>无法可靠地自我监控</strong>。
+  </p>
+  <p>
+    一个反复出现的 GPU 故障模式是：<strong>容器失去了对 GPU 的功能性访问，而宿主机仍报告设备正常</strong>。
+    重建容器可恢复设备映射，随后重启调度器。恢复脚本使用<strong>文件锁</strong>防止重叠运行，
+    并设置<strong>冷却期</strong>避免对同一节点反复重建。
+  </p>
+</div>
+
+<!-- ===== 9. 典型生产故障案例 ===== -->
+<div class="section">
+  <h2>九、代表性生产故障案例</h2>
+  <p>
+    大规模生产暴露出跨多个系统层的故障：UE 执行、容器状态、GPU 驱动、本地存储。
+    论文强调：<strong>「观察到的症状」与「其原因」之间的映射是 case-specific 的</strong>——
+    相似的高层症状可能来自完全不同的底层故障。因此每个案例都同时给出所用的诊断证据与在其生产环境中有效的缓解措施。
+  </p>
+  <div class="table-wrap">
+  <table>
+    <tr><th>观察到的故障</th><th>诊断信号</th><th>确定的原因</th><th>缓解措施</th></tr>
+    <tr class="group"><td colspan="4">引擎层（Engine）</td></tr>
+    <tr>
+      <td>切换角色模型后崩溃</td>
+      <td>引擎日志报骨骼断言失败</td>
+      <td>先前加载角色的残留骨骼状态与新模型不兼容</td>
+      <td>加载下一个角色前，显式清除上一个模型状态</td>
+    </tr>
+    <tr>
+      <td>加载大型分区关卡时崩溃</td>
+      <td>栈回溯指向 world-partition 加载子系统</td>
+      <td>在初始化完成前就访问了分区世界状态</td>
+      <td>把该关卡从自动化生产中排除</td>
+    </tr>
+    <tr>
+      <td>渲染视角意外切到展示相机</td>
+      <td>视频从管线控制相机切到固定的 cinematic 视角</td>
+      <td>自动播放的 sequence actor 夺取了活动相机的所有权</td>
+      <td>渲染前移除或禁用内置 sequence actor</td>
+    </tr>
+    <tr>
+      <td>角色在场景中移动，但行走动画看起来静止或不一致</td>
+      <td>Actor 变换正常变化，但预期的腿部运动缺失</td>
+      <td>动画 root motion 与外部驱动的角色变换冲突</td>
+      <td>对受影响的动画设置，禁用或锁定 root-bone 平移</td>
+    </tr>
+    <tr class="group"><td colspan="4">容器层（Container）</td></tr>
+    <tr>
+      <td>容器内 GPU 不可用，导致 UE 无法启动</td>
+      <td>容器内 GPU 查询失败，而宿主机仍正常报告设备</td>
+      <td>容器 GPU 设备映射已过期或失效</td>
+      <td>重建容器并重启调度器</td>
+    </tr>
+    <tr>
+      <td>高内存占用下容器化渲染进程退出</td>
+      <td>退出状态与运行时日志指示 OOM 事件</td>
+      <td>超出了配置的容器内存上限</td>
+      <td>检查 slot 并发度与内存用量，然后重启或重建该工作负载</td>
+    </tr>
+    <tr class="group"><td colspan="4">硬件层（Hardware）</td></tr>
+    <tr>
+      <td>节点级多个 GPU 进程失去响应</td>
+      <td>出现内核或驱动错误信号，受影响进程进入不可中断等待</td>
+      <td>GPU 或驱动级故障阻止了正常的进程恢复</td>
+      <td>硬重启受影响节点</td>
+    </tr>
+    <tr class="group"><td colspan="4">存储层（Storage）</td></tr>
+    <tr>
+      <td>调度器运行被中断后，场景资产仍留在渲染 slot 中</td>
+      <td>生产停止后 slot 目录里仍有复制的场景包</td>
+      <td>强制终止绕过了正常清理路径</td>
+      <td>确认无 UE 进程占用文件后，重启前清理该 slot</td>
+    </tr>
+    <tr>
+      <td>任务反复失败期间系统盘占用快速增长</td>
+      <td>同一故障反复出现的同时日志目录持续膨胀</td>
+      <td>持续的引擎或容器日志累积速度超过清理回收速度</td>
+      <td>回收累积日志，并消除反复出现的故障源</td>
+    </tr>
+  </table>
+  </div>
+  <div class="caption" style="font-size:0.88em;color:#666;font-style:italic;text-align:center;margin-top:-6px;">表 2：代表性的已诊断生产故障及其 case-specific 原因</div>
+</div>
+
+<!-- ===== 10. 局限性与讨论 ===== -->
+<div class="section">
+  <h2>十、局限性与讨论</h2>
+
+  <h3>10.1 数据生产的多目标权衡</h3>
+  <p>
+    系统<strong>并非只为影视级画质优化</strong>。目标数据必须在多个相互竞争的目标间取得平衡：
+    <strong>可控性、动作多样性、物理合理性、视觉质量、生产可扩展性</strong>。这些目标会互相冲突：
+  </p>
+  <ul>
+    <li>更强的兴趣点引导 → 运动更有目的性，但<strong>动作多样性下降</strong></li>
+    <li>更严的美学过滤 → 平均视觉质量上升，但会<strong>丢弃结构上有用的环境</strong></li>
+    <li>更多相机视角 → 观测多样性提升，但<strong>渲染与存储成本上升</strong></li>
+  </ul>
+  <div class="highlight">
+    <strong>论文的自我定位：</strong>报告中的设计选择应被理解为<strong>大规模动作条件数据生产的折中</strong>，
+    而不是对每个下游任务都全局最优的选择。
+  </div>
+
+  <h3>10.2 感知质量 vs 下游效用（最重要的开放问题）</h3>
+  <p>
+    当前策管管线依赖<strong>感知代理</strong>——主要是美学分与亮度分。
+    这些指标对剔除明显失败样本（过暗、过曝、视觉上空、渲染质量差）确实有用。
+    但论文明确指出：<strong>感知质量并不等同于「学习环境动力学」的效用</strong>。
+    一个视觉上不吸引人的场景，仍可能包含有用的几何、运动或交互结构。
+  </p>
+  <div class="highlight">
+    <strong>诚实的限定：</strong>当前阈值（<code>aes &gt; 5.5</code>、<code>25 &lt; lum &lt; 140</code>）
+    是<strong>经验选定的</strong>，<strong>尚未针对下游世界模型性能做过校准</strong>。
+    因此存在一个开放问题：过于激进的过滤可能丢弃有用的结构多样性，
+    而过于宽松的过滤可能保留干扰训练的低质量样本。
+    厘清这一关系需要受控的下游实验，超出了这份以生产为导向的报告范围。
+  </div>
+
+  <h3>10.3 动作语义与未来扩展</h3>
+  <p>
+    当前报告主要描述<strong>以角色为中心（character-centric）</strong>的控制方案：
+    方向输入是相对<em>角色</em>定义的。一个更新的实现转向<strong>单一固定相机 + 相机坐标系动作</strong>
+    （camera-centric）：在该表示下，按前进键意味着<strong>向画面深处移动</strong>，
+    而不是朝角色当前朝向移动；角色转向其运动方向，障碍恢复<strong>转动相机绕角色</strong>，
+    而不是原地旋转角色。
+  </p>
+  <p>
+    论文强调这两者是<strong>动作坐标系的两种不同选择，而非严格的质量取舍</strong>——
+    前者定义相对角色朝向的运动，后者定义相对相机视图的运动，两种约定在交互式系统中都被广泛使用。
+    团队正在探索 camera-centric 变体，以研究动作坐标系的选择如何影响动作条件预测，
+    而<strong>不预设某一种表示天然更优</strong>。
+  </p>
+
+  <h3>10.4 有限的动作库</h3>
+  <p>
+    当前动作空间<strong>以移动为中心</strong>：前进、后退、横向与斜向移动、转向行为、以及静止。
+    <strong>尚不包含</strong>更丰富的动作，例如跳跃、奔跑、爬行、攻击，
+    也不包含复杂的环境交互（如翻越障碍）。
+  </p>
+</div>
+
+<!-- ===== 11. 核心贡献总结 ===== -->
+<div class="section">
+  <h2>十一、核心贡献总结</h2>
+  <div class="innovations">
+    <div class="card">
+      <span class="num">1</span>
+      <h4>精确对齐的动作条件视频生产管线</h4>
+      <p>从异构 UE 环境中生成同步多视角视频，配帧级动作、角色状态与相机位姿。
+      动作由管线<strong>生成</strong>而非事后推断，空间量直接从引擎读出而非从渲染视频估计。</p>
+    </div>
+    <div class="card">
+      <span class="num">2</span>
+      <h4>可扩展的大规模 UE 生产执行架构</h4>
+      <p>结合持久化的节点级场景池、节点本地渲染 slot、缓存感知调度、以及多进程 GPU 执行，
+      在 200 GPU 集群上维持持续生产。池式调度让重复访问场景的渲染时间降到冷启动的一半以下。</p>
+    </div>
+    <div class="card">
+      <span class="num">3</span>
+      <h4>两阶段解耦：物理与画质各归其位</h4>
+      <p>Stage I 在 PIE 中用真实物理决定「发生了什么」，Stage II 用 MRQ 离线渲染决定「渲得多好」，
+      中间用轨迹文件作为契约。这是引擎执行模型的必然产物，也让空间/时间超采样带来的画质提升成为可能。</p>
+    </div>
+    <div class="card">
+      <span class="num">4</span>
+      <h4>自动化策管与可靠性管线</h4>
+      <p>涵盖场景筛查、美学与亮度过滤、部分输出恢复、异步上传、失败快照与集群健康监控。
+      核心假设是「故障会在任意时刻发生」，因此采用追加写进度日志的单向松耦合通信，而非双向握手。</p>
+    </div>
+    <div class="card">
+      <span class="num">5</span>
+      <h4>大规模生产实证与失败案例记录</h4>
+      <p>429 个环境、40 个人形角色、5 路同步相机、数千小时动作条件视频（2,691h @1080p，6,076h @720p）。
+      并系统性记录了引擎、容器、硬件、存储四层的代表性故障、诊断信号与有效缓解措施。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 12. 结论 ===== -->
+<div class="section">
+  <h2>十二、结论</h2>
+  <p>
+    本文提出了一条用于世界模型预训练的大规模 UE 管线，把异构第三方 3D 资产转化为同步的视频、动作、
+    角色与相机轨迹，同时<strong>保留游戏引擎生成的物理运动</strong>。
+    为适配实时物理仿真与高质量 MRQ 渲染的不同执行需求，轨迹生成与最终渲染被拆成两个阶段，
+    通过记录的逐帧状态连接。
+  </p>
+  <div class="highlight">
+    <strong>核心启示：</strong>在集群规模上运行这样一条管线，<strong>需要的远不止渲染本身</strong>。
+    生产系统必须集成资产发现与筛查、缓存感知的分布式调度、节点本地渲染 slot、
+    轨迹与相机生成、基于 MRQ 的离线渲染、异步输出传输、部分恢复与集群级监控。
+  </div>
+  <p>
+    这份报告聚焦于「让此类数据生产可扩展、且在运维上鲁棒」所需的基础设施，
+    而<strong>不是</strong>论证某个特定世界模型架构的改进。
+    作者指出的重要下一步，是把生产决策更直接地与下游学习结果连接起来：
+    场景选择、感知过滤、动作语义、以及轨迹分布究竟如何影响动作条件预测。
+  </p>
+  <p>
+    从工程实践角度看，这篇报告的独特价值在于它把通常隐藏在「数据引擎」一词背后的东西摊开了——
+    包括显式写出变换缩放通道、记录引擎实际胶囊高度、移除自动播放的 sequence actor、
+    调整纹理流送以避免开头帧模糊、以及调度器必须以非特权用户运行这类<strong>只有真正跑过生产才会知道的细节</strong>。
+  </p>
+</div>
+
+<div class="footer">
+  本报告基于论文自动生成：Building Pretraining Data for World Models: An Unreal Engine-Based Pipeline for Action-Conditioned Video Generation (Wang et al., 2026, arXiv:2609.03557)<br>
+  项目页 (EchoWM)：https://echo-team-joy-future-academy-jd.github.io/Echo-1.5-Page/wm/
+</div>
+
+</div>
+</body>
+</html>

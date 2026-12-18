@@ -3,475 +3,359 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>vLLM 推理框架与 Continuous Batching 详解</title>
+<meta name="description" content="通过迭代调度、打包张量、请求隔离、权重摊销与 Chunked Prefill 的交互图解，理解 Continuous Batching 的计算原理和性能收益边界。">
+<title>Continuous Batching · 计算原理与性能收益详解</title>
 <style>
-  :root{--primary:#1a1a2e;--accent:#0f3460;--highlight-bg:#f0f4ff;--highlight-border:#4a7dff;--text:#222;--border:#e0e0e0}
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:-apple-system,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);line-height:1.8;background:#fafafa}
-  .container{max-width:920px;margin:0 auto;padding:20px}
-  .cover{text-align:center;padding:70px 20px 50px;background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);color:white;border-radius:12px;margin-bottom:40px}
-  .cover h1{font-size:2.1em;margin-bottom:12px;font-weight:700}
-  .cover .subtitle{font-size:1.05em;color:#aab;margin-bottom:24px}
-  .cover .tags{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
-  .cover .tag{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:6px 18px;font-size:.9em;color:#dde}
-  .section{background:white;border-radius:10px;padding:36px 40px;margin-bottom:24px;box-shadow:0 1px 4px rgba(0,0,0,.06);border:1px solid var(--border)}
-  h2{font-size:1.5em;color:var(--primary);margin-bottom:6px;padding-bottom:10px;border-bottom:2px solid var(--highlight-border)}
-  h3{font-size:1.15em;color:var(--accent);margin:22px 0 10px}
-  p{margin:12px 0;text-align:justify}
-  .highlight{background:var(--highlight-bg);border-left:4px solid var(--highlight-border);padding:16px 20px;border-radius:0 8px 8px 0;margin:16px 0}
-  .highlight strong{color:var(--accent)}
-  .warning{background:#fff8f0;border-left:4px solid #f0a500;padding:16px 20px;border-radius:0 8px 8px 0;margin:16px 0}
-  .success{background:#f0fff4;border-left:4px solid #2a9d8f;padding:16px 20px;border-radius:0 8px 8px 0;margin:16px 0}
-  ul,ol{padding-left:24px;margin:10px 0} li{margin:6px 0}
-  .formula{text-align:center;padding:18px 20px;margin:18px 0;background:#f8f9ff;border-radius:8px;border:1px solid #e8eaf0;font-size:1.1em;font-family:"Times New Roman","STIX",serif;overflow-x:auto}
-  .figure{text-align:center;margin:24px 0;padding:16px;background:#fafafa;border-radius:8px;border:1px solid #eee}
-  .figure img{max-width:100%;height:auto;border-radius:4px}
-  .figure .caption{font-size:.88em;color:#666;margin-top:10px;font-style:italic}
-  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.92em}
-  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #eee}
-  th{background:var(--primary);color:white;font-weight:600} tr:hover{background:#f8f9ff}
-  td code{background:#f0f0f5;padding:2px 6px;border-radius:3px;font-size:.9em}
-  .card-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
-  .card{background:linear-gradient(135deg,#f8f9ff,#f0f4ff);border:1px solid #d8e0f0;border-radius:10px;padding:20px 24px}
-  .card .num{display:inline-block;background:var(--highlight-border);color:white;width:28px;height:28px;border-radius:50%;text-align:center;line-height:28px;font-size:.85em;font-weight:700;margin-right:8px}
-  .card h4{display:inline;color:var(--accent);font-size:1.05em}
-  .card p{margin-top:8px;font-size:.93em}
-  .pros-cons{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
-  .pros,.cons{padding:16px;border-radius:8px}
-  .pros{background:#f0fff4;border:1px solid #c8e6c9} .cons{background:#fff8f0;border:1px solid #ffe0b2}
-  .pros h4{color:#2e7d32;margin-bottom:8px} .cons h4{color:#e65100;margin-bottom:8px}
-  .step-flow{display:flex;align-items:center;justify-content:center;gap:8px;margin:20px 0;flex-wrap:wrap}
-  .step-box{background:var(--highlight-bg);border:1px solid var(--highlight-border);border-radius:8px;padding:10px 16px;font-size:.92em;font-weight:600;color:var(--accent);text-align:center;min-width:100px}
-  .step-arrow{font-size:1.4em;color:#aaa}
-  .footer{text-align:center;color:#999;font-size:.85em;padding:30px 0;border-top:1px solid #eee;margin-top:20px}
-  @media(max-width:640px){.section{padding:24px 20px}.cover h1{font-size:1.6em}.pros-cons,.card-grid{grid-template-columns:1fr}.step-flow{flex-direction:column}.step-arrow{transform:rotate(90deg)}}
+  :root{--ink:#192e42;--muted:#566c7f;--bg:#f3f6f8;--line:#dce5eb;--blue:#315cc7;--blue-light:#eaf0ff;--green:#08796f;--green-light:#e5f5ef;--orange:#a65a15;--orange-light:#fff1df;--purple:#7652a9;--purple-light:#f0eafa}
+  *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.85;font-size:16px}a{color:var(--blue);text-underline-offset:4px}h1,h2,h3,h4{line-height:1.4}h1{font-size:clamp(31px,4.2vw,54px);letter-spacing:-1.3px;margin:15px 0 20px}h2{font-size:27px;letter-spacing:-.5px;margin:0 0 18px}h3{font-size:19px;margin:27px 0 12px}h4{font-size:16px;margin:0 0 8px}p{margin:12px 0}li{margin:7px 0}ul,ol{padding-left:24px}button,input,select{font:inherit}button,select{min-height:42px;padding:7px 12px;color:var(--ink);border:1px solid #b6c9d9;border-radius:8px;background:white}button{font-weight:700;cursor:pointer}button:hover:not(:disabled){background:var(--blue-light);border-color:var(--blue)}button.primary{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.45;cursor:not-allowed}input[type=range]{accent-color:var(--blue);flex:1;min-width:100px}:focus-visible{outline:3px solid #b27826;outline-offset:4px}code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}code{font-size:.9em;background:#edf2f7;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}pre{background:#162d42;color:#e1edf6;padding:22px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.8}pre code{background:none;color:inherit;padding:0;overflow-wrap:normal}
+  .skip{position:fixed;top:12px;left:12px;z-index:20;background:white;padding:8px 15px}.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;white-space:nowrap}.topbar{max-width:1400px;margin:auto;padding:22px 40px;display:flex;justify-content:space-between;gap:20px;font-size:12px;color:var(--muted);letter-spacing:.7px}.brand{font-weight:800;color:var(--ink)}.hero{max-width:1320px;margin:0 auto 30px;padding:48px 52px;border-radius:22px;background:#152e43;color:white;display:grid;grid-template-columns:1.2fr 1fr;gap:42px;align-items:center}.eyebrow{font-size:11px;letter-spacing:2.5px;color:#9eced6;font-weight:800}.hero p{color:#cbdee8;max-width:650px;font-size:17px}.hero strong{color:#97e4cd}.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:25px}.tags span{font-size:11px;padding:4px 10px;border:1px solid #547488;border-radius:20px}.hero-visual{padding:24px;background:#203e53;border:1px solid #4a677a;border-radius:14px}.hero-visual h3{margin:0 0 16px;font-size:14px;color:#e6eff4}.mini-label{font-size:11px;color:#c5d9e5}.mini-row{display:grid;grid-template-columns:58px repeat(6,1fr);gap:5px;margin:8px 0;font-size:11px;align-items:center}.mini-cell{border:1px solid #7895aa;border-radius:4px;text-align:center;padding:7px 0;background:#325d94;font-style:normal}.mini-cell.empty{background:transparent;border-style:dashed;color:#adc0ce}.mini-cell.new{background:#146b63;border-color:#6ec4af}.hero-visual .caption{color:#cadce5}
+  .layout{max-width:1320px;margin:auto;display:grid;grid-template-columns:215px minmax(0,1fr);gap:30px;padding-bottom:30px}aside{position:sticky;top:24px;align-self:start;padding:14px 0}.toc-label{font-size:11px;letter-spacing:2px;color:var(--muted);padding:0 12px;margin-bottom:12px}nav a{display:block;text-decoration:none;color:var(--muted);font-size:13px;padding:7px 11px;border-left:3px solid transparent;margin:2px 0;border-radius:0 7px 7px 0}nav a.active{border-left-color:var(--blue);color:var(--blue);background:#e6eef7;font-weight:700}nav a:hover{background:#e9eff4}.toc-foot{font-size:12px;color:var(--muted);padding:18px 14px;border-top:1px solid var(--line);margin-top:20px}main{min-width:0}section{background:white;border:1px solid var(--line);border-radius:16px;padding:36px 38px;margin-bottom:24px}.section-no{display:block;font-size:11px;letter-spacing:2px;color:var(--green);font-weight:800;margin-bottom:9px}.lead{font-size:18px;color:#405d72}.grid-2,.grid-3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:20px 0}.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:#f9fbfc}.card p{font-size:14px;margin:8px 0 0}.big{font-size:29px;font-weight:800;color:var(--blue);display:block;line-height:1.4;margin-bottom:8px}.note{font-size:14px;padding:16px 20px;border-left:3px solid var(--blue);background:var(--blue-light);border-radius:0 10px 10px 0;margin:20px 0}.note.warning{background:var(--orange-light);border-color:var(--orange)}.note.success{background:var(--green-light);border-color:var(--green)}.formula{padding:19px;background:#f0f5fa;border:1px solid #e0e9f1;border-radius:10px;margin:18px 0;overflow:auto;text-align:center;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px;line-height:2}.subline{font-size:12px;color:var(--muted)}.figure{background:#f8fafc;border:1px solid var(--line);border-radius:13px;padding:22px;margin:24px 0}.figure-title{font-weight:750;font-size:15px;margin-bottom:15px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.badge{font-size:10px;letter-spacing:1px;color:var(--green);background:var(--green-light);padding:3px 8px;border-radius:5px;align-self:center}.caption,.source{font-size:12px;color:var(--muted);line-height:1.75;margin:13px 0 0}.svg-wrap,.table-scroll{overflow-x:auto}.diagram{display:block;width:100%;min-width:680px;height:auto;font-family:inherit}.diagram text{font-size:13px;fill:var(--ink)}.diagram .secondary{font-size:11px;fill:var(--muted)}.diagram .strong{font-size:15px;font-weight:750}table{width:100%;min-width:620px;border-collapse:collapse;font-size:13px;margin:16px 0}th,td{padding:12px 13px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{white-space:nowrap;background:#edf3f7}td code{white-space:nowrap}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:13px;margin:16px 0}.control{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.control.wide{flex:1;min-width:200px}.control output{font-weight:800;color:var(--blue);min-width:25px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}.stat{padding:13px 15px;border:1px solid var(--line);background:white;border-radius:10px}.stat strong{display:block;font-size:24px;color:var(--blue);line-height:1.4;font-variant-numeric:tabular-nums}.stat span{font-size:11px;color:var(--muted)}.live{padding:13px 15px;border-radius:9px;background:#eaf2fb;font-size:13px;min-height:55px;margin:16px 0 0}.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:14px 0}.legend span{display:flex;gap:6px;align-items:center}.swatch{display:inline-block;width:12px;height:12px;border:1px solid #bbcbd8;border-radius:3px;background:var(--blue)}.swatch.empty{background:white;border-style:dashed}.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.flow-step{font-size:12px;padding:15px;border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:9px;background:#f9fbfc}.flow-step b{display:block;margin-bottom:6px}.packed-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:15px 0}.packed-token{text-align:center;padding:12px 5px;background:var(--blue-light);border:1px solid #b7caea;border-radius:8px;font-size:13px}.packed-token.green{background:var(--green-light);border-color:#aed4c8}.packed-token.purple{background:var(--purple-light);border-color:#cec1e1}.packed-token small{display:block;font-size:11px;color:var(--muted)}.schedule-label{font-weight:750;font-size:13px;margin:15px 0 8px}.references{font-size:13px}.references li{margin:14px 0;overflow-wrap:anywhere}.related{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;font-size:13px}.related a{background:#edf3fa;padding:8px 12px;border-radius:8px;text-decoration:none}details{padding:14px 18px;border:1px solid var(--line);border-radius:9px;margin:10px 0;background:#fbfcfd}summary{cursor:pointer;font-weight:700;font-size:14px}details p{font-size:14px}footer{text-align:center;font-size:12px;color:var(--muted);padding:10px 20px 40px}noscript .note{max-width:950px;margin:20px auto}
+  @media(min-width:1600px){.hero,.layout{max-width:1400px}}@media(max-width:1400px){.hero{margin-left:24px;margin-right:24px}.layout{padding-left:24px;padding-right:24px}}@media(max-width:1050px){.hero{padding:36px;gap:25px}.layout{grid-template-columns:170px minmax(0,1fr);gap:20px}section{padding:28px}.grid-3{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:780px){.hero{grid-template-columns:1fr;padding:28px;margin:0 16px 20px}.hero-visual{padding:18px}.topbar{padding:18px 20px}.edition{display:none}.layout{display:block;padding:0 16px}aside{position:static;margin-bottom:16px;padding:0}nav{display:flex;overflow-x:auto;gap:5px;padding-bottom:8px}nav a{white-space:nowrap;border-left:0;border-bottom:2px solid transparent;padding:8px 10px}nav a.active{border-bottom-color:var(--blue)}.toc-label,.toc-foot{display:none}section{padding:25px 22px}h2{font-size:23px}.figure{padding:16px}.grid-2{grid-template-columns:1fr}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:21px}}@media(max-width:440px){body{font-size:15px}.hero{padding:24px}section{padding:24px 17px}.figure{padding:13px}.stat strong{font-size:19px}.stat span{font-size:10px}.controls{gap:10px}.control.wide{min-width:180px;flex-basis:100%}.control select{max-width:100%}.formula{text-align:left;font-size:12px}.packed-strip{gap:4px}.packed-token{font-size:12px;padding:10px 2px}.packed-token small{font-size:10px}.flow{gap:8px}.mini-row{grid-template-columns:40px repeat(6,1fr);gap:4px;font-size:10px}.mini-label{font-size:10px}.hero-visual{padding:14px}}
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:white;font-size:11pt}.topbar,aside,.controls,.skip,.hero-visual,.tags{display:none}.hero{background:white;color:var(--ink);border:1px solid var(--line);margin:0 0 18px;padding:22px;display:block}.hero p,.hero strong,.eyebrow{color:var(--ink)}.layout{display:block;padding:0;max-width:none}section{padding:18px 0;border:0;margin:0}h2,h3,.figure-title{break-after:avoid}.figure,.note,.card,pre{break-inside:avoid}.diagram,table{min-width:0}.svg-wrap,.table-scroll{overflow:visible}.grid-3{grid-template-columns:repeat(3,1fr)}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
-<div class="container">
-
-<div class="cover">
-  <h1>vLLM 推理框架与<br>Continuous Batching 详解</h1>
-  <div class="subtitle">从 Static Batching 到 PagedAttention —— 理解现代 LLM 推理引擎的核心技术</div>
-  <div class="tags">
-    <span class="tag">vLLM</span>
-    <span class="tag">Continuous Batching</span>
-    <span class="tag">PagedAttention</span>
-    <span class="tag">KV Cache Management</span>
-    <span class="tag">Iteration-Level Scheduling</span>
-  </div>
+<a class="skip" href="#intuition">跳到正文</a>
+<header class="topbar"><span class="brand">LLM KNOWLEDGE / 推理系统</span><span class="edition">调度 × 张量计算 × 性能模型 · 4 个交互实验</span></header>
+<div class="hero"><div><div class="eyebrow">A visual guide to iteration-level batching</div><h1>Continuous Batching<br>每一步，<br>重新组织计算。</h1><p>短请求结束，不再等整批清空；下一轮就有机会补入新工作。真正的收益来自<strong>减少批次尾部空缺</strong>，再利用<strong>权重摊销与并行计算</strong>，而不是减少模型为每个 token 必须完成的工作。</p><div class="tags"><span>Iteration-level Scheduling</span><span>Packed Tokens</span><span>Weight Amortization</span><span>Chunked Prefill</span></div></div>
+  <div class="hero-visual" role="img" aria-label="固定批次中短请求结束后留下空缺，连续批处理在下一次迭代用 D、E 填补；长请求 A 继续运行。"><h3>同样三个位置，区别在于能否及时补位</h3><div class="mini-label">固定批次 · 完成后不能补入</div><div class="mini-row"><span>位置 1</span><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i></div><div class="mini-row"><span>位置 2</span><i class="mini-cell">B</i><i class="mini-cell">B</i><i class="mini-cell empty">—</i><i class="mini-cell empty">—</i><i class="mini-cell empty">—</i><i class="mini-cell empty">—</i></div><div class="mini-label" style="margin-top:20px">连续批处理 · 下一轮补入</div><div class="mini-row"><span>位置 1</span><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i><i class="mini-cell">A</i></div><div class="mini-row"><span>位置 2</span><i class="mini-cell">B</i><i class="mini-cell">B</i><i class="mini-cell new">D</i><i class="mini-cell new">D</i><i class="mini-cell new">E</i><i class="mini-cell new">E</i></div><p class="caption">仅示意其中两个位置。方格表示迭代，不是 GPU 核心；能否补位仍受等待队列、token 预算与 KV 容量约束。</p></div>
 </div>
+<noscript><div class="note warning">JavaScript 未启用：正文、公式、伪代码和静态图解仍可阅读；四个交互实验需要启用 JavaScript。</div></noscript>
+<div class="layout"><aside><div class="toc-label">READING MAP / 阅读路线</div><nav aria-label="章节目录"><a class="active" href="#intuition">01　从请求级到迭代级</a><a href="#work">02　一轮究竟算什么</a><a href="#timeline">03　看见调度收益</a><a href="#scheduler">04　调度器怎样选工作</a><a href="#packed">05　打包张量与请求隔离</a><a href="#compute">06　GPU 为什么更高效</a><a href="#roofline">07　性能模型实验</a><a href="#chunking">08　Prefill 与 Decode 共存</a><a href="#memory">09　KV 缓存与系统配合</a><a href="#metrics">10　收益怎么算、怎么测</a><a href="#pseudocode">11　伪代码串起一轮</a><a href="#questions">12　边界与误区</a><a href="#references">13　参考资料</a></nav><div class="toc-foot">先理解调度，再理解算子。<br>图中的“槽位利用率”不等于硬件 GPU 利用率。</div></aside>
+<main>
+<section id="intuition"><span class="section-no">01 / CHANGE THE SCHEDULING UNIT</span><h2>批次不是固定的名单，而是本轮的工作集合</h2><p class="lead">Continuous Batching（连续批处理）把调度粒度从“整批请求运行完”缩小到“一个模型执行迭代”。不同轮次可以包含不同请求：已结束的退出，可运行的新请求补入，未完成的保留状态继续。<a href="#ref-orca">[1]</a></p>
+  <div class="grid-3"><div class="card"><span class="big">保留</span><h4>跨轮状态</h4><p>保留请求的已生成 token、KV Cache、位置和采样状态，不从头重算。</p></div><div class="card"><span class="big">重组</span><h4>本轮输入</h4><p>每轮重新选择 token 工作量、请求集合与元数据，并组成可执行的 batch。</p></div><div class="card"><span class="big">补位</span><h4>消除批次屏障</h4><p>有空余预算时，不必等上一批最长请求结束，才能让下一批进入。</p></div></div>
+  <div class="table-scroll"><table><thead><tr><th>方案</th><th>何时组批</th><th>长短请求混合时</th></tr></thead><tbody><tr><td>固定批次 / Static Batching</td><td>启动时确定一组请求；本组完成前不补新请求</td><td>短请求结束后，活跃集合缩小或留下无效行</td></tr><tr><td>请求级动态组批</td><td>在入队时等待一个时间窗口，把到达请求凑成一批</td><td>若运行中不能补位，批次内部仍有尾部问题</td></tr><tr><td>Continuous Batching</td><td>迭代边界重新选择可执行工作</td><td>可以替换结束请求，但不保证每轮都填满</td></tr></tbody></table></div>
+  <div class="note warning"><strong>先澄清一个常见误解：</strong>固定批次里的短请求可以在自身完成后立即返回或流式输出，并不必然等最长请求才回复用户。这里讨论的屏障是<strong>新请求能否补入执行集合</strong>，不是网络返回必须一起发生。</div><p>“Continuous”也不表示运行中的 CUDA kernel 被随时插入新请求。逻辑上在执行边界选择工作；实现可以重叠 CPU 调度与 GPU 执行，但仍需满足数据依赖和同步。迭代级调度与选择性批处理的代表性工作是 Orca。<a href="#ref-orca">[1]</a></p>
+</section>
+<section id="work"><span class="section-no">02 / WHAT ONE ITERATION COMPUTES</span><h2>一轮计算的基本单位是 token，不只是请求数</h2><div class="grid-2"><div class="card"><h4>Prefill：处理一段已知输入</h4><p>对 prompt 或其一个 chunk 的多个 token 计算各层隐藏状态和 KV。完成整个 prompt 后，才具备常规生成首个输出 token 的条件。</p></div><div class="card"><h4>Decode：沿生成链前进一步</h4><p>常规自回归 Decode 中，每个活跃请求每轮通常送入 1 个新 token，计算并缓存它的 KV，预测下一个 token。</p></div></div>
+  <div class="formula">本轮新 token 数 M = Σ<sub>请求 r</sub> qᵣ<br><span class="subline">常规 Decode：qᵣ = 1　|　Prefill chunk：qᵣ ≥ 1　|　历史上下文长度 Tᵣ 可远大于 qᵣ</span></div><p>例如：请求 A、B 各做一步 Decode，请求 C 处理 3 个 prompt token。本轮共有 <code>1 + 1 + 3 = 5</code> 行新的隐藏状态；A、B 的历史 KV 可能各有数千个 token，<strong>不会因此变成数千行新投影输入</strong>，但会被 Attention 读取。<a href="#ref-trt">[3]</a></p>
+  <figure class="figure"><div class="figure-title">图 1 · 同一轮：5 个新 token，3 份独立序列状态<span class="badge">TOKEN WORK</span></div><div class="packed-strip"><div class="packed-token">A 的新 token<small>Decode · q = 1</small></div><div class="packed-token green">B 的新 token<small>Decode · q = 1</small></div><div class="packed-token purple">C0<small>Prefill</small></div><div class="packed-token purple">C1<small>Prefill</small></div><div class="packed-token purple">C2<small>Prefill</small></div></div><div class="flow"><div class="flow-step"><b>输入与位置</b>打包新 token；保存请求边界、position 等信息。</div><div class="flow-step"><b>逐层前向</b>投影、Attention、输出投影、MLP；层间有依赖。</div><div class="flow-step"><b>更新缓存</b>把新 KV 写到各自请求的有效缓存位置。</div><div class="flow-step"><b>采样与状态</b>在可输出的位置采样；完成请求退出，其余继续。</div></div><figcaption class="caption">这里没有投机解码、多 token 预测或跨请求依赖；多 token Decode 等扩展会改变每请求每轮的工作量。</figcaption></figure>
+  <div class="note"><strong>同一请求的生成依赖没有消失：</strong>A 的下一 token 通常要等本轮输出后才能确定；不能把 A 的未来 100 个未知 token 当成 100 个独立请求并行算完。连续批处理利用的是<strong>不同请求之间</strong>的独立性。</div>
+</section>
+<section id="timeline"><span class="section-no">03 / SEE THE BATCH TAIL</span><h2>实验一：短请求离开后，谁来填空？</h2><p>为单独观察调度效果，先假设所有请求已经完成 Prefill、在时刻 0 就绪，按给定顺序排队；每次 Decode 产生一个输出 token，KV 充足，无调度开销。固定批次按整组完成后再启动下一组，连续方案在每轮边界补位。</p>
+  <figure class="figure" id="schedule-demo"><div class="figure-title">固定批次 vs 连续补位 · 同一份工作负载<span class="badge">INTERACTIVE 01</span></div><div class="controls"><label class="control" for="workload">生成长度 <select id="workload"><option value="mixed">混合：[8, 2, 3, 7, 2, 4]</option><option value="equal">等长：[4, 4, 4, 4, 4, 4]</option><option value="skewed">偏斜：[12, 1, 1, 1, 1, 8]</option></select></label><label class="control" for="batch-cap">并发上限 <select id="batch-cap"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></div><div class="controls"><label class="control" for="step-cost">单轮耗时 <select id="step-cost"><option value="fixed">固定 1 ms：隔离调度效果</option><option value="variable">随活跃数变化：示意模型</option></select></label><button class="primary" type="button" id="next-round">查看下一轮</button><button type="button" id="reset-round">回到第 1 轮</button><span id="round-label">第 1 轮</span></div>
+    <p class="caption">每一行是一个<strong>逻辑并发位置</strong>，不是 GPU 核心。横轴按轮次等宽；可变耗时模式下，等宽方格不表示等长墙钟时间。虚线空格表示未用位置，已完成请求的无效计算不计为有效 token。</p><div class="legend"><span><i class="swatch"></i>请求字母标识有效工作</span><span><i class="swatch empty"></i>未用位置</span><span>黑框：当前查看的轮次</span></div>
+    <div class="schedule-label" id="static-heading">固定批次</div><div class="svg-wrap"><svg id="static-timeline" class="diagram" viewBox="0 0 800 190" role="img" aria-label="固定批次调度时间线"></svg></div><div class="schedule-label" id="continuous-heading">连续补位</div><div class="svg-wrap"><svg id="continuous-timeline" class="diagram" viewBox="0 0 800 190" role="img" aria-label="连续批处理调度时间线"></svg></div>
+    <div class="stats" aria-live="polite" aria-atomic="true"><div class="stat"><strong id="schedule-speedup">—</strong><span>本算例吞吐比：连续 / 固定</span></div><div class="stat"><strong id="static-util">—</strong><span>固定：有效槽位·轮次占比</span></div><div class="stat"><strong id="continuous-util">—</strong><span>连续：有效槽位·轮次占比</span></div></div><div class="live" id="schedule-message" role="status"></div>
+    <div class="table-scroll"><table><caption class="caption">所有请求的完成时间；时间原点均为就绪时刻 0，单位 ms</caption><thead><tr><th>请求</th><th>剩余生成长度</th><th>固定首次运行</th><th>固定完成</th><th>连续首次运行</th><th>连续完成</th></tr></thead><tbody id="completion-table"></tbody></table></div><figcaption class="caption">固定模式下吞吐 = 总输出 token 数 / 总完成时间。可变模式采用 τ(n) = 0.2 + max(1 + 0.25n, 0.55n) ms，n 为当轮有效请求数；固定批次也移除已完成行以避免无效计算，但不补位。这是明确可复算的教学模型，不是硬件测速。</figcaption>
+  </figure><h3>默认算例的收益，可以直接手算</h3><div class="formula">总输出 U = 8 + 2 + 3 + 7 + 2 + 4 = 26 tokens<br>固定批次轮数 = max(8, 2, 3) + max(7, 2, 4) = 15<br>连续方案轮数 = 9<br>若每轮固定 1 ms：吞吐比 = (26 / 9) / (26 / 15) = 15 / 9 ≈ 1.67×</div><p>默认连续路径为：A 持续 8 轮；B 在第 2 轮结束，D 从第 3 轮进入；C 在第 3 轮结束，E 从第 4 轮进入；E 在第 5 轮结束，F 从第 6 轮进入；D、F 在第 9 轮完成。</p><div class="note warning"><strong>57.8% → 96.3% 不是 GPU 利用率实测：</strong>这两个数分别是 <code>26/(3×15)</code> 和 <code>26/(3×9)</code>，只衡量理想槽位在轮次维度的填充程度。真实单轮耗时会变化，不能直接把这个比例当作吞吐倍数。</div><p>切换到<strong>等长请求且并发上限为 3</strong>，两种方案都恰好 8 轮；并发上限为 1 时也没有补位收益。连续批处理减少了批次屏障，但不保证所有负载都有明显优势。</p>
+</section>
+<section id="scheduler"><span class="section-no">04 / CHOOSE FEASIBLE WORK</span><h2>调度器不是简单“把 batch 填满”</h2><p>一次调度通常要同时考虑可运行状态、公平性或优先级、本轮 token 预算、最大请求数、KV 容量，以及后端能执行的形状。以下是理解机制的抽象流程，不是所有框架共同采用的固定策略。<a href="#ref-vllm">[2]</a><a href="#ref-trt">[3]</a></p><div class="flow"><div class="flow-step"><b>1 · 整理状态</b>接收新请求；处理完成、取消与上轮生成结果。</div><div class="flow-step"><b>2 · 选择工作</b>按策略选择 Decode 或 Prefill chunk。</div><div class="flow-step"><b>3 · 检查预算</b>检查新 token 数、序列数、KV 空间与后端限制。</div><div class="flow-step"><b>4 · 构造批次</b>形成 token、位置、边界、KV 映射和采样索引。</div></div>
+  <div class="table-scroll"><table><thead><tr><th>预算</th><th>控制什么</th><th>不能等同于什么</th></tr></thead><tbody><tr><td>新 token 预算 M<sub>max</sub></td><td>Σ qᵣ 不超过本轮可调度 token 数</td><td>不是历史 KV 总长度；同 M 的轮次可能有不同 Attention 成本</td></tr><tr><td>序列 / 请求数上限</td><td>限制并发状态数与运行规模</td><td>不是把每个请求都按相同成本估计</td></tr><tr><td>KV 容量</td><td>历史缓存加本轮新增 / 预留空间能否容纳</td><td>不是本轮新 token 很少就一定放得下</td></tr><tr><td>时延与公平性策略</td><td>平衡已有请求的下一 token 与新请求首 token</td><td>吞吐最大不一定满足所有请求的延迟目标</td></tr></tbody></table></div><div class="note"><strong>新请求“可在下一轮加入”，不等于“一定下一轮加入”：</strong>它可能还没到达、需要 Prefill、缺少 KV 块、没有 token 预算，或受队列策略限制。GPU 忙碌率高也不能证明用户延迟好。</div>
+</section>
+<section id="packed"><span class="section-no">05 / SAME WEIGHTS, SEPARATE SEQUENCES</span><h2>请求长度不同，计算张量怎么放到一起？</h2><h3>投影和 MLP：沿 token 维打包，再共享权重</h3><p>许多 Transformer 算子是逐 token 的，例如 QKV 投影、输出投影、MLP 和常见 LayerNorm/RMSNorm。它们不需要为不同请求分别调用一套权重运算。把本轮新 token 的隐藏状态打包成 X，就可以做更大的矩阵乘法。<a href="#ref-orca">[1]</a><a href="#ref-trt">[3]</a></p><div class="formula">X ∈ ℝ<sup>M×d</sup>，W ∈ ℝ<sup>d×h</sup> → Y = XW ∈ ℝ<sup>M×h</sup><br>M = q<sub>A</sub> + q<sub>B</sub> + q<sub>C</sub> = 1 + 1 + 3 = 5</div><p>这并不意味着框架必然把所有阶段所有算子塞进同一个 kernel：后端可能分开处理 Prefill 与 Decode，或用不同专用内核。核心是<strong>跨请求合批共享适合批处理的算子</strong>，而不是强行统一全部形状。</p>
+  <h3>Attention：历史长度不同，逻辑上仍完全隔离</h3><p>Query 的来源、KV 的归属、位置和因果可见性必须明确。不同请求可以由同一个批量 kernel 计算，但 A 的 Query 不能看到 B 的 KV。常见实现用序列边界、长度数组、KV block table 等元数据描述变长访问；不一定真的构造巨大稠密 mask。<a href="#ref-trt">[3]</a><a href="#ref-paged">[6]</a></p>
+  <p>只看一层、一个 Attention 头，请求 r 的本轮 Query 有 qᵣ 行，对应 KV 有 Tᵣ 行。每个请求仍独立计算：</p>
+  <div class="formula">Qᵣ ∈ ℝ<sup>qᵣ×dₕ</sup>，Kᵣ / Vᵣ ∈ ℝ<sup>Tᵣ×dₕ</sup><br>Oᵣ = softmax(QᵣKᵣᵀ / √dₕ + maskᵣ) Vᵣ<br><span class="subline">Softmax 沿本请求可见 KV 位置归一化，不跨请求共用分母；这里假设 K、V 的头维度相同。</span></div>
+  <p>因此，合批可以让多个请求的 Attention 工作并行执行，却没有把它们变成一个跨用户的注意力矩阵。对 GQA，还需将 Query 头映射到对应的 KV 头；请求边界和头映射是两套不同的信息。</p>
+  <h3>同样 5 个新 token，Attention 工作量也可能不同</h3>
+  <p>一次 Decode 的 qᵣ = 1，但大致需要关注 Tᵣ 个历史及当前位置。若一个 Prefill chunk 有 c 个新 token，之前已处理 p 个 token，则因果可见的 Query–Key 配对数为 <code>cp + c(c + 1)/2</code>。假设跳过被遮罩配对，每头 QK 和加权 V 的乘加 FLOPs 主项约为这些有效配对数乘以 <code>4dₕ</code>，未计 Softmax、投影及具体内核开销。</p>
+  <div class="note"><strong>token 行数只解释一部分成本：</strong>投影 / MLP 的规模主要随本轮 M 增长，而 Attention 还受到各请求历史长度和遮罩的影响。长上下文 Decode 即使每请求只贡献 1 行新 token，也可能产生大量 KV 读取。</div>
+  <figure class="figure" id="attention-demo"><div class="figure-title">实验二 · 打包输入，不等于拼成一条对话<span class="badge">INTERACTIVE 02</span></div><p class="caption">A 已缓存 A0—A2，本轮输入 A3；B 已缓存 B0，本轮输入 B1；C 从头 Prefill C0—C2。本轮 Q 有 5 行，KV 示意共有 9 列。标准因果注意力下，对当前 Query 可见的当前 token KV 也包含在内。</p><div class="controls"><label class="control" for="query-row">查看 Query <select id="query-row"><option value="0">A3 · Decode</option><option value="1">B1 · Decode</option><option value="2">C0 · Prefill</option><option value="3">C1 · Prefill</option><option value="4">C2 · Prefill</option></select></label></div><div class="svg-wrap"><svg id="attention-matrix" class="diagram" viewBox="0 0 800 320" role="img" aria-label="Query 与各请求 KV 的可见性矩阵"></svg></div><div class="live" id="attention-message" role="status"></div><div class="formula">query_start_offsets = [0, 1, 2, 5]<br>query_lengths = [1, 1, 3]　|　kv_lengths = [4, 2, 3]<br>logical_positions = [3, 1, 0, 1, 2]</div><figcaption class="caption">彩色“可”表示可见；“×”表示跨请求不可见，“后”表示同请求未来位置。矩阵仅解释隔离，不代表实际显存中的连续 KV 布局。</figcaption></figure>
+  <div class="note success"><strong>为什么可以换“batch 行号”？</strong>下一轮打包时，B 离开、D 加入，原来给 B 的行可以给 D。但 D 的位置、KV 映射和采样状态必须随请求身份重建。缓存跟随请求，而不是永久绑定某个 batch 行。</div>
+</section>
+<section id="compute"><span class="section-no">06 / WHERE COMPUTE EFFICIENCY COMES FROM</span><h2>吞吐收益有两层：少等尾部，更有效地做同样的运算</h2><div class="grid-2"><div class="card"><span class="big">调度层</span><h4>维持足够多的有效工作</h4><p>短请求结束后及时补入，减少小活跃集合持续运行的轮次。相对于已经高效合批的固定方案，新增收益主要来自这里。</p></div><div class="card"><span class="big">计算层</span><h4>利用现有的 batching 优势</h4><p>权重在更多 token 行之间复用；矩阵乘法形状更适合 GPU；单轮发射、元数据等固定成本可摊薄。</p></div></div>
+  <h3>① 权重摊销：一次搬来的权重，服务更多 token</h3><p>以一次线性层为例，单 token 的矩阵乘法形状是 <code>[1,d] × [d,h]</code>。小 batch 时，读取大权重矩阵可能比执行乘加更耗时。batch 增大为 M 行时，权重 tile 在处理这些行的过程中有机会复用，算术强度提高。<a href="#ref-nvidia">[5]</a></p><div class="formula">GEMM FLOPs ≈ 2Mdh<br>最低数据搬运量（简化）≈ s × (dh + Md + Mh) bytes<br>算术强度 AI ≈ 2Mdh / [s(dh + Md + Mh)] FLOP/byte<br><span class="subline">当权重项 dh 占主导：AI ≈ 2M / s；FP16/BF16 的 s = 2 bytes 时，AI ≈ M。</span></div><p>这是忽略缓存、额外读写和 tiling 细节的下界式估算。并不是“整个模型权重一轮只读一次”的保证，也不是所有 token 一起永久驻留在片上存储。精确性能取决于内核与硬件层级。</p>
+  <h3>② 从小矩阵到较大矩阵：更多可并行的工作</h3><p>增加 token 行数通常能提供更多线程块与矩阵计算工作，减少过小矩阵带来的低效率；但在计算或内存带宽饱和后，继续增大 batch 只会让本轮耗时增长，不会无限增加 tokens/s。Tensor Core 等执行单元是否高效利用，还取决于维度、精度和布局。<a href="#ref-nvidia">[5]</a></p>
+  <h3>③ 固定开销摊薄：不是一个 token 发一套独立工作</h3><p>如果多个请求分开执行，每个请求都要支付一轮调度与内核调用的固定成本。合批后其中一部分成本可以共享。可执行图、编译与算子融合也会改变这个收益；连续调度本身还会引入打包、元数据维护等成本。<a href="#ref-orca">[1]</a></p><div class="note warning"><strong>不能把两个倍数机械相乘：</strong>固定批次往往本来就享有权重复用和 GEMM 合批。比较 Continuous 与 Static 时，不能先算“补位提升 1.7×”，再把“从单请求到批处理的 5×”乘上去。两种效果通过活跃 batch 大小和 τ(batch) 耦合，须在同一基线上算总耗时。</div>
+</section>
+<section id="roofline"><span class="section-no">07 / A TOY ROOFLINE MODEL</span><h2>实验三：为什么吞吐提高，单请求 token 间隔却可能变长？</h2><p>对一个全为 Decode 的批次，N 个活跃请求每轮各生成一个 token。假设本轮的主要资源需求如下，使用简化 Roofline 近似：</p><div class="formula">t<sub>memory</sub>(N) = [W + N × K] / BW<br>t<sub>compute</sub>(N) = N × F / P<br>τ(N) ≈ t<sub>overhead</sub> + max(t<sub>memory</sub>, t<sub>compute</sub>)<br>吞吐 R(N) ≈ N / τ(N)　|　单请求下一 token 间隔 ≈ τ(N)</div><p>W 为该轮聚合权重流量，K 为每请求的 KV 读取量，F 为每请求计算量；BW 和 P 分别是有效带宽和有效计算吞吐。真实 Transformer 由多个算子组成，可能在不同阶段遇到不同瓶颈，因此把总流量和总 FLOPs 直接取 max <strong>仅用于直觉分析，不是可替代实测的精确延迟预测器</strong>。<a href="#ref-nvidia">[5]</a></p>
+  <figure class="figure" id="roofline-demo"><div class="figure-title">增大活跃 batch：固定权重流量被摊薄，但 KV 不会消失<span class="badge">INTERACTIVE 03</span></div><p class="caption">虚构参数：W = 4 GiB/轮，BW = 1,000 GiB/s，F = 4 GFLOP/请求，P = 20 TFLOP/s，固定开销 0.15 ms。GiB 为二进制字节单位，FLOP 使用十进制量级；没有指定真实模型或显卡。</p><div class="controls"><label class="control wide" for="active-batch">活跃请求 N <output id="batch-output" for="active-batch">16</output><input id="active-batch" type="range" min="1" max="128" value="16"></label><label class="control" for="kv-traffic">每请求 KV 流量 K <select id="kv-traffic"><option value="0.015625">16 MiB · 较短上下文</option><option value="0.0625" selected>64 MiB · 中等上下文</option><option value="0.25">256 MiB · 较长上下文</option></select></label></div><div class="stats" aria-live="polite" aria-atomic="true"><div class="stat"><strong id="roof-tokens">—</strong><span>批次总吞吐 / tokens·s⁻¹</span></div><div class="stat"><strong id="roof-latency">—</strong><span>单轮耗时 / ms</span></div><div class="stat"><strong id="roof-speedup">—</strong><span>相对 N = 1 的吞吐比</span></div></div><div class="svg-wrap"><svg id="throughput-chart" class="diagram" viewBox="0 0 800 297" role="img" aria-label="活跃 batch 大小与总输出吞吐的关系曲线"></svg></div><div class="svg-wrap"><svg id="latency-chart" class="diagram" viewBox="0 0 800 297" role="img" aria-label="batch 增大时内存时间、计算时间和单轮延迟的关系曲线"></svg></div><div class="live" id="roof-message" role="status"></div><figcaption class="caption">假设 N 个 Decode 请求每轮都运行一次，token 间隔约为单轮耗时；真实服务还会叠加排队、跳轮、抢占、通信和流式输出开销。模型没有模拟 KV 容量导致的最大并发限制。</figcaption></figure>
+  <div class="note"><strong>权重可摊销，独立请求的 KV 流量通常随请求数增长：</strong>把式子除以 N，可得内存主导时每输出 token 的时间约含 <code>W/N + K</code> 对应的流量成本。W/N 会下降，K 却不会因把无关请求打包就自动消失。长上下文可能让 KV 带宽成为持续瓶颈；前缀共享等机制要另行分析。</div><div class="formula">在这个模型中，N 很大时：R(N) → min(P / F, BW / K)<br><span class="subline">若 K = 64 MiB，计算上限约 5,000 tokens/s；若 K = 256 MiB，内存上限约 4,000 tokens/s。</span></div>
+</section>
+<section id="chunking"><span class="section-no">08 / MIX PREFILL AND DECODE CAREFULLY</span><h2>新请求进入时，长 Prefill 会不会卡住正在 Decode 的请求？</h2><p>会有这种风险。新请求加入不只是占一个 Decode 位置：它可能还需要处理很长的 prompt。若一整段 Prefill 让某轮执行时间显著拉长，已有用户就会感觉“下一个字停顿了”。Chunked Prefill 把这项工作拆成多个迭代，控制每轮新增 token 规模，给 Decode 留出运行机会。<a href="#ref-sarathi">[4]</a></p><p>所引 vLLM 文档介绍的一种策略是优先安排 Decode，再把剩余 token 预算给 Prefill，必要时切块。<strong>这是具体策略示例，不是 Continuous Batching 的数学定义。</strong>其他引擎或配置可能有不同优先级。<a href="#ref-vllm">[2]</a></p>
+  <figure class="figure" id="chunk-demo"><div class="figure-title">实验四 · 同样的 prompt，怎样分摊到多个迭代？<span class="badge">INTERACTIVE 04</span></div><p class="caption">A、B、C、D 共 4 个长期活跃的 Decode 请求；新请求 P 有 12 个 prompt token。每轮先为四个 Decode 各安排 1 token，再用剩余预算推进 P。直到 P 的 Prefill 完成即停止计数，后续 P 的 Decode 不纳入本实验。</p><div class="controls"><label class="control" for="token-budget">每轮 token 预算 <select id="token-budget"><option value="5">5：Prefill 最多 1 token</option><option value="6">6：Prefill 最多 2 tokens</option><option value="8" selected>8：Prefill 最多 4 tokens</option><option value="10">10：Prefill 最多 6 tokens</option><option value="16">16：Prefill 最多 12 tokens</option></select></label></div><div class="svg-wrap"><svg id="chunk-chart" class="diagram" viewBox="0 0 800 220" role="img" aria-label="按轮显示四个 Decode token 与 Prefill chunk 的 token 预算分配"></svg></div><div class="stats" aria-live="polite" aria-atomic="true"><div class="stat"><strong id="chunk-rounds">—</strong><span>完成 P 的 Prefill 所需轮数</span></div><div class="stat"><strong id="chunk-gap">—</strong><span>示意的最长 Decode 间隔</span></div><div class="stat"><strong id="chunk-ttft">—</strong><span>P 的示意首 token 时间</span></div></div><div class="live" id="chunk-message" role="status"></div><figcaption class="caption">固定教学耗时模型：每轮 τ = 1 + 0.5 × Prefill token 数（ms）；四个 Decode 的基础工作已含在 1 ms 中。P 首 token 在末轮结束时就绪，忽略排队、采样和网络。模型仅展示块大小与重复轮次成本的取舍，不主张真实成本与 Prefill token 数线性。</figcaption></figure>
+  <div class="grid-2"><div class="card"><h4>chunk 较小：控制一次干扰</h4><p>单轮不那么长，已有 Decode 请求的最长间隔可能更小；但新 prompt 需要更多轮次，重复调度 / 内核开销增加，TTFT 可能变长。</p></div><div class="card"><h4>chunk 较大：更快推进 prompt</h4><p>更容易形成高效矩阵形状，减少拆分次数；但某轮执行时间可能更长，挤压已有请求的 token 输出节奏。</p></div></div><div class="note warning"><strong>token 预算不等于时间预算：</strong>相同的新 token 数，历史上下文长度、Attention 形式、精度、batch 构成与后端不同，耗时也可能不同。chunk 大小还需兼顾 TTFT、ITL、吞吐和公平性；没有对所有负载都最优的固定值。</div><p>改变预算时，P 的 prompt 工作量保持 12 tokens，但较小 chunk 期间 A—D 运行了更多轮、输出了更多 token。因此这些行适合比较<strong>干扰和首 token 时间</strong>，不能直接当成固定总工作量的系统吞吐 benchmark。</p>
+</section>
+<section id="memory"><span class="section-no">09 / SCHEDULING NEEDS MEMORY SUPPORT</span><h2>Continuous Batching 与 PagedAttention：一个选工作，一个管缓存</h2><p>请求不断进入与退出，KV Cache 也随之分配、增长、共享、回收。分页 KV 管理让不同长度的请求不必各自预占最大长度的连续显存，并支持按块寻址；这使调度器更容易维护较高并发，但二者并不是同一个技术。<a href="#ref-paged">[6]</a></p><div class="table-scroll"><table><thead><tr><th>层次</th><th>问题</th><th>对应机制</th></tr></thead><tbody><tr><td>调度</td><td>本轮算谁、给多少 token？</td><td>Continuous Batching、准入、优先级、chunk 选择</td></tr><tr><td>状态与内存</td><td>每条请求的 KV 放哪、能否继续增长？</td><td>块池、引用计数、分页 KV、前缀复用</td></tr><tr><td>执行</td><td>如何高效执行不等长工作？</td><td>GEMM、变长 / paged Attention、融合、图执行等</td></tr></tbody></table></div><div class="formula">能持续运行的并发数 ≤ KV 容量、token 预算、执行后端与延迟目标共同允许的范围</div><p>如果 KV 不够，即使本轮只新增少量 token，也可能需要等待、抢占或重计算。减少显存浪费只提供“能装下”的机会，调度与内核才能把机会转成吞吐。反过来，连续调度在其他合适的缓存组织方式上也可以实现。</p><div class="related"><a href="PagedAttention.html">继续阅读：PagedAttention 原理与交互图解 →</a></div>
+</section>
+<section id="metrics"><span class="section-no">10 / MEASURE THE RIGHT BENEFIT</span><h2>性能收益怎么计算，才不会把几个指标混为一谈？</h2><h3>第一步：明确分母、基线和工作量</h3><div class="formula">总耗时 T = Σ<sub>轮 k</sub> τ(Mₖ, 历史长度, 后端, …) + 未重叠的额外开销<br>输出吞吐 R = 完成的输出 token 总数 U / 观测时间 T<br>同一份完整工作量下：吞吐比 = R<sub>continuous</sub> / R<sub>baseline</sub> = T<sub>baseline</sub> / T<sub>continuous</sub></div><p>Prefill 输入 token 与生成输出 token 应分别统计；合并成“总 tokens/s”时必须注明口径。若只是删掉某些请求、缩短生成长度，分母和工作量已经变化，不能归因于调度算法提速。</p><h3>第二步：一起看吞吐与用户等待</h3><div class="table-scroll"><table><thead><tr><th>指标</th><th>定义 / 口径</th><th>观察什么</th></tr></thead><tbody><tr><td>TTFT</td><td>请求到达 → 首个输出 token；通常含排队和 Prefill</td><td>新请求多久看到第一个字</td></tr><tr><td>ITL</td><td>同一请求连续两个输出 token 的时间差</td><td>输出是否平稳、有无长暂停</td></tr><tr><td>TPOT</td><td>通常为首 token 后生成时长 / (输出数 − 1)，仅输出数 &gt; 1 时定义</td><td>请求级平均 token 时间，不能代替 ITL 尾部统计</td></tr><tr><td>端到端时延</td><td>请求到达 → 最后一个输出 token</td><td>用户完成任务所需时间</td></tr><tr><td>输出 / 请求吞吐</td><td>输出 tokens/s / 完成 requests/s</td><td>系统能力；长短请求比例必须说明</td></tr><tr><td>SLO goodput</td><td>按明示口径，仅计满足 TTFT / ITL 等约束的请求产出</td><td>在用户体验约束下的有用处理能力</td></tr></tbody></table></div>
+  <h3>第三步：区分两个测试问题</h3><div class="grid-2"><div class="card"><h4>固定离线集合 / 饱和队列</h4><p>队列持续有工作，测处理同一集合的总耗时与峰值吞吐。实验一属于这种简化环境，不能直接推出线上 TTFT 分布。</p></div><div class="card"><h4>在线到达流 / 负载扫描</h4><p>固定请求到达过程，逐步增加请求率，测排队、P50/P95/P99 TTFT 和 ITL。低负载可能凑不满 batch，过载则队列持续增长。</p></div></div><p>在稳定系统、使用一致边界的统计口径下，Little 定律给出 <code>L = λW</code>：平均系统内请求数等于完成率乘以平均系统停留时间。它提醒我们“并发更多”既可能来自吞吐提高，也可能只是请求待得更久；不能只看并发数字宣布提速。</p>
+  <h3>建议的对照流程</h3><ol><li>固定模型、精度、硬件、并行方式、Attention 后端与 KV 配置；确认服务输出规则一致。</li><li>复用同一 prompt / 输出长度分布与到达轨迹。精确比较执行工作量时，控制 EOS、随机种子或固定输出长度，并记录实际 token 数。</li><li>先比较固定与连续调度；再单独开启 chunked prefill、前缀缓存或投机解码，避免混合归因。</li><li>预热后计时，包含完整请求完成区间；说明是否统计排队、tokenization、网络与客户端接收。异步 GPU 微基准要使用正确同步或设备事件。</li><li>记录每轮新 token 数、活跃序列数、上下文长度、KV 占用、抢占和队列长度，并报告吞吐与延迟分位数。</li></ol><div class="note warning"><strong>本页不承诺固定加速倍数：</strong>论文结果依赖特定硬件、模型、负载和基线。页面数值全部来自明确标注的教学模型，不是“GPU 从 30% 到 90%”这类无条件结论。</div>
+</section>
+<section id="pseudocode"><span class="section-no">11 / ONE ITERATION, END TO END</span><h2>一段伪代码，把跨轮依赖串起来</h2><p>以下采用“Decode 优先 + 剩余预算推进 Prefill”的策略作示例。省略并行流水、异常、分布式同步、优先级细节和 speculative token，用来区分调度、状态、打包与计算的职责。</p>
+<pre><code>while service_has_work():
+    ingest_new_requests()
+    apply_previous_results_and_cancellations()
+    release_finished_request_references()
+    token_budget = max_new_tokens_per_iteration
+    plan = []
 
-<!-- ===== 1. 背景 ===== -->
-<div class="section">
-  <h2>一、背景：LLM 推理的瓶颈</h2>
-  <p>
-    LLM 推理的核心挑战在于其<strong>自回归</strong>特性——模型必须逐 token 生成，
-    每生成一个 token 都需要一次完整的前向传播。而不同请求的 prompt 长度和生成长度差异巨大
-    （可能相差 10-100 倍），这使得传统批处理方式效率极低。
-  </p>
-  <div class="highlight">
-    <strong>vLLM 的核心贡献：</strong>
-    (1) <strong>PagedAttention</strong>——用虚拟内存管理思想管理 KV Cache，消除 60-80% 的内存浪费；
-    (2) <strong>Continuous Batching</strong>——每个迭代步都可以动态加入/移除请求，
-    GPU 利用率从 ~30% 提升到 ~90%。两者结合使吞吐量提升 2-4 倍。
-  </div>
-</div>
+    for request in runnable_decode_requests():
+        if request_limit_reached(plan) or token_budget == 0:
+            break
+        if reserve_kv_for_append(request, new_tokens=1):
+            plan.append(decode_step(request, token_count=1))
+            token_budget -= 1
 
-<!-- ===== 2. Static vs Continuous ===== -->
-<div class="section">
-  <h2>二、Static Batching vs Continuous Batching</h2>
+    for request in prefill_candidates():
+        if request_limit_reached(plan) or token_budget == 0:
+            break
+        chunk_tokens = choose_chunk(request, token_budget)
+        if chunk_tokens &gt; 0 and reserve_kv_for_append(request, chunk_tokens):
+            plan.append(prefill_chunk(request, chunk_tokens))
+            token_budget -= chunk_tokens
 
-  <h3>2.1 Static Batching 的问题</h3>
-  <p>
-    传统做法是将多个请求<strong>打包成一个 batch</strong>一次性处理。
-    但因为不同请求的生成长度不同，<strong>整个 batch 必须等待最慢的请求完成</strong>才能释放：
-  </p>
-  <ul>
-    <li>请求 A 生成了 200 个 token（10 秒）</li>
-    <li>请求 B 生成了 50 个 token（2.5 秒）——但它必须等 A 完成才能返回</li>
-    <li>请求 C 生成了 30 个 token（1.5 秒）——同样在等待</li>
-    <li>B 和 C 在后 7.5 秒里完全<strong>空转</strong>，GPU 资源被浪费</li>
-  </ul>
+    if plan is empty:
+        wait_or_apply_explicit_capacity_policy()
+        continue
 
-  <h3>2.2 Continuous Batching：迭代级调度</h3>
-  <p>
-    Continuous Batching 的核心思想极其简洁：<strong>不在 batch 级别管理请求，
-    而在每个迭代步（iteration）级别管理</strong>。每次前向传播之前，调度器重新决定：
-  </p>
-  <ol>
-    <li>哪些正在进行的请求继续生成（decode）？</li>
-    <li>哪些已完成的请求需要移除？</li>
-    <li>哪些新到达的请求可以加入？</li>
-  </ol>
+    tokens, positions, boundaries, kv_maps = pack(plan)
+    hidden = embed(tokens)
+    for layer in model_layers:
+        query, key, value = project(layer, hidden)
+        write_kv(layer, key, value, kv_maps)
+        attention = attend_per_request(query, boundaries, positions, kv_maps)
+        hidden = finish_transformer_layer(layer, hidden, attention)
 
-  <div class="figure">
-    <img src="vllm_figures/static_vs_continuous.png" alt="Static vs Continuous Batching">
-    <div class="caption">图 1：Static Batching（上）vs Continuous Batching（下）。
-    上图中 B 和 C 完成后必须空转等待 A；下图中 B 完成后立刻被 D 替换，C 完成后被 E 替换——<strong>无空闲 GPU 周期</strong>。</div>
-  </div>
+    for item in plan:
+        advance_computed_token_count(item)
+        if item.is_decode or item.finishes_prompt:
+            next_token = sample_at_selected_output_position(hidden, item)
+            stream_and_record(next_token, item.request)
+            check_stop_conditions(item.request)</code></pre>
+  <div class="note"><strong>采样出来 ≠ 已写入 KV：</strong>本轮预测的下一个 token，通常在下一轮作为输入时才生成它自己的 KV。部分 Prefill chunk 结束时，如果整个 prompt 尚未处理完，不应把中间位置预测当作最终回答输出。</div><p class="caption">执行失败时需要回滚预留资源；无进展时要有明确容量与公平性策略，而不是忙等。生产实现还会正确处理采样参数、停止规则、请求取消、同步与批处理形状。</p>
+</section>
+<section id="questions"><span class="section-no">12 / BOUNDARIES AND MISCONCEPTIONS</span><h2>理解收益，也要理解它何时不成立</h2><details><summary>只有一个请求时，Continuous Batching 能让自回归生成变快吗？</summary><p>仅靠动态补位不能突破这条请求的 token 依赖。没有其他可合批工作时，基本没有跨请求补位收益；单请求速度仍主要取决于模型、硬件、内核、缓存和其他推理算法。</p></details><details><summary>更多有效 batch 行，是否总意味着更低延迟？</summary><p>不是。吞吐是每秒总共完成多少工作；ITL 是单个用户等下一 token 多久。大 batch 可以提高总吞吐，同时增加每轮执行时间。延迟目标可能要求限制 batch 或控制 Prefill chunk。</p></details><details><summary>Continuous Batching 会把几个用户的上下文混在一起吗？</summary><p>不会。逐 token 的投影和 MLP 可以共享矩阵计算；Attention 必须依据请求边界、因果位置和对应 KV 缓存隔离。输入打包不代表语义拼接。</p></details><details><summary>固定批次是否一定为已完成请求继续算无用行？</summary><p>不一定。实现可以删除完成行、使用变长算子，并立即返回短请求结果。即使如此，只要不在整批结束前补入新请求，仍可能有活跃 batch 变小的尾部问题。本页可变时间基线按有效行数计时，不依赖“必须空算”的假设。</p></details><details><summary>为什么不能把槽位占比当成 SM occupancy 或 GPU utilization？</summary><p>度量对象不同。这里的槽位占比是逻辑调度量；SM occupancy 描述活跃 warp 相对硬件容量，GPU utilization 等指标又有具体采样定义。内存带宽饱和或内核过小等情况会改变实际表现，不能从格子图直接推出硬件指标。</p></details><details><summary>长请求会不会一直被推迟？</summary><p>可能，取决于优先级、准入和 chunk 策略。只偏爱已有 Decode 可能让新长 prompt 等很久；只追求小任务吞吐也可能损害公平性。生产调度需要明确的等待、优先级和饥饿防护政策。</p></details><div class="note success"><strong>最终心智模型：</strong>Continuous Batching 不减少 token 的模型语义工作，而是在迭代边界重新组合独立请求，减少批次屏障带来的低效阶段；算子合批、KV 容量与调度策略共同决定吞吐，延迟收益则必须单独验证。</div>
+</section>
+<section id="references"><span class="section-no">13 / PRIMARY SOURCES</span><h2>原始资料与延伸阅读</h2><p class="source">资料核对：2026-11-17。原理以论文和官方文档为依据；latest 文档会继续变化。所有图表、参数、模拟器和伪代码均为教学构造，不是对某个当前版本实现或真实基准结果的复刻。</p><ol class="references"><li id="ref-orca"><a href="https://www.usenix.org/conference/osdi22/presentation/yu" target="_blank" rel="noopener noreferrer">Orca: A Distributed Serving System for Transformer-Based Generative Models</a><br>OSDI 2022。迭代级调度与选择性批处理的核心来源；用于理解请求级执行屏障与算子级合批。</li><li id="ref-vllm"><a href="https://docs.vllm.ai/en/latest/configuration/optimization/" target="_blank" rel="noopener noreferrer">vLLM — Optimization and Tuning</a><br>官方配置文档。重点阅读 Chunked Prefill、Decode 优先示例、token 预算、KV 与抢占；策略细节受版本和配置影响。</li><li id="ref-trt"><a href="https://nvidia.github.io/TensorRT-LLM/advanced/gpt-attention.html" target="_blank" rel="noopener noreferrer">TensorRT-LLM — Multi-Head, Multi-Query, and Group-Query Attention</a><br>官方文档中的 packed inputs、in-flight batching 与阶段相关 Attention 执行说明，支撑变长请求和打包元数据的解释。</li><li id="ref-sarathi"><a href="https://arxiv.org/abs/2403.02310" target="_blank" rel="noopener noreferrer">Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve</a><br>2024。Chunked Prefill 与吞吐 / 延迟权衡；应结合实验条件理解结论，不直接泛化加速倍数。</li><li id="ref-nvidia"><a href="https://docs.nvidia.com/deeplearning/performance/dl-performance-matrix-multiplication/index.html" target="_blank" rel="noopener noreferrer">NVIDIA — Matrix Multiplication Background User's Guide</a><br>GEMM FLOPs、算术强度、内存受限与计算受限，以及矩阵尺寸对性能的影响。本文 Roofline 参数为自设。</li><li id="ref-paged"><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">Efficient Memory Management for Large Language Model Serving with PagedAttention</a><br>SOSP 2023。理解 vLLM 中 KV 块管理、调度与执行的配合，区分容量收益和连续调度收益。</li></ol><div class="related"><a href="PagedAttention.html">PagedAttention 原理 →</a><a href="Prefill_Process.html">Prefill 计算过程 →</a><a href="FlashAttention_Evolution_Summary.html">FlashAttention 演进 →</a><a href="vLLM_Serve_Parameters.html">vLLM 服务参数 →</a></div>
+</section>
+</main></div>
+<footer>Continuous Batching · 自包含 HTML / SVG / JavaScript · 可离线阅读，参考资料需联网访问</footer>
+<script>
+(() => {
+  'use strict';
+  const element = (identifier) => document.getElementById(identifier);
+  const svgText = (horizontal, vertical, text, attributes = '') => `<text x="${horizontal}" y="${vertical}" ${attributes}>${text}</text>`;
+  const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const colors = ['#d4e2ff', '#c6e9dc', '#e0d5f3', '#f7d9b2', '#c8e6ee', '#f1d4e1'];
+  const workloads = {mixed:[8, 2, 3, 7, 2, 4], equal:[4, 4, 4, 4, 4, 4], skewed:[12, 1, 1, 1, 1, 8]};
+  let inspectedRound = 0;
+  let maxRounds = 1;
 
-  <div class="success">
-    <strong>效果：</strong>Continuous Batching 将 GPU 的有效利用率从 Static Batching 的
-    ~30-50% 提升到 ~80-95%，吞吐量提升 2-4 倍。首次提出于 Orca（Yu et al., 2022），
-    被 vLLM 进一步完善并与 PagedAttention 结合。
-  </div>
-</div>
+  function simulate(lengths, capacity, continuous, variableCost) {
+    const remaining = [...lengths];
+    const slots = Array(capacity).fill(null);
+    const starts = Array(lengths.length).fill(null);
+    const finishes = Array(lengths.length).fill(null);
+    const rounds = [];
+    let next = 0;
+    let elapsed = 0;
+    while (next < lengths.length || slots.some((request) => request !== null)) {
+      if (continuous || slots.every((request) => request === null)) {
+        for (let slot = 0; slot < capacity && next < lengths.length; slot += 1) {
+          if (slots[slot] === null) { slots[slot] = next; starts[next] = elapsed; next += 1; }
+        }
+      }
+      const active = slots.filter((request) => request !== null).length;
+      const duration = variableCost ? 0.2 + Math.max(1 + 0.25 * active, 0.55 * active) : 1;
+      const row = {slots:[...slots], active, duration, start:elapsed};
+      elapsed += duration;
+      for (let slot = 0; slot < capacity; slot += 1) {
+        const request = slots[slot];
+        if (request !== null) {
+          remaining[request] -= 1;
+          if (remaining[request] === 0) { finishes[request] = elapsed; slots[slot] = null; }
+        }
+      }
+      rounds.push(row);
+    }
+    return {rounds, starts, finishes, elapsed};
+  }
 
-<!-- ===== 3. 详细计算过程 ===== -->
-<div class="section">
-  <h2>三、Continuous Batching 的详细计算过程</h2>
+  function drawSchedule(target, result, capacity, columns, title) {
+    const left = 68;
+    const top = 34;
+    const cellWidth = Math.min(47, 708 / columns);
+    const rowHeight = 36;
+    const height = 82 + capacity * rowHeight;
+    let graphic = `<title>${title}</title><desc>共 ${result.rounds.length} 轮，总耗时 ${result.elapsed.toFixed(2)} 毫秒；每轮有效请求由方格字母标识。</desc>`;
+    for (let column = 0; column < columns; column += 1) {
+      graphic += svgText(left + (column + 0.5) * cellWidth, 22, column + 1, 'text-anchor="middle" class="secondary"');
+      for (let slot = 0; slot < capacity; slot += 1) {
+        const request = result.rounds[column]?.slots[slot] ?? null;
+        const exists = column < result.rounds.length;
+        const fill = request === null ? (exists ? '#ffffff' : '#f0f3f6') : colors[request];
+        graphic += `<rect x="${left + column * cellWidth + 1}" y="${top + slot * rowHeight}" width="${cellWidth - 3}" height="28" rx="4" fill="${fill}" stroke="#bacbd9"${request === null ? ' stroke-dasharray="3 3"' : ''}/>`;
+        graphic += svgText(left + (column + 0.5) * cellWidth, top + slot * rowHeight + 19, request === null ? (exists ? '·' : '—') : names[request], 'text-anchor="middle" style="font-size:11px"');
+      }
+    }
+    for (let slot = 0; slot < capacity; slot += 1) graphic += svgText(left - 10, top + slot * rowHeight + 19, `位置 ${slot + 1}`, 'text-anchor="end" class="secondary"');
+    graphic += `<rect x="${left + inspectedRound * cellWidth - 1}" y="${top - 4}" width="${cellWidth + 1}" height="${capacity * rowHeight}" rx="4" fill="none" stroke="#192e42" stroke-width="2"/>`;
+    graphic += svgText(400, height - 9, '迭代轮次（等宽展示，不代表相等墙钟时间）', 'text-anchor="middle" class="secondary"');
+    element(target).setAttribute('viewBox', `0 0 800 ${height}`);
+    element(target).innerHTML = graphic;
+  }
 
-  <h3>3.1 Scheduler 调度循环</h3>
-  <p>vLLM 的核心是一个<strong>无限循环的调度器</strong>，每个迭代步执行以下流程：</p>
+  function renderSchedule() {
+    const lengths = workloads[element('workload').value];
+    const capacity = Number(element('batch-cap').value);
+    const variable = element('step-cost').value === 'variable';
+    const fixed = simulate(lengths, capacity, false, variable);
+    const continuous = simulate(lengths, capacity, true, variable);
+    const tokens = lengths.reduce((total, length) => total + length, 0);
+    maxRounds = Math.max(fixed.rounds.length, continuous.rounds.length);
+    inspectedRound = Math.min(inspectedRound, maxRounds - 1);
+    drawSchedule('static-timeline', fixed, capacity, maxRounds, '固定批次');
+    drawSchedule('continuous-timeline', continuous, capacity, maxRounds, '连续批处理');
+    element('static-heading').textContent = `固定批次 · ${fixed.rounds.length} 轮 · ${fixed.elapsed.toFixed(2)} ms · ${(tokens / fixed.elapsed * 1000).toFixed(0)} tokens/s`;
+    element('continuous-heading').textContent = `连续补位 · ${continuous.rounds.length} 轮 · ${continuous.elapsed.toFixed(2)} ms · ${(tokens / continuous.elapsed * 1000).toFixed(0)} tokens/s`;
+    element('schedule-speedup').textContent = `${(fixed.elapsed / continuous.elapsed).toFixed(2)}×`;
+    element('static-util').textContent = `${(tokens / (capacity * fixed.rounds.length) * 100).toFixed(1)}%`;
+    element('continuous-util').textContent = `${(tokens / (capacity * continuous.rounds.length) * 100).toFixed(1)}%`;
+    const describe = (result) => {
+      const round = result.rounds[inspectedRound];
+      return round ? `${round.slots.filter((request) => request !== null).map((request) => names[request]).join('、')} 运行；本轮 ${round.duration.toFixed(2)} ms` : '所有请求已完成';
+    };
+    element('round-label').textContent = `第 ${inspectedRound + 1} / ${maxRounds} 轮`;
+    element('schedule-message').textContent = `第 ${inspectedRound + 1} 轮｜固定：${describe(fixed)}。连续：${describe(continuous)}。${variable ? '当前按有效请求数改变单轮耗时；吞吐比用两条路径各自总时间计算。' : '当前每轮固定 1 ms，仅用于隔离调度收益。'}`;
+    element('next-round').disabled = inspectedRound === maxRounds - 1;
+    element('completion-table').innerHTML = lengths.map((length, index) => `<tr><td>${names[index]}</td><td>${length}</td><td>${fixed.starts[index].toFixed(2)}</td><td>${fixed.finishes[index].toFixed(2)}</td><td>${continuous.starts[index].toFixed(2)}</td><td>${continuous.finishes[index].toFixed(2)}</td></tr>`).join('');
+  }
 
-  <div class="step-flow">
-    <div class="step-box" style="background:#ffe0e0; border-color:#e63946;">
-      Step 1<br>
-      <small>检查已完成<br>的请求</small>
-    </div>
-    <span class="step-arrow">&rarr;</span>
-    <div class="step-box" style="background:#fff3cd; border-color:#f0a500;">
-      Step 2<br>
-      <small>释放已完成请求<br>的 KV Cache</small>
-    </div>
-    <span class="step-arrow">&rarr;</span>
-    <div class="step-box" style="background:#e0f0e0; border-color:#2a9d8f;">
-      Step 3<br>
-      <small>从等待队列<br>选新请求加入</small>
-    </div>
-    <span class="step-arrow">&rarr;</span>
-    <div class="step-box" style="background:#e8e0f0; border-color:#6a4c93;">
-      Step 4<br>
-      <small>构建 batch<br>执行前向传播</small>
-    </div>
-    <span class="step-arrow">&rarr;</span>
-    <div class="step-box" style="background:#e0e8f0; border-color:#4a7dff;">
-      Step 5<br>
-      <small>采样输出<br>返回结果</small>
-    </div>
-  </div>
+  const queries = [{name:'A3',owner:0,position:3},{name:'B1',owner:1,position:1},{name:'C0',owner:2,position:0},{name:'C1',owner:2,position:1},{name:'C2',owner:2,position:2}];
+  const keys = [{name:'A0',owner:0,position:0},{name:'A1',owner:0,position:1},{name:'A2',owner:0,position:2},{name:'A3',owner:0,position:3},{name:'B0',owner:1,position:0},{name:'B1',owner:1,position:1},{name:'C0',owner:2,position:0},{name:'C1',owner:2,position:1},{name:'C2',owner:2,position:2}];
+  function renderAttention() {
+    const selected = Number(element('query-row').value);
+    const left = 104;
+    const top = 63;
+    const width = 67;
+    const height = 38;
+    let graphic = '<title>跨请求隔离与因果可见性</title><desc>A、B 的 Query 只读取自身历史与当前 KV；C 的 Prefill Query 不能读取未来位置。</desc>';
+    graphic += svgText(405, 18, 'KV 列：历史缓存 + 本轮新写入的 KV', 'text-anchor="middle" class="strong"');
+    keys.forEach((key, column) => { graphic += svgText(left + (column + 0.5) * width, 45, key.name, 'text-anchor="middle"'); });
+    queries.forEach((query, row) => {
+      graphic += svgText(left - 17, top + row * height + 23, `Q ${query.name}`, 'text-anchor="end"');
+      keys.forEach((key, column) => {
+        const sameRequest = query.owner === key.owner;
+        const visible = sameRequest && key.position <= query.position;
+        graphic += `<rect x="${left + column * width}" y="${top + row * height}" width="${width - 5}" height="${height - 5}" rx="5" fill="${visible ? colors[query.owner] : '#edf1f5'}" stroke="#c5d3df"/>`;
+        graphic += svgText(left + column * width + (width - 5) / 2, top + row * height + 22, visible ? '可' : sameRequest ? '后' : '×', 'text-anchor="middle" class="secondary"');
+      });
+    });
+    graphic += `<rect x="${left - 5}" y="${top + selected * height - 4}" width="${9 * width + 4}" height="${height + 2}" rx="7" fill="none" stroke="#192e42" stroke-width="2"/>`;
+    graphic += svgText(400, 281, '彩色「可」：可读取　|　灰色「×」：其他请求　|　灰色「后」：未来位置', 'text-anchor="middle" class="secondary"');
+    graphic += svgText(400, 307, '真实内核使用长度 / 边界 / KV 映射等元数据，不要求物化这个矩阵。', 'text-anchor="middle" class="secondary"');
+    element('attention-matrix').innerHTML = graphic;
+    const query = queries[selected];
+    const visibleKeys = keys.filter((key) => key.owner === query.owner && key.position <= query.position).map((key) => key.name);
+    const message = `Q ${query.name} 只能读取 ${visibleKeys.join('、')}（共 ${visibleKeys.length} 个 KV 位置）。它在 packed tensor 中的行号是 ${selected}，但逻辑位置是 ${query.position}；这两个编号不能混用。`;
+    element('attention-message').textContent = message;
+    element('attention-matrix').setAttribute('aria-label', message);
+  }
 
-  <h3>3.2 逐步骤详细追踪</h3>
-  <p>以下以一个具体场景展示 6 个迭代步的完整过程：</p>
+  function roofModel(batch, kvTraffic) {
+    const memory = (4 + batch * kvTraffic) / 1000 * 1000;
+    const compute = batch * 4 / 20000 * 1000;
+    const latency = 0.15 + Math.max(memory, compute);
+    return {memory, compute, latency, throughput:batch / latency * 1000};
+  }
+  function drawCurve(target, title, verticalLabel, series, maximum, selected, footer) {
+    const left = 67;
+    const right = 746;
+    const top = 52;
+    const bottom = 233;
+    const chartX = (batch) => left + (batch - 1) / 127 * (right - left);
+    const chartY = (value) => bottom - value / maximum * (bottom - top);
+    let graphic = `<title>${title}</title><desc>${verticalLabel}。曲线为教学模型计算结果，不是实测。</desc>`;
+    graphic += svgText(left, 19, verticalLabel, 'class="secondary"');
+    series.forEach((entry, index) => {
+      const horizontal = left + index * 205;
+      graphic += `<line x1="${horizontal}" y1="36" x2="${horizontal + 20}" y2="36" stroke="${entry.color}" stroke-width="3"${entry.dashed ? ' stroke-dasharray="5 3"' : ''}/>`;
+      graphic += svgText(horizontal + 26, 40, entry.name, 'class="secondary"');
+    });
+    for (let tick = 0; tick <= 4; tick += 1) {
+      const value = maximum * tick / 4;
+      graphic += `<line x1="${left}" y1="${chartY(value)}" x2="${right}" y2="${chartY(value)}" stroke="#dce5eb"/>`;
+      graphic += svgText(left - 10, chartY(value) + 4, value.toFixed(maximum > 100 ? 0 : 1), 'text-anchor="end" class="secondary"');
+    }
+    for (const tick of [1, 16, 32, 64, 96, 128]) graphic += svgText(chartX(tick), bottom + 20, tick, 'text-anchor="middle" class="secondary"');
+    for (const entry of series) {
+      const path = entry.values.map((value, index) => `${index === 0 ? 'M' : 'L'}${chartX(index + 1).toFixed(2)} ${chartY(value).toFixed(2)}`).join(' ');
+      graphic += `<path d="${path}" fill="none" stroke="${entry.color}" stroke-width="2.5"${entry.dashed ? ' stroke-dasharray="6 4"' : ''}/>`;
+      graphic += `<circle cx="${chartX(selected)}" cy="${chartY(entry.values[selected - 1])}" r="4" fill="${entry.color}" stroke="white" stroke-width="1.5"/>`;
+    }
+    graphic += `<line x1="${chartX(selected)}" y1="${top}" x2="${chartX(selected)}" y2="${bottom}" stroke="#8a9db0" stroke-dasharray="3 4"/>`;
+    graphic += svgText(400, 281, footer, 'text-anchor="middle" class="secondary"');
+    element(target).innerHTML = graphic;
+  }
+  function renderRoofline() {
+    const batch = Number(element('active-batch').value);
+    const kvTraffic = Number(element('kv-traffic').value);
+    const values = Array.from({length:128}, (_, index) => roofModel(index + 1, kvTraffic));
+    const current = values[batch - 1];
+    element('batch-output').textContent = batch;
+    element('roof-tokens').textContent = Math.round(current.throughput).toLocaleString('en-US');
+    element('roof-latency').textContent = `${current.latency.toFixed(2)} ms`;
+    element('roof-speedup').textContent = `${(current.throughput / values[0].throughput).toFixed(2)}×`;
+    drawCurve('throughput-chart', '活跃批次与总吞吐', '总输出吞吐 / tokens·s⁻¹', [{name:'本模型的吞吐',color:'#315cc7',values:values.map((value) => value.throughput)}], 5500, batch, `活跃请求数 N　·　当前 N = ${batch}，R ≈ ${current.throughput.toFixed(0)} tokens/s`);
+    const upper = Math.ceil(Math.max(...values.map((value) => value.latency)) / 4) * 4;
+    drawCurve('latency-chart', '资源需求与单轮耗时', '时间 / ms', [{name:'内存时间',color:'#08796f',values:values.map((value) => value.memory)},{name:'计算时间',color:'#a65a15',dashed:true,values:values.map((value) => value.compute)},{name:'单轮 = max + 开销',color:'#315cc7',values:values.map((value) => value.latency)}], upper, batch, '活跃请求数 N　·　耗时受计算和数据搬运共同约束');
+    element('roof-message').textContent = `N=${batch}：内存项 ${current.memory.toFixed(2)} ms，计算项 ${current.compute.toFixed(2)} ms，${current.memory >= current.compute ? '内存项' : '计算项'}较大。加 0.15 ms 后，本轮 ${current.latency.toFixed(2)} ms 产出 ${batch} 个 token；每个请求约等 ${current.latency.toFixed(2)} ms 才得到下一 token。权重摊销项 W/N = ${(4 / batch).toFixed(3)} GiB/token，KV 项 K = ${kvTraffic * 1024} MiB/token。`;
+  }
 
-  <div class="figure">
-    <img src="vllm_figures/iteration_scheduling.png" alt="Iteration-level scheduling">
-    <div class="caption">图 2：Continuous Batching 的迭代级调度过程。每个迭代步，调度器动态调整 batch 组成——
-    Req B 在 Iter 4 完成后立即被 Req D 的 prefill 替换；Req C 完成后被 Req E 替换。</div>
-  </div>
+  function renderChunking() {
+    const budget = Number(element('token-budget').value);
+    const chunks = [];
+    let remaining = 12;
+    while (remaining > 0) { const tokens = Math.min(budget - 4, remaining); chunks.push(tokens); remaining -= tokens; }
+    const left = 98;
+    const unitWidth = 34;
+    const top = 45;
+    const rowHeight = 36;
+    const height = 99 + chunks.length * rowHeight;
+    let graphic = '<title>Decode 优先的 token 预算分配</title><desc>每轮先分配 4 个 Decode token，再把剩余 token 预算给新请求的 Prefill。</desc>';
+    graphic += svgText(left, 21, '每格 1 个新 token；横轴是预算槽位，不是执行时间', 'class="secondary"');
+    let consumed = 0;
+    let elapsed = 0;
+    let longest = 0;
+    chunks.forEach((tokens, row) => {
+      graphic += svgText(left - 12, top + row * rowHeight + 20, `第 ${row + 1} 轮`, 'text-anchor="end" class="secondary"');
+      for (let position = 0; position < 16; position += 1) {
+        const decode = position < 4;
+        const prefill = position >= 4 && position < 4 + tokens;
+        const allowed = position < budget;
+        const label = decode ? names[position] : prefill ? `P${consumed + position - 4}` : allowed ? '·' : '—';
+        graphic += `<rect x="${left + position * unitWidth}" y="${top + row * rowHeight}" width="${unitWidth - 3}" height="27" rx="4" fill="${decode ? '#c6e9dc' : prefill ? '#d4e2ff' : '#eef2f6'}" stroke="#becdd9"${!allowed ? ' stroke-dasharray="3 3"' : ''}/>`;
+        graphic += svgText(left + position * unitWidth + (unitWidth - 3) / 2, top + row * rowHeight + 18, label, 'text-anchor="middle" style="font-size:10px"');
+      }
+      const duration = 1 + 0.5 * tokens;
+      elapsed += duration;
+      longest = Math.max(longest, duration);
+      graphic += svgText(656, top + row * rowHeight + 18, `${duration.toFixed(1)} ms`, 'class="secondary"');
+      consumed += tokens;
+    });
+    graphic += svgText(400, height - 15, '绿色 A—D：Decode　|　蓝色 P0—P11：Prefill　|　灰色：未用或超出预算', 'text-anchor="middle" class="secondary"');
+    element('chunk-chart').setAttribute('viewBox', `0 0 800 ${height}`);
+    element('chunk-chart').innerHTML = graphic;
+    element('chunk-rounds').textContent = `${chunks.length} 轮`;
+    element('chunk-gap').textContent = `${longest.toFixed(1)} ms`;
+    element('chunk-ttft').textContent = `${elapsed.toFixed(1)} ms`;
+    element('chunk-message').textContent = `预算 ${budget} = 4 个 Decode token + 最多 ${budget - 4} 个 Prefill token。P 被拆成 [${chunks.join(', ')}]，总共仍是 12 个 prompt token。期间已有请求合计产生 ${chunks.length * 4} 个 Decode token；P 的示意首 token 时间为 ${elapsed.toFixed(1)} ms。`;
+  }
 
-  <h4>Iteration 1：初始 Prefill</h4>
-  <ul>
-    <li>等待队列：{A(prompt=5 tokens), B(prompt=3 tokens), C(prompt=7 tokens)}</li>
-    <li>调度器判断 GPU 内存足够，将三者<strong>全部加入 batch</strong></li>
-    <li>Prefill 执行：A 处理 5 个 token，B 处理 3 个 token，C 处理 7 个 token</li>
-    <li>每个请求的 KV Cache 被构建：分配页面（PagedAttention）</li>
-    <li>每个请求生成第一个输出 token</li>
-  </ul>
-
-  <h4>Iteration 2-3：并行 Decode</h4>
-  <ul>
-    <li>Batch = {A(decode), B(decode), C(decode)}，共 3 个请求，每请求 1 个 token</li>
-    <li>GPU 执行：3 个 token 的 QKV 投影 + 注意力 + FFN，打包为一个小 batch</li>
-    <li>每个请求各自追加 1 个 token 到 KV Cache</li>
-    <li>采样得到 3 个新 token，拼接到各自的生成序列</li>
-  </ul>
-
-  <h4>Iteration 4：B 完成</h4>
-  <ul>
-    <li>B 生成了 EOS token 或达到 max_len → 标记为<strong>完成</strong></li>
-    <li>B 的结果返回给客户端，<strong>立即释放 B 的全部 KV Cache 页面</strong></li>
-    <li>Batch 变为 {A(decode), C(decode)}，只有 2 个请求</li>
-    <li><strong>关键区别：</strong>Static Batching 中 B 的 slot 会空转到 A 和 C 都完成；
-    Continuous Batching 中这个 slot 立刻空出来给新请求</li>
-  </ul>
-
-  <h4>Iteration 5：D 加入（Prefill + Decode 混合）</h4>
-  <ul>
-    <li>等待队列中有新请求 D(prompt=4 tokens)</li>
-    <li>调度器将 D 加入 batch：Batch = {A(decode, 1 tok), C(decode, 1 tok), D(prefill, 4 toks)}</li>
-    <li><strong>混合 batch：</strong>A 和 C 各做 1 个 token 的 decode，D 做 4 个 token 的 prefill</li>
-    <li>GPU 在一次前向传播中同时处理 decode 和 prefill 请求</li>
-  </ul>
-
-  <h4>Iteration 6：C 完成，E 加入</h4>
-  <ul>
-    <li>C 完成 → 释放 KV Cache → E 加入</li>
-    <li>Batch = {A(decode), D(decode), E(prefill)}</li>
-    <li>循环持续……直到所有请求处理完毕</li>
-  </ul>
-
-  <h3>3.3 混合 Prefill + Decode 的计算细节</h3>
-
-  <div class="figure">
-    <img src="vllm_figures/mixed_batch.png" alt="Mixed prefill and decode batch">
-    <div class="caption">图 3：单个迭代中 Prefill 和 Decode 混合执行的细节。Decode 请求各有 1 个新 token，
-    Prefill 请求有 128 个 token，在注意力层分别计算（序列长度不同），在 FFN 层可合并为 130 token 的大 batch。</div>
-  </div>
-
-  <p>混合 batch 中的计算分两部分：</p>
-  <ol>
-    <li><strong>注意力层：</strong>每个请求<strong>独立</strong>计算（因为 KV Cache 长度不同）。
-    Decode 请求计算 [1 &times; t<sub>i</sub>] 的注意力向量，Prefill 请求计算 [n &times; n] 的注意力矩阵。
-    在 FlashAttention 实现中通过<strong>变长注意力（variable-length attention）</strong>支持。</li>
-    <li><strong>FFN 层：</strong>所有请求的 token <strong>合并</strong>为一个大 batch。
-    如果有 2 个 decode（各 1 token）+ 1 个 prefill（128 tokens），
-    FFN 收到的是 [130, d] 的矩阵——充分利用 GPU 的并行性。</li>
-  </ol>
-
-  <div class="highlight">
-    <strong>为什么混合有效？</strong>Decode 请求只有 1 个 token，FFN 层的矩阵乘法几乎不饱和 GPU；
-    将 Prefill 的多个 token 混入同一 batch，填满了 GPU 的计算间隙。
-    这就像高速公路上，小车（decode）和大车（prefill）可以并行使用不同车道，而非排队等候。
-  </div>
-</div>
-
-<!-- ===== 4. PagedAttention ===== -->
-<div class="section">
-  <h2>四、PagedAttention：虚拟内存管理 KV Cache</h2>
-
-  <h3>4.1 问题：KV Cache 的内存碎片</h3>
-  <p>
-    传统推理系统为每个请求<strong>预分配</strong>最大长度（如 2048 token）的连续 KV Cache 内存。
-    但实际生成长度往往远小于最大值——导致大量显存被预留但未使用。
-    此外，连续分配还导致<strong>外部碎片</strong>——即使总剩余显存足够，也可能因碎片无法分配新请求。
-  </p>
-
-  <h3>4.2 PagedAttention 的解决方案</h3>
-  <p>
-    vLLM 借鉴操作系统的<strong>虚拟内存 + 分页</strong>机制：
-  </p>
-  <ul>
-    <li>将 KV Cache 分成固定大小的<strong>页（page/block）</strong>，每页存储 k 个 token 的 KV（通常 k=16）</li>
-    <li>不要求页在物理显存中连续——可以散布在任意位置</li>
-    <li>通过<strong>Block Table（页表）</strong>维护逻辑页号到物理页号的映射</li>
-    <li>新 token 生成时，只在需要时<strong>按需分配</strong>新页，而非预分配最大长度</li>
-  </ul>
-
-  <div class="figure">
-    <img src="vllm_figures/paged_attention.png" alt="PagedAttention">
-    <div class="caption">图 4：传统连续分配（左）vs PagedAttention 分页分配（右）。
-    左图中每个请求预分配 max_len 的连续空间，实际使用仅 25%，浪费 ~75%；
-    右图中页按需分配、可不连续，浪费 &lt;4%（仅最后一页可能有内部碎片）。</div>
-  </div>
-
-  <h3>4.3 Block Table（页表）</h3>
-  <p>每个请求维护一个 Block Table，记录其逻辑页号到物理页号的映射：</p>
-  <table>
-    <tr><th>请求</th><th>逻辑页 0</th><th>逻辑页 1</th><th>逻辑页 2</th><th>逻辑页 3</th><th>已用 token</th></tr>
-    <tr><td><strong>Req A</strong></td><td>物理页 7</td><td>物理页 2</td><td>物理页 15</td><td>物理页 9</td><td>58</td></tr>
-    <tr><td><strong>Req B</strong></td><td>物理页 3</td><td>物理页 11</td><td>-</td><td>-</td><td>28</td></tr>
-    <tr><td><strong>Req C</strong></td><td>物理页 0</td><td>物理页 5</td><td>物理页 13</td><td>-</td><td>42</td></tr>
-  </table>
-  <p>
-    注意力计算时，通过 Block Table 索引物理页，<strong>从不连续的显存位置</strong>收集 KV 数据。
-    vLLM 的自定义 CUDA kernel 实现了这种"收集式"注意力计算。
-  </p>
-
-  <h3>4.4 Copy-on-Write（写时复制）</h3>
-  <p>
-    当多个请求共享相同的 prompt 前缀（如 system prompt）时，PagedAttention 可以让它们
-    <strong>共享同一组物理页</strong>——只有当某个请求修改了共享页的内容时，才复制一份新的。
-    这大幅节省了具有相同 system prompt 的多请求场景的显存。
-  </p>
-</div>
-
-<!-- ===== 5. Scheduler 详解 ===== -->
-<div class="section">
-  <h2>五、Scheduler 调度策略详解</h2>
-
-  <h3>5.1 请求状态机</h3>
-  <p>每个请求在 vLLM 中经历以下状态：</p>
-
-  <div class="step-flow">
-    <div class="step-box">Waiting<br><small>等待队列</small></div>
-    <span class="step-arrow">&rarr;</span>
-    <div class="step-box" style="background:#ffe0e0; border-color:#e63946;">Running<br>(Prefill)<br><small>首次处理</small></div>
-    <span class="step-arrow">&rarr;</span>
-    <div class="step-box" style="background:#e0f0e0; border-color:#2a9d8f;">Running<br>(Decode)<br><small>逐 token 生成</small></div>
-    <span class="step-arrow">&rarr;</span>
-    <div class="step-box">Finished<br><small>结果返回</small></div>
-  </div>
-
-  <p>特殊路径：</p>
-  <ul>
-    <li><strong>Preemption（抢占）：</strong>当显存不足时，低优先级请求的 KV Cache 可以被<strong>swap 到 CPU 内存</strong>，
-    为高优先级请求腾出空间。被抢占的请求回到 Waiting 状态，后续可以恢复（从 CPU swap 回 GPU 或重新 prefill）。</li>
-    <li><strong>Recompute vs Swap：</strong>被抢占时有两种恢复策略——重新计算 KV Cache（prefill 开销）
-    或从 CPU 内存 swap 回来（I/O 开销）。vLLM 根据 prompt 长度和 PCIe 带宽自动选择。</li>
-  </ul>
-
-  <h3>5.2 调度优先级</h3>
-  <table>
-    <tr><th>优先级</th><th>策略</th><th>适用场景</th></tr>
-    <tr><td><strong>FCFS</strong></td><td>先到先服务</td><td>默认策略，公平性好</td></tr>
-    <tr><td><strong>Shortest Job First</strong></td><td>短请求优先（预估 prompt 长度小的先做）</td><td>优化平均延迟</td></tr>
-    <tr><td><strong>Priority-based</strong></td><td>用户自定义优先级</td><td>VIP 用户优先</td></tr>
-  </table>
-
-  <h3>5.3 Budget 控制</h3>
-  <p>
-    每个迭代步，Scheduler 根据以下<strong>预算约束</strong>决定 batch 大小：
-  </p>
-  <ul>
-    <li><strong>GPU 显存预算：</strong>当前可用的 KV Cache 页数 &ge; 新请求所需的页数</li>
-    <li><strong>最大 batch tokens：</strong>单步处理的总 token 数上限（prefill + decode tokens 之和）</li>
-    <li><strong>最大 batch 请求数：</strong>同时在 batch 中的请求数上限</li>
-  </ul>
-
-  <div class="warning">
-    <strong>Prefill 与 Decode 的平衡：</strong>一个长 prefill（如 4096 tokens）和一个 decode（1 token）
-    的计算量差异巨大。vLLM 通过 <strong>Chunked Prefill</strong> 将长 prefill 拆成多个 chunk
-    （如 512 tokens/chunk），分多步执行，避免单个 prefill 独占 GPU 太久影响 decode 的延迟。
-  </div>
-</div>
-
-<!-- ===== 6. vLLM 系统架构 ===== -->
-<div class="section">
-  <h2>六、vLLM 系统架构</h2>
-
-  <div class="figure">
-    <img src="vllm_figures/vllm_architecture.png" alt="vLLM architecture">
-    <div class="caption">图 5：vLLM 系统架构。API Server 接收请求 → Scheduler 进行迭代级调度 →
-    Block Manager 管理 KV Cache 分页 → Model Executor 在多 GPU Worker 上执行前向传播 → 返回结果。</div>
-  </div>
-
-  <div class="card-grid">
-    <div class="card">
-      <span class="num">1</span>
-      <h4>API Server</h4>
-      <p>提供 OpenAI 兼容 API（/v1/chat/completions）。接收 HTTP 请求，放入请求队列，
-      流式返回生成结果（SSE/WebSocket）。</p>
-    </div>
-    <div class="card">
-      <span class="num">2</span>
-      <h4>Scheduler</h4>
-      <p>核心调度引擎。每个迭代步决定 batch 组成——哪些请求 prefill、哪些 decode、
-      哪些新加入、哪些被抢占。实现 Continuous Batching 的核心逻辑。</p>
-    </div>
-    <div class="card">
-      <span class="num">3</span>
-      <h4>Block Manager</h4>
-      <p>管理 KV Cache 的分页分配。维护空闲页池、每请求的 Block Table、引用计数（用于 CoW）。
-      分配/释放页面的决策反馈给 Scheduler。</p>
-    </div>
-    <div class="card">
-      <span class="num">4</span>
-      <h4>Model Executor</h4>
-      <p>执行模型前向传播。支持 TP（节点内多 GPU）和 PP（多节点）。
-      使用自定义 CUDA kernel 实现 PagedAttention，集成 FlashAttention。</p>
-    </div>
-  </div>
-</div>
-
-<!-- ===== 7. 性能对比 ===== -->
-<div class="section">
-  <h2>七、性能对比与效果</h2>
-
-  <div class="figure">
-    <img src="vllm_figures/throughput.png" alt="Throughput comparison">
-    <div class="caption">图 6：三种方案的吞吐量和内存浪费对比。
-    Continuous Batching + PagedAttention 将吞吐量提升 2.7 倍，KV Cache 浪费从 65% 降到 4%。</div>
-  </div>
-
-  <table>
-    <tr><th>指标</th><th>Static Batching</th><th>Continuous Batching</th><th>vLLM (CB + PagedAttn)</th></tr>
-    <tr><td><strong>GPU 利用率</strong></td><td>~30%</td><td>~70%</td><td>~90%</td></tr>
-    <tr><td><strong>KV Cache 浪费</strong></td><td>~65%</td><td>~30%</td><td><strong>&lt;4%</strong></td></tr>
-    <tr><td><strong>相对吞吐量</strong></td><td>1.0x</td><td>1.8x</td><td><strong>2.7x</strong></td></tr>
-    <tr><td><strong>新请求等待</strong></td><td>等当前 batch 全完成</td><td>下一个迭代步即可加入</td><td>下一个迭代步即可加入</td></tr>
-    <tr><td><strong>显存碎片</strong></td><td>严重（外部+内部）</td><td>中（仍需连续分配）</td><td><strong>极小（分页，仅内部碎片）</strong></td></tr>
-    <tr><td><strong>Prefix 共享</strong></td><td>不支持</td><td>不支持</td><td><strong>支持（Copy-on-Write）</strong></td></tr>
-  </table>
-</div>
-
-<!-- ===== 8. 高级特性 ===== -->
-<div class="section">
-  <h2>八、vLLM 高级特性</h2>
-
-  <div class="card-grid">
-    <div class="card">
-      <span class="num">1</span>
-      <h4>Prefix Caching</h4>
-      <p>多个请求共享相同 system prompt 时，自动复用 KV Cache。
-      通过哈希匹配 prompt 前缀，命中则跳过 prefill，直接复用缓存的 KV 页。</p>
-    </div>
-    <div class="card">
-      <span class="num">2</span>
-      <h4>Speculative Decoding</h4>
-      <p>用小模型（draft model）并行猜测多个 token，大模型一次性验证。
-      命中率高时可加速 2-3 倍。vLLM 内建支持。</p>
-    </div>
-    <div class="card">
-      <span class="num">3</span>
-      <h4>Chunked Prefill</h4>
-      <p>将长 prompt 拆为多个 chunk 分步 prefill，与 decode 请求交错执行。
-      避免长 prefill 独占 GPU 导致其他请求的 decode 延迟飙升。</p>
-    </div>
-    <div class="card">
-      <span class="num">4</span>
-      <h4>Tensor Parallelism</h4>
-      <p>支持单节点多 GPU 的 TP 推理。权重自动切分，KV Cache 页分布在各 GPU 上。
-      配合 NCCL 实现高效的跨 GPU 通信。</p>
-    </div>
-    <div class="card">
-      <span class="num">5</span>
-      <h4>Quantization</h4>
-      <p>支持 AWQ、GPTQ、SqueezeLLM 等量化方案，以及 FP8 KV Cache。
-      减少显存占用，支持更大 batch 或更大模型。</p>
-    </div>
-    <div class="card">
-      <span class="num">6</span>
-      <h4>Multi-LoRA</h4>
-      <p>同时加载多个 LoRA adapter，不同请求可以使用不同的 LoRA。
-      基座模型共享，LoRA 权重按需激活。</p>
-    </div>
-  </div>
-</div>
-
-<!-- ===== 9. 推理框架对比 ===== -->
-<div class="section">
-  <h2>九、主流推理框架对比</h2>
-
-  <table>
-    <tr><th>框架</th><th>核心技术</th><th>并行支持</th><th>优势</th><th>适用场景</th></tr>
-    <tr><td><strong>vLLM</strong></td><td>PagedAttention + CB</td><td>TP, PP</td><td>通用性强、生态好、开源活跃</td><td>通用 LLM 服务</td></tr>
-    <tr><td><strong>TensorRT-LLM</strong></td><td>TRT 编译优化 + CB</td><td>TP, PP, EP</td><td>NVIDIA 硬件深度优化、极致性能</td><td>NVIDIA GPU 生产部署</td></tr>
-    <tr><td><strong>SGLang</strong></td><td>RadixAttention + CB</td><td>TP, DP</td><td>前缀缓存优化、编程接口灵活</td><td>复杂 prompt 管理</td></tr>
-    <tr><td><strong>llama.cpp</strong></td><td>CPU/Metal 推理</td><td>-</td><td>轻量、跨平台、消费级硬件</td><td>端侧/个人设备</td></tr>
-    <tr><td><strong>DeepSpeed-FastGen</strong></td><td>SplitFuse + CB</td><td>TP, PP</td><td>与 DeepSpeed 训练框架集成</td><td>训推一体</td></tr>
-  </table>
-</div>
-
-<!-- ===== 10. 总结 ===== -->
-<div class="section">
-  <h2>十、总结</h2>
-  <p>vLLM 的核心技术栈可以归纳为三层：</p>
-  <ol>
-    <li><strong>调度层（Continuous Batching）：</strong>在每个迭代步动态组织 batch——
-    完成的请求立即释放，新请求立即加入，prefill 和 decode 可以混合执行。
-    这消除了 Static Batching 中"等最慢请求"的浪费。</li>
-    <li><strong>内存管理层（PagedAttention）：</strong>将 KV Cache 分成固定大小的页，
-    按需分配、不需连续，通过页表管理逻辑到物理的映射。
-    这消除了预分配的显存浪费和碎片问题。</li>
-    <li><strong>执行层（Optimized Kernels）：</strong>自定义 CUDA kernel 实现分页注意力计算，
-    集成 FlashAttention、FP8 量化等底层优化。</li>
-  </ol>
-  <div class="highlight">
-    <strong>一句话理解 Continuous Batching：</strong>
-    不再把"一批请求"当作一个不可分割的单位来处理，
-    而是把<strong>每个迭代步</strong>当作调度的最小粒度——
-    每一步都重新审视"谁该继续、谁该离开、谁该加入"，
-    让 GPU 的每一个计算周期都用在有效的 token 生成上。
-    配合 PagedAttention 的按需分页，实现了<strong>接近零浪费</strong>的 LLM 推理。
-  </div>
-</div>
-
-<div class="footer">
-  深度学习基础系列 &middot; vLLM 推理框架与 Continuous Batching 详解
-</div>
-
-</div>
+  ['workload', 'batch-cap', 'step-cost'].forEach((identifier) => element(identifier).addEventListener('change', () => { inspectedRound = 0; renderSchedule(); }));
+  element('next-round').addEventListener('click', () => { inspectedRound = Math.min(maxRounds - 1, inspectedRound + 1); renderSchedule(); });
+  element('reset-round').addEventListener('click', () => { inspectedRound = 0; renderSchedule(); });
+  element('query-row').addEventListener('change', renderAttention);
+  element('active-batch').addEventListener('input', renderRoofline);
+  element('kv-traffic').addEventListener('change', renderRoofline);
+  element('token-budget').addEventListener('change', renderChunking);
+  renderSchedule(); renderAttention(); renderRoofline(); renderChunking();
+  const links = [...document.querySelectorAll('nav a')];
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) links.forEach((link) => {
+        const active = link.getAttribute('href') === `#${entry.target.id}`;
+        link.classList.toggle('active', active);
+        if (active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }, {rootMargin:'-5% 0px -65% 0px',threshold:0});
+    document.querySelectorAll('main section').forEach((section) => observer.observe(section));
+  }
+})();
+</script>
 </body>
 </html>

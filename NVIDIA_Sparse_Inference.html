@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="NVIDIA GPU 稀疏运算与模型推理加速详解：2:4、1:2、成对4:8、非结构化与块稀疏、Sparse Tensor Core、PyTorch、TensorRT及cuSPARSELt实践。">
+<title>NVIDIA GPU 稀疏运算与推理加速｜类型、原理与落地流程</title>
+<style>
+:root{--bg:#f4f6f5;--paper:#fff;--ink:#172b27;--muted:#546960;--line:#d4e0da;--soft:#edf3ef;--accent:#146c4b;--tint:#e9f5ee;--blue:#225db9;--amber:#875715;--warn:#fff5e3;--red:#b43b38;--code:#14251e;--code-ink:#e5f0e8;color-scheme:light}
+:root[data-theme="dark"]{--bg:#101914;--paper:#17251d;--ink:#e3eee7;--muted:#adbdaf;--line:#354a3c;--soft:#22372a;--accent:#91dba6;--tint:#213c2a;--blue:#96baff;--amber:#f3c77f;--warn:#392f1e;--red:#ffaca0;--code:#0c1711;--code-ink:#e5f0e8;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:86px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 system-ui,-apple-system,"Noto Sans SC","Microsoft YaHei",sans-serif}a{color:var(--accent);text-underline-offset:3px}button,input{font:inherit}button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:7px;padding:7px 12px;cursor:pointer}button:hover{background:var(--soft)}button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}.skip{position:fixed;top:-80px;left:15px;background:var(--paper);padding:8px;z-index:40}.skip:focus{top:8px}.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line)}.top-inner{max-width:1470px;margin:auto;padding:12px 28px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font:700 13px/1.5 system-ui,sans-serif;letter-spacing:.02em}.brand span{color:var(--accent)}.actions{display:flex;gap:7px}.actions button{font-size:13px}.progress{height:3px;background:var(--soft)}.progress span{display:block;height:100%;width:0;background:var(--accent)}.layout{max-width:1450px;margin:auto;display:grid;grid-template-columns:238px minmax(0,1fr);gap:42px;padding:32px 28px 70px}.sidebar{position:sticky;top:88px;max-height:calc(100vh - 106px);overflow:auto;align-self:start;padding-right:10px;scrollbar-width:thin}.nav-label{font-size:12px;letter-spacing:.12em;font-weight:750;color:var(--muted);margin:0 0 12px}.filter-label{font-size:12px;color:var(--muted)}#nav-search{width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;margin:5px 0 14px}.toc{display:grid;gap:3px}.toc a{display:flex;align-items:baseline;gap:9px;padding:7px 8px;border-left:2px solid transparent;text-decoration:none;font-size:13px;line-height:1.55;color:var(--muted);border-radius:0 6px 6px 0}.toc a span{font:11px/1.6 ui-monospace,monospace;min-width:18px}.toc a:hover,.toc a[aria-current="location"]{background:var(--tint);border-left-color:var(--accent);color:var(--accent)}.sidebar-note{border-top:1px solid var(--line);padding-top:15px;margin-top:20px;font-size:12px;color:var(--muted)}main{min-width:0;max-width:1080px}.hero{padding:25px 0 30px;border-bottom:1px solid var(--line);margin-bottom:28px}.eyebrow{font:12px/1.7 ui-monospace,monospace;letter-spacing:.14em;color:var(--accent)}h1{font-size:clamp(34px,4.4vw,54px);line-height:1.25;letter-spacing:-.04em;margin:18px 0 20px}h1 span{color:var(--accent)}.lede{font-size:19px;line-height:1.8;color:var(--muted);max-width:810px}.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:12px;margin:20px 0}.badge{border:1px solid var(--line);border-radius:5px;padding:1px 8px}.chapter{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:30px 33px;margin-bottom:24px}.chapter-header{display:flex;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:20px}.number{font:13px/1.5 ui-monospace,monospace;color:var(--accent);flex:none}h2{font-size:25px;line-height:1.45;margin:0;letter-spacing:-.02em}h3{font-size:19px;line-height:1.5;margin:27px 0 10px}h4{font-size:16px;margin:20px 0 8px}p{margin:12px 0}ul,ol{padding-left:23px;margin:12px 0}li{margin:7px 0}strong{font-weight:720}.caption,.muted{font-size:13px;color:var(--muted)}.caption{margin-top:10px}.callout{border-left:3px solid var(--accent);background:var(--tint);padding:16px 20px;border-radius:0 7px 7px 0;margin:19px 0}.callout p:first-child{margin-top:0}.callout p:last-child{margin-bottom:0}.warning{background:var(--warn);border-color:var(--amber)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:18px 0}.card{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:18px 20px;min-width:0}.card h3{margin:0 0 9px}.card p:last-child{margin-bottom:0}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:7px;margin:18px 0}table{border-collapse:collapse;width:100%;min-width:680px;font-size:14px}th,td{padding:12px 13px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}th{background:var(--soft);font-weight:700}td:first-child{font-weight:600}tr:last-child td{border-bottom:0}.compact{min-width:520px}.ref{font-size:12px;text-decoration:none;white-space:nowrap;font-weight:650}code{font:.85em/1.65 ui-monospace,"SFMono-Regular",Consolas,monospace;background:var(--soft);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}pre{background:var(--code);color:var(--code-ink);padding:20px;border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.75;tab-size:4}pre code{padding:0;font-size:inherit;background:none;color:inherit;overflow-wrap:normal}.code-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}.code-heading h3{margin:0}.copy{font-size:12px;flex:none}.formula{background:var(--soft);border:1px solid var(--line);border-radius:7px;margin:18px 0;padding:17px 20px;font:16px/1.9 "Cambria Math",Georgia,serif;overflow:auto;white-space:nowrap}.formula .caption{font:13px/1.75 system-ui,sans-serif;white-space:normal;margin-top:8px}.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0}.flow div{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:14px;min-width:0}.flow b{display:block;color:var(--accent);font-size:12px}.flow strong{display:block;margin:4px 0;font-size:15px}.flow small{font-size:12px;line-height:1.6;color:var(--muted);display:block}.matrix-wrap{border:1px solid var(--line);border-radius:9px;padding:20px;background:var(--soft);margin:20px 0;overflow:auto}.matrix-diagram{display:grid;grid-template-columns:minmax(230px,1fr) 36px minmax(190px,1fr);gap:14px;align-items:center;min-width:490px}.matrix-label{font-size:13px;font-weight:650;margin-bottom:10px}.matrix-row{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:5px 0}.cell{display:flex;align-items:center;justify-content:center;min-height:38px;border:1px solid var(--line);border-radius:4px;background:var(--paper);font:13px/1.5 ui-monospace,monospace}.cell.nz{background:var(--tint);border-color:var(--accent);color:var(--accent);font-weight:700}.cell.group-end{margin-right:6px}.compress-arrow{font-size:25px;color:var(--accent);text-align:center}.packed-row{display:flex;gap:5px;align-items:center;margin:6px 0}.packed-row .cell{min-width:34px;padding:5px}.metadata{font:12px/1.5 ui-monospace,monospace;color:var(--blue);margin-left:5px}.lab{background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:22px;margin:22px 0}.lab h3{margin:0 0 8px}.lab-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.lab-buttons button{font-size:12px}.pattern-groups{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:17px 0}.pattern-group{border:1px solid var(--line);padding:12px;background:var(--paper);border-radius:7px}.pattern-title{font-size:12px;color:var(--muted);margin-bottom:8px}.pattern-cells{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pattern-cell{padding:10px 3px;border-radius:5px;font:14px/1.5 ui-monospace,monospace}.pattern-cell[aria-pressed="true"]{background:var(--tint);color:var(--accent);border-color:var(--accent)}.pattern-cell small{display:block;font:10px/1.4 system-ui,sans-serif;color:var(--muted)}.lab-result{padding:12px 15px;border-left:3px solid var(--accent);background:var(--paper);font-size:14px}.lab-result.invalid{border-color:var(--red)}.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}.stat{border:1px solid var(--line);border-radius:7px;background:var(--paper);padding:14px}.stat b{display:block;font:700 26px/1.35 system-ui,sans-serif;color:var(--accent);font-variant-numeric:tabular-nums}.stat small{font-size:12px;color:var(--muted)}.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0}.control{min-width:0}.control label{display:block;font-size:13px}.control output{font-weight:750;color:var(--accent)}.control input{width:100%;accent-color:var(--accent);margin:10px 0}.timeline{margin:17px 0}.timeline-row{display:grid;grid-template-columns:84px 1fr;gap:10px;margin:8px 0;align-items:center;font-size:12px}.timeline-bars{display:flex;height:30px;overflow:hidden;border-radius:4px;background:var(--paper)}.segment{height:100%;background:var(--accent);min-width:0}.segment.rest{background:var(--blue)}.segment.overhead{background:var(--amber)}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}.legend span:before{content:"";display:inline-block;width:9px;height:9px;margin-right:5px;background:var(--accent)}.legend .rest:before{background:var(--blue)}.legend .overhead:before{background:var(--amber)}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:24px;position:relative}.checklist li:before{content:"□";position:absolute;left:0;color:var(--accent)}details{padding:14px 0;border-top:1px solid var(--line)}summary{font-weight:650;cursor:pointer}.sources{font-size:14px;overflow-wrap:anywhere}.sources li{margin:13px 0}.sources small{display:block;color:var(--muted)}footer{text-align:center;color:var(--muted);font-size:13px;padding:18px 0}.mobile{display:none}.noscript{padding:12px;background:var(--warn);font-size:13px}.code-note{border:1px dashed var(--line);padding:12px 16px;font-size:13px;color:var(--muted);margin:12px 0}
+.code-heading h3{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1180px){.layout{grid-template-columns:207px minmax(0,1fr);gap:25px;padding-left:20px;padding-right:20px}.chapter{padding:25px}.flow{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.layout{display:block;max-width:850px;padding:20px}.sidebar{position:static;max-height:none;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:16px;margin-bottom:20px}.sidebar.collapsed{display:none}.toc{grid-template-columns:1fr 1fr}.sidebar-note{display:none}.mobile{display:inline-block}.top-inner{padding:10px 20px}.hero{padding-top:12px}}
+@media(max-width:600px){body{font-size:15px}.layout{padding:14px 12px 50px}.top-inner{padding:10px 12px;gap:7px}.brand{font-size:11px;max-width:135px}.actions{gap:5px}.actions button{padding:5px 8px;font-size:12px}.hero{padding:16px 6px 23px}h1{font-size:34px}.lede{font-size:16px}.chapter{padding:22px 18px}.chapter-header{gap:8px}h2{font-size:21px}h3{font-size:18px}.grid,.controls,.stat-grid{grid-template-columns:1fr}.toc{grid-template-columns:1fr}.flow div{padding:12px}.lab{padding:16px}.pattern-groups{grid-template-columns:1fr;gap:10px}.stat{display:flex;justify-content:space-between;align-items:center;gap:10px}.stat b{font-size:23px}.controls{gap:8px}.control input{margin:6px 0}.callout{padding:14px 16px}.formula{padding:14px;font-size:15px}pre{padding:15px;font-size:12px}.code-heading{align-items:flex-start}.timeline-row{grid-template-columns:65px 1fr}.matrix-wrap{padding:14px}.meta{gap:6px 12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{:root,:root[data-theme="dark"]{--bg:#fff;--paper:#fff;--ink:#111;--muted:#444;--line:#bbb;--soft:#f5f5f5;--accent:#215b39;--tint:#eef5ef;--blue:#234c7b;--amber:#77501e;--warn:#faf7ef;--red:#a32929;--code:#f4f4f4;--code-ink:#111}.top,.sidebar,.skip,.copy,.lab-buttons,.controls{display:none!important}.layout{display:block;max-width:none;padding:0}main{max-width:none}body{font-size:10pt;line-height:1.65}.hero{padding:10px 0}h1{font-size:30pt}.chapter{padding:16px 0;border:0;border-top:1px solid #aaa;border-radius:0;margin-bottom:12px}h2,h3,h4,.chapter-header{break-after:avoid}.card,.flow div,.formula,.lab,.matrix-wrap,tr{break-inside:avoid}a{color:inherit;text-decoration:none}pre{white-space:pre-wrap;overflow:visible;font-size:8pt;break-inside:auto}.formula{white-space:normal}.table-wrap{overflow:visible}table{min-width:0;font-size:8.7pt}th,td{padding:7px}.caption{font-size:9pt}.matrix-diagram{min-width:0}.pattern-cell{padding:5px}.stat b{font-size:20px}.sources{font-size:9pt}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳至正文</a>
+<header class="top"><div class="top-inner"><div class="brand">LLM KNOWLEDGE <span>/ NVIDIA SPARSITY</span></div><div class="actions"><button class="mobile" id="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="true">目录</button><button id="theme-toggle" type="button" aria-pressed="false">深色阅读</button><button id="print-button" type="button">打印 / PDF</button></div></div><div class="progress" aria-hidden="true"><span id="progress-bar"></span></div></header>
+<noscript><div class="noscript">正文、公式、代码和参考资料均可离线阅读。交互演示、复制代码与主题切换需要 JavaScript；打印可使用浏览器菜单。</div></noscript>
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+<p class="nav-label">CONTENTS / 阅读导航</p><label class="filter-label" for="nav-search">筛选章节或关键词</label><input id="nav-search" type="search" placeholder="例如：2:4、TensorRT、decode" autocomplete="off">
+<nav class="toc" id="toc">
+<a href="#summary" data-keywords="结论 zero 稀疏 内核"><span>01</span>先说结论：零不等于快</a>
+<a href="#taxonomy" data-keywords="类型 非结构化 CSR COO BSR 块 block"><span>02</span>稀疏运算类型总览</a>
+<a href="#hardware" data-keywords="GPU Ampere Ada Hopper Blackwell Rubin 支持"><span>03</span>GPU 与数据类型支持</a>
+<a href="#patterns" data-keywords="2:4 1:2 4:8 N:M FP4 INT4"><span>04</span>结构约束与分组方向</a>
+<a href="#mechanism" data-keywords="Tensor Core 原理 压缩 metadata"><span>05</span>Sparse Tensor Core 原理</a>
+<a href="#general" data-keywords="SpMM SpMV SDDMM CSR ELL Tensor Core"><span>06</span>通用与块稀疏的原理</a>
+<a href="#scenarios" data-keywords="LLM prefill decode CNN MoE attention"><span>07</span>哪些推理场景值得用</a>
+<a href="#performance" data-keywords="性能 roofline Amdahl 显存 加速比"><span>08</span>加速上限与成本模型</a>
+<a href="#workflow" data-keywords="流程 剪枝 校准 微调 量化 SparseGPT Wanda"><span>09</span>模型稀疏化完整流程</a>
+<a href="#pytorch" data-keywords="PyTorch 代码 to_sparse_semi_structured 示例"><span>10</span>示例 A：PyTorch Linear</a>
+<a href="#tensorrt" data-keywords="TensorRT ONNX trtexec 11 10"><span>11</span>示例 B：TensorRT 部署</a>
+<a href="#cusparselt" data-keywords="cuSPARSELt C++ API 压缩 autotune"><span>12</span>示例 C：cuSPARSELt</a>
+<a href="#llm" data-keywords="LLM ModelOpt sparsegpt 微调 mask"><span>13</span>扩展到真实 LLM</a>
+<a href="#benchmark" data-keywords="验证 benchmark profile 指标 精度"><span>14</span>怎么证明真的加速</a>
+<a href="#troubleshooting" data-keywords="排障 失败 fallback OOM 性能"><span>15</span>不加速时检查什么</a>
+<a href="#decision" data-keywords="选型 清单 FAQ 误区"><span>16</span>选型清单与常见误解</a>
+<a href="#references" data-keywords="来源 论文 NVIDIA 文档"><span>17</span>官方资料与原始论文</a>
+</nav><p id="search-empty" class="caption" hidden>没有匹配章节，请尝试“块稀疏”或“推理”。</p><p class="sidebar-note">重点区分：<br>数学上存在零 → 可压缩表示 → 可调度的内核 → 端到端收益。<br><br>示例代码是实验起点，不是已测得的速度承诺。</p>
+</aside>
+<main id="main">
+<header class="hero"><div class="eyebrow">SPARSE COMPUTE · TENSOR CORES · INFERENCE</div><h1>NVIDIA GPU 稀疏运算<br><span>从支持类型到推理加速</span></h1><p class="lede">为什么删掉一半权重，模型可能一点也不快？从 2:4、块稀疏和 Sparse Tensor Core 开始，走完剪枝、精度恢复、压缩、部署与公平测量的完整链路。</p><div class="meta"><span>资料核对：2026-11-27</span><span>适用：模型 / CUDA / 推理工程</span><span class="badge">17 个章节</span><span class="badge">3 条实践路径</span><span class="badge">2 个交互演示</span></div><div class="callout"><p><strong>一句话：</strong>稀疏化负责制造“可以不算”的部分；稀疏表示和内核负责“真的不算”；只有被跳过的工作原本占据足够多的延迟，并且新增开销较小，端到端推理才会更快。</p></div><p class="caption">以 NVIDIA、PyTorch 官方资料与原始论文为依据。支持信息按具体 GPU、数据类型、库版本及算子分开说明；不把某张卡的峰值稀疏 TOPS 当作模型实测速度。本文未执行 GPU 性能基准，所有示意数值与计算器输出均为教学计算。</p></header>
+
+<section class="chapter" id="summary"><div class="chapter-header"><span class="number">01</span><h2>先说结论：权重有零，为什么还可能一样慢？</h2></div>
+<div class="grid"><div class="card"><h3>Dense tensor 里面有零</h3><p>还是分配完整矩阵；普通 GEMM 仍加载元素并执行对应运算。<code>weight *= mask</code> 通常改变了数值，却没有自动改变算子实现。<a class="ref" href="#r-pytorch-tutorial">[8]</a></p></div><div class="card"><h3>Sparse kernel 真的跳过零</h3><p>根据特定结构压缩、编码并调用适配的内核，才有机会少搬运、少计算。它可能需要 metadata、索引、打包及特定尺寸，因此也可能不如 dense。<a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-trt-sparsity">[10]</a></p></div></div>
+<h3>四个“支持”，缺一不可</h3><ol><li><strong>硬件支持：</strong>GPU 是否有目标稀疏指令，或能高效执行对应普通 CUDA / Tensor Core 算法。</li><li><strong>库支持：</strong>cuSPARSELt、cuSPARSE、CUTLASS、TensorRT 或框架是否实现了所需 dtype、形状和布局。</li><li><strong>模型满足：</strong>权重是否按正确方向达到局部结构约束，是否已压缩，精度是否合格。</li><li><strong>任务值得：</strong>目标层是否占主要耗时，推理形状是否足够大，端到端收益是否超过转换、索引和调度开销。</li></ol>
+<p class="caption">这是本文的工程判断框架；具体硬件 / 库约束见 cuSPARSELt 和 TensorRT 官方文档。<a class="ref" href="#r-lt-types">[2]</a> <a class="ref" href="#r-trt-sparsity">[10]</a></p>
+<div class="callout warning"><p><strong>三个不等式：</strong>50% 权重为零 ≠ 合法 2:4；合法 2:4 ≠ 一定选择 sparse tactic；某个 GEMM 快 2× ≠ 整个模型快 2×。</p></div>
+<p>面向常见稠密 Transformer / CNN 的静态权重压缩，<strong>符合后端要求的细粒度结构化稀疏</strong>是优先核查的路径；面向图数据、物理仿真或天然高度稀疏矩阵，CSR / COO / Blocked-ELL 等通用路径可能更合适。两者不是同一种实现。<a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-cusparse">[6]</a></p>
+</section>
+
+<section class="chapter" id="taxonomy"><div class="chapter-header"><span class="number">02</span><h2>NVIDIA 平台上的稀疏运算类型</h2></div>
+<p>“稀疏”可以指矩阵里有零、整个块被省略，也可以指模型只激活一部分路径。只有其中一部分直接对应<strong>硬件细粒度 Sparse Tensor Core</strong>。下表把数学结构、算子和运行机制分别列出。</p>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>结构 / 表示</th><th>常见运算与路径</th><th>加速依赖</th></tr></thead><tbody>
+<tr><td>非结构化稀疏</td><td>任意位置为零；CSR、CSC、COO 等</td><td>SpMV、SpMM、SpGEMM；cuSPARSE</td><td>非零足够少、访存与负载均衡良好；不是普通 dense GEMM 自动跳零</td></tr>
+<tr><td>块稀疏</td><td>整块为零；BSR、Blocked-ELL 等</td><td>块 SpMM；cuSPARSE、CUTLASS / 自定义内核</td><td>只处理保留块，块内可用 dense Tensor Core；块大小、块密度和布局关键</td></tr>
+<tr><td>细粒度结构化 / 半结构化</td><td>局部分组固定保留量：2:4、1:2、paired 4:8 等</td><td>结构化 sparse GEMM / MMA；cuSPARSELt、CUTLASS、框架后端</td><td>准确的硬件指令、dtype、分组方向、压缩与尺寸约束</td></tr>
+<tr><td>通道 / 神经元 / Head / 层剪枝</td><td>整行、整列或子模块删除</td><td>图重写后执行更小的普通 dense 算子</td><td>真正缩小张量与网络结构；单纯把通道清零通常不够</td></tr>
+<tr><td>动态激活稀疏</td><td>输入相关的零或被跳过的 token / 通道</td><td>压紧、路由、稀疏 GEMM 或专用融合内核</td><td>发现和打包稀疏性的成本小于所节省的计算</td></tr>
+<tr><td>稀疏 Attention</td><td>局部窗口、块掩码、选择性访问</td><td>块级跳过 QKᵀ / PV；专用 attention 内核</td><td>内核真正跳过不需要的块；给 dense attention 加 mask 不充分</td></tr>
+<tr><td>MoE 条件计算</td><td>每个 token 只路由到少量 expert</td><td>dispatch + grouped GEMM + combine</td><td>只运行被选 expert；expert 内部仍可完全稠密，通信可能成瓶颈</td></tr>
+</tbody></table></div><p class="caption">矩阵格式与算子见 cuSPARSE；结构化 GEMM 见 cuSPARSELt；块稀疏 dense Tensor Core 路径见 NVIDIA 技术说明。Attention 的块掩码与跳过语义可参考 FlexAttention。后三类是计算图 / 执行策略上的稀疏，不应据此宣称自动启用 2:4。<a class="ref" href="#r-cusparse">[6]</a> <a class="ref" href="#r-block">[7]</a> <a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-flex">[18]</a></p>
+<h3>几个容易混淆的运算缩写</h3><div class="table-wrap"><table class="compact"><thead><tr><th>名称</th><th>含义</th><th>典型角色</th></tr></thead><tbody><tr><td>SpMV</td><td>稀疏矩阵 × 稠密向量</td><td>图、求解器；在小 batch 神经网络中未必快过高优化 GEMV</td></tr><tr><td>SpMM</td><td>稀疏矩阵 × 稠密矩阵</td><td>批量特征传播、稀疏 Linear、块稀疏矩阵乘</td></tr><tr><td>SpGEMM</td><td>稀疏矩阵 × 稀疏矩阵</td><td>输出结构可能需重新计算；不是“左右都稀疏就免费再翻倍”</td></tr><tr><td>SDDMM</td><td>按给定稀疏模式采样稠密矩阵乘结果</td><td>仅计算某些边 / 位置的内积；与 sparse output pattern 相关</td></tr></tbody></table></div><p class="caption">名称与具体支持格式、算法以 cuSPARSE 对应 API 为准。<a class="ref" href="#r-cusparse">[6]</a></p>
+</section>
+
+<section class="chapter" id="hardware"><div class="chapter-header"><span class="number">03</span><h2>GPU 与数据类型：架构支持不是全组合通行证</h2></div>
+<p>细粒度结构化 Sparse Tensor Core 从 Ampere 引入；更早的 GPU 仍可执行通用稀疏 CUDA 计算，部分块稀疏运算也能使用普通 Tensor Core。<strong>“Ampere 之前没有 Sparse Tensor Core”不等于“不能做稀疏运算”。</strong><a class="ref" href="#r-ampere">[14]</a> <a class="ref" href="#r-block">[7]</a></p>
+<div class="table-wrap"><table><thead><tr><th>架构 / 示例</th><th>代表性 Compute Capability</th><th>应如何理解稀疏支持</th></tr></thead><tbody>
+<tr><td>Volta / Turing<br>V100、T4 等</td><td>7.0 / 7.5</td><td>可做 cuSPARSE 通用稀疏；某些块稀疏通过 dense Tensor Core 加速。不是 Ampere 式细粒度 sparse MMA</td></tr>
+<tr><td>Ampere<br>A100、A10、RTX 30 等</td><td>8.0 / 8.6；部分嵌入式 8.7</td><td>引入细粒度结构化稀疏；FP16 / BF16 / INT8 等须与 API 表核对，FP32 接口有不同分组约束</td></tr>
+<tr><td>Ada<br>L4、L40 / L40S、RTX 40 等</td><td>8.9</td><td>继承细粒度稀疏；cuSPARSELt 发布说明另列 Ada FP8 内核的版本支持，不能只看“8.x”推断 dtype</td></tr>
+<tr><td>Hopper<br>H100 / H200 等</td><td>9.0</td><td>支持细粒度稀疏及相应 FP8 路径；形状、scale、累加与输出组合依库 / 指令限定</td></tr>
+<tr><td>Blackwell<br>B200 / B300、RTX 50 等</td><td>10.0 / 10.3 / 12.0 等</td><td>cuSPARSELt 提供相关 FP8 / E2M1 FP4 block-scaled 路径；数据中心与消费卡并非所有功能完全相同</td></tr>
+</tbody></table></div><p class="caption">这是代表性列表，不是型号全表。型号 / CC 对照以 NVIDIA 官方 GPU 页面为准；库支持以其精度组合表及 release notes 为准。<a class="ref" href="#r-gpus">[15]</a> <a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-lt-release">[3]</a></p>
+<div class="callout"><p><strong>版本核对发现：</strong>当前 cuSPARSELt 发布说明已列出对 Rubin、SM 10.7 的功能支持。这里只报告该文档事实，不据此推断所有低精度组合、吞吐或产品可获得性。查一张具体卡时，仍应交叉核对 GPU 型号、SM、库版本和 dtype。<a class="ref" href="#r-lt-release">[3]</a></p></div>
+<h3>稀疏模式与 dtype 对照：不要统称“都是 2:4”</h3>
+<div class="table-wrap"><table><thead><tr><th>类型 / 层级</th><th>当前官方定义的结构</th><th>必须注意</th></tr></thead><tbody>
+<tr><td>FP16 / BF16</td><td>常见 2:4</td><td>最容易建立直观实验的路径；行列对齐、转置和后端仍有限制</td></tr>
+<tr><td>INT8；FP8 E4M3 / E5M2</td><td>cuSPARSELt 定义为 2:4</td><td>FP8 不表示所有 Ampere 均支持；量化尺度、硬件和输出 dtype 需单独核对</td></tr>
+<tr><td>float / FP32 接口</td><td>cuSPARSELt 的该稀疏枚举使用 1:2</td><td>数据存储类型、内部数学精度与 Tensor Core 路径是不同维度；不要承诺通用 IEEE FP32 GEMM 同样 2×</td></tr>
+<tr><td>FP4 E2M1</td><td>cuSPARSELt 定义为 paired 4:8</td><td>需要相应架构和 block scaling；不是任意 8 个里面留任意 4 个</td></tr>
+<tr><td>INT4 .s4 / .u4 指令层</td><td>相关 PTX sparse MMA 描述为 pair-wise 4:8</td><td>PTX 有某条指令 ≠ cuSPARSELt / PyTorch / TensorRT 提供通用 INT4 sparse Linear；须核对目标指令的架构限制</td></tr>
+<tr><td>FP64 / 复数等通用稀疏类型</td><td>可使用支持这些 dtype 的 cuSPARSE 格式与算子</td><td>不等于 cuSPARSELt 提供相同类型的半结构化 Sparse Tensor Core 路径；逐 API 核查数值类型和算法限制 <a class="ref" href="#r-cusparse">[6]</a></td></tr>
+</tbody></table></div><p class="caption">稀疏模式直接依据 cuSPARSELt <code>cusparseLtSparsity_t</code> 和 PTX sparse matrix storage 定义。普通 4-bit 权重量化、FP4、INT4 是三种需要分别说明的概念。<a class="ref" href="#r-lt-types">[2]</a> <a class="ref" href="#r-ptx">[5]</a></p>
+<h3>现场检查的最低信息</h3><pre><code>nvidia-smi --query-gpu=name,compute_cap,driver_version --format=csv
+python -c "import torch; print(torch.__version__, torch.version.cuda); print(torch.cuda.get_device_name()); print(torch.cuda.get_device_capability())"
+trtexec --help</code></pre><p class="caption">后两条分别要求已经安装对应 PyTorch / TensorRT 环境。记录实际库版本；不要把驱动输出的 CUDA 兼容上限当作 Python 包真正链接的 CUDA 运行时版本。</p>
+</section>
+
+<section class="chapter" id="patterns"><div class="chapter-header"><span class="number">04</span><h2>局部结构约束：分组方向比全局稀疏率更重要</h2></div>
+<h3>4.1 2:4 是“每组四个”，不是“整张矩阵删一半”</h3>
+<p>针对常见 FP16 / BF16 权重路径，每组四个参与归约的元素，最多保留两个非零。TensorRT 的描述是“至少两个零”。所有组必须分别满足；若一组保留三个、另一组只保留一个，即使整体零值比例是 50%，也不能当作合法 2:4。<a class="ref" href="#r-trt-sparsity">[10]</a></p>
+<div class="formula">Y<sub>M×N</sub> = X<sub>M×K</sub> W<sup>T</sup><sub>K×N</sub>，&nbsp; W ∈ ℝ<sup>N×K</sup><br>∀ row, group：nnz(W[row, 4·group : 4·group+4]) ≤ 2<div class="caption">对于 PyTorch Linear 的 [out_features, in_features] 权重，这是沿输入特征 K 轴分组的教学写法。落到实际 backend 后，还要满足 sparse 操作数位于哪一侧、转置及物理布局要求。</div></div>
+<div class="lab" id="pattern-lab"><h3>交互：全局 50% 稀疏，是否一定合法？</h3><p class="caption">点击元素切换“保留 / 置零”。下方显示一行权重中的两个连续 K 方向分组；规则为每组最多两个非零。</p><div class="lab-buttons"><button type="button" data-pattern="1,0,1,0,0,1,0,1">合法 2 + 2</button><button type="button" data-pattern="1,1,1,0,0,0,0,1">全局 50%，局部非法</button><button type="button" data-pattern="1,0,0,0,0,1,0,0">每组只留一个</button><button type="button" data-pattern="1,1,1,1,1,1,1,1">全部保留</button></div>
+<div class="pattern-groups"><div class="pattern-group"><div class="pattern-title">第 1 组 · K = 0…3</div><div class="pattern-cells"><button class="pattern-cell" type="button" aria-pressed="true" aria-label="K0，保留，点击置零" data-value="3">3<small>K0</small></button><button class="pattern-cell" type="button" aria-pressed="false" aria-label="K1，零，点击保留" data-value="2">0<small>K1</small></button><button class="pattern-cell" type="button" aria-pressed="true" aria-label="K2，保留，点击置零" data-value="7">7<small>K2</small></button><button class="pattern-cell" type="button" aria-pressed="false" aria-label="K3，零，点击保留" data-value="4">0<small>K3</small></button></div></div><div class="pattern-group"><div class="pattern-title">第 2 组 · K = 4…7</div><div class="pattern-cells"><button class="pattern-cell" type="button" aria-pressed="false" aria-label="K4，零，点击保留" data-value="5">0<small>K4</small></button><button class="pattern-cell" type="button" aria-pressed="true" aria-label="K5，保留，点击置零" data-value="6">6<small>K5</small></button><button class="pattern-cell" type="button" aria-pressed="false" aria-label="K6，零，点击保留" data-value="8">0<small>K6</small></button><button class="pattern-cell" type="button" aria-pressed="true" aria-label="K7，保留，点击置零" data-value="9">9<small>K7</small></button></div></div></div><div id="pattern-result" class="lab-result" role="status" aria-live="polite">合法：每组非零数 [2, 2]；全局稀疏率 50%。</div><p class="caption">即使每组只剩一个非零，固定半稀疏表示通常仍占预定槽位；不会因此自动获得 4× 算力或四分之一存储。</p></div>
+<h3>4.2 1:2 与 paired 4:8</h3><div class="grid"><div class="card"><h3>1:2</h3><p><code>[a, 0] [0, b]</code>：每两个元素一组，只保留一个。一个满足 2:4 的 <code>[a, b, 0, 0]</code> 不一定满足 1:2。</p></div><div class="card"><h3>成对 4:8</h3><p><code>[a,b] [0,0] [c,d] [0,0]</code>：把八个元素看成四对，保留其中两对。<code>[a,0,b,0,c,0,d,0]</code> 虽然有四个零，也不是这种成对结构。</p></div></div><p class="caption">“保留对”指被编码的两个元素槽位；实际数值可恰好为零。需要以具体压缩器的合法性校验为准。<a class="ref" href="#r-lt-types">[2]</a> <a class="ref" href="#r-ptx">[5]</a></p>
+<h3>4.3 Conv 的分组不能直接照搬 flatten()</h3><p>TensorRT 对卷积权重 <code>[K_out, C_in, R, S]</code> 的要求是：固定输出通道和空间位置 <code>(k,r,s)</code>，沿输入通道 C，每四个至少两个零。把 <code>C×R×S</code> 直接展平再每四个剪枝，可能把空间轴混进分组，结果不符合要求。<a class="ref" href="#r-trt-sparsity">[10]</a></p><pre><code>for output_channel in range(out_channels):
+    for kernel_row in range(kernel_height):
+        for kernel_col in range(kernel_width):
+            for channel_group in range(in_channels // 4):
+                group = weights[
+                    output_channel,
+                    4 * channel_group : 4 * channel_group + 4,
+                    kernel_row,
+                    kernel_col,
+                ]
+                assert count_nonzero(group) &lt;= 2</code></pre><p class="caption">教学伪代码，要求 C 可被 4 整除。对图优化后的 Gemm / MatMul，也需依据 transpose 属性和真实 reduction 轴检查，而不是只检查文件中最后一维。</p>
+</section>
+
+<section class="chapter" id="mechanism"><div class="chapter-header"><span class="number">05</span><h2>Sparse Tensor Core：少存数值，用 metadata 找位置</h2></div>
+<p>经典 2:4 sparse MMA 路径把一个操作数编码成<strong>保留值 + 局部位置 metadata</strong>。硬件依据位置选择另一个稠密操作数的对应元素，只对保留项进行乘加；结果仍通常是稠密矩阵。它不是先算完稠密乘法再把某些结果清零。<a class="ref" href="#r-ptx">[5]</a></p>
+<div class="matrix-wrap"><div class="matrix-diagram" role="img" aria-label="权重行3,0,7,0,0,6,0,9被压缩为3,7和6,9，同时保存每个四元组的保留位置">
+<div><div class="matrix-label">逻辑权重：每组 4 个</div><div class="matrix-row"><span class="cell nz">3</span><span class="cell">0</span><span class="cell nz">7</span><span class="cell group-end">0</span><span class="cell">0</span><span class="cell nz">6</span><span class="cell">0</span><span class="cell nz">9</span></div><p class="caption">局部位置：[0,2] / [1,3]</p></div><div class="compress-arrow" aria-hidden="true">→</div><div><div class="matrix-label">压缩数值 + 位置</div><div class="packed-row"><span class="cell nz">3</span><span class="cell nz">7</span><span class="metadata">index: 0,2</span></div><div class="packed-row"><span class="cell nz">6</span><span class="cell nz">9</span><span class="metadata">index: 1,3</span></div></div></div></div>
+<div class="formula">Dense dot：3x₀ + 0x₁ + 7x₂ + 0x₃<br>Sparse dot：3x₀ + 7x₂<div class="caption">这是单个分组的概念图。真实硬件以 tile / warp 等粒度操作，metadata 有特定编码和线程分布，不能拿这个列表当可直接传入的二进制格式。<a class="ref" href="#r-ptx">[5]</a></div></div>
+<h3>“2× 算力”究竟指什么？</h3><p>在支持的数据类型、结构与饱和工作负载下，硬件以更少的非零乘加完成相同逻辑尺寸的 GEMM，厂商通常按对应的<strong>等效稠密运算量</strong>报告稀疏吞吐，理论上可体现 2×。该口径不能直接理解为“任何模型的墙钟时间减半”，也不是任意密度越低就按比例提高该指令吞吐。<a class="ref" href="#r-ampere">[14]</a></p>
+<h3>实际权重存储为什么不是刚好 50%？</h3><div class="formula">每 4 个 FP16：稠密 = 4 × 16 = 64 bit<br>典型 2:4 压缩 = 2 × 16 + 4 metadata bit = 36 bit<br>占原存储比例 = 36 / 64 = 56.25%<div class="caption">按 PyTorch 文档中的 2-bit / 保留元素表示计算，FP16 / BF16 为 9/16，INT8 为 10/16。实际分配还可能含对齐、scale、workspace、额外转置副本；这不是整个模型文件或峰值显存的保证值。<a class="ref" href="#r-pytorch">[9]</a></div></div>
+<ul><li><strong>激活通常没有一起减半：</strong>稀疏权重的另一乘数和输出通常还是 dense。</li><li><strong>KV cache 不自动变小：</strong>单纯剪掉 Linear 权重不改变 token 数、KV head 数或 KV 数据类型。</li><li><strong>双端稀疏不自动 4×：</strong>cuSPARSELt 的结构化 descriptor 可用于 A 或 B，但不能同时把两者都设为该结构化稀疏操作数。<a class="ref" href="#r-lt-functions">[4]</a></li></ul>
+<div class="callout warning"><p><strong>编译器不会靠猜测实现这一过程。</strong>必须让运行路径知道权重遵循目标结构，并完成支持的压缩 / tactic 选择。dense checkpoint 里存在大量精确 0，最多只是起点。</p></div>
+</section>
+
+<section class="chapter" id="general"><div class="chapter-header"><span class="number">06</span><h2>通用与块稀疏：为什么稀疏率阈值并不固定？</h2></div>
+<h3>6.1 CSR / COO：省值，付索引与不规则访问的成本</h3><p>CSR 通常用行偏移、列索引与非零值表示矩阵；SpMM 沿非零项查找另一矩阵的对应行并累加。算术量可以随 nnz 减少，但不规则读取、不同稀疏行的负载差异和索引处理会影响吞吐。因此 50% 的<strong>任意稀疏</strong>不保证快过 Tensor Core 稠密 GEMM。<a class="ref" href="#r-cusparse">[6]</a></p>
+<div class="formula">CSR 存储 ≈ nnz × (value_bytes + index_bytes) + (rows+1) × row_offset_bytes<div class="caption">例如 FP16 值 2 byte + int32 列索引 4 byte，在忽略行偏移时，50% nnz 对应 0.5 × 6 = 3 byte / 原元素，反而大于 dense FP16 的 2 byte / 元素。这里只是存储演示，不是速度预测。</div></div>
+<h3>6.2 Blocked-ELL / BSR：让索引开销按块摊薄</h3><p>块稀疏把非零聚集到规则矩形块中。内核跳过零块，对保留块执行小型 dense GEMM；NVIDIA 的 Blocked-ELL SpMM 可利用普通 dense Tensor Core。它与专用 2:4 Sparse Tensor Core 是不同机制，甚至可以在某些更早的 Tensor Core GPU 上使用。<a class="ref" href="#r-block">[7]</a></p>
+<div class="grid"><div class="card"><h3>较大块</h3><p>访存和 Tensor Core 利用率通常更容易提高、索引占比更低；但需要整块置零，可能伤害精度，块内残留零也可能仍被计算。</p></div><div class="card"><h3>较小块</h3><p>剪枝选择更灵活，但块管理、碎片与调度开销可能变大，内核效率更依赖具体实现。</p></div></div><p class="caption">这些是由块结构带来的工程取舍，不存在跨所有 GPU、模型、dtype 通用的“达到 X% 稀疏就一定加速”阈值。NVIDIA 博客中的速度数字只适用于其注明的实验条件。<a class="ref" href="#r-block">[7]</a></p>
+<h3>6.3 块稀疏能再叠加块内 2:4 吗？</h3><p>数学上可以组合“跳过零块”和“保留块内再半稀疏”；工程上需要专门支持该组合的表示、调度和内核。不能把 BSR 与 cuSPARSELt 压缩格式简单拼接，就宣称获得两种加速的乘积。这是一个后端实现问题，而非两个配置开关。<a class="ref" href="#r-cusparse">[6]</a> <a class="ref" href="#r-lt-functions">[4]</a></p>
+</section>
+
+<section class="chapter" id="scenarios"><div class="chapter-header"><span class="number">07</span><h2>哪些模型推理场景可能获益？</h2></div>
+<p>下面是根据计算结构作出的<strong>选型推断</strong>，不是对所有设备的基准结论。最终要以固定模型、batch、序列长度和部署后端实测。</p>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>为什么可能加速</th><th>主要边界</th><th>优先试验</th></tr></thead><tbody>
+<tr><td>Transformer prefill / BERT 编码</td><td>许多 token 一起处理，QKV、输出投影和 FFN / MLP 形成较大 GEMM</td><td>长序列 attention、归一化和其他层不一定一起加速</td><td>FP16 / BF16 2:4 Linear；逐层 profiling</td></tr>
+<tr><td>LLM decode，小 batch</td><td>静态权重压缩可能减少权重读取</td><td>小 M、启动开销、KV cache / attention 主导；后端可能没有合适 sparse GEMV</td><td>先测真实 batch 的 Linear，再测 TPOT，不把大矩阵成绩外推</td></tr>
+<tr><td>LLM decode，大并发</td><td>active tokens 增加，部分投影更接近 GEMM</td><td>动态 batch、调度、通信和量化后端可能限制稀疏路径</td><td>覆盖生产并发与 KV 长度分布</td></tr>
+<tr><td>CNN 卷积 / 大型全连接层</td><td>后端可能把合格的静态卷积 / MatMul 映射到 sparse tactic</td><td>depthwise、低通道、小输入或融合布局不一定合适</td><td>TensorRT eligibility 与 actual tactic 日志</td></tr>
+<tr><td>图模型 / 天然稀疏邻接矩阵</td><td>原始数据中大量边不存在，SpMM 能跳过边</td><td>图结构、度分布、特征宽度影响访存和均衡</td><td>cuSPARSE CSR / COO / block 路径</td></tr>
+<tr><td>长上下文 Sparse Attention</td><td>跳过不需要访问的 token 块，减少 QKᵀ / PV 工作</td><td>掩码正确性、注意力语义与质量需要验证</td><td>支持块跳过的 attention kernel，而非仅给 dense 分数填 −∞</td></tr>
+<tr><td>MoE expert</td><td>可单独探索 expert 权重稀疏，或利用已有条件路由减少执行 expert 数</td><td>expert token 数偏小、负载不均、all-to-all；grouped sparse 内核可能缺失</td><td>先确认 expert GEMM 才是瓶颈</td></tr>
+</tbody></table></div><p class="caption">推断依据：结构化矩阵乘路径、TensorRT tactic 选择、PyTorch BERT 教程与 FlexAttention 的块级表示。不能从表中读出任何未经实测的具体加速比。<a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-trt-sparsity">[10]</a> <a class="ref" href="#r-pytorch-tutorial">[8]</a> <a class="ref" href="#r-flex">[18]</a></p>
+<h3>Prefill 与 decode 为什么要分开？</h3><div class="formula">Linear 的形状：X<sub>M×K</sub> W<sup>T</sup><sub>K×N</sub><br>prefill：M 通常与此次参与计算的 token 总量有关<br>decode：M 通常与此次 decode step 的 active token 数有关<div class="caption">实际运行器可使用 packing、分块、推测解码或其他调度，不能始终简单用 batch × sequence 代替。M 变小时，内核占用率与数据复用都可能变化。</div></div>
+<div class="callout"><p><strong>合理的起点：</strong>先锁定几个消耗明显、输入输出维度较大、静态权重可压缩的 Linear / Conv，做逐层稀疏 A/B。若目标层本身没有稳定收益，再做全模型压缩通常不会神奇地变快。</p></div>
+</section>
+
+<section class="chapter" id="performance"><div class="chapter-header"><span class="number">08</span><h2>加速上限：Amdahl 定律 + 带宽与开销</h2></div>
+<h3>8.1 从单层加速推到全模型</h3><div class="formula">S<sub>end-to-end</sub> = 1 / [(1−p) + p/r + h]<div class="caption">p：原始总时间中真正被替换部分的占比；r：这些部分的实际加速比；h：新增开销 / 原始总时间。假设串行耗时可相加、其他阶段保持不变；这是简化模型，不含复杂并发与资源争用。</div></div>
+<p>教学例子：原耗时中 60% 来自被替换的 GEMM，实际 GEMM 快 2×，没有新增开销，则端到端为 <strong>1 / (0.4 + 0.6/2) ≈ 1.43×</strong>。若 p 只有 20%，相同 2× 内核只带来约 1.11×。</p>
+<div class="lab" id="speed-lab"><h3>交互：内核快了，模型能快多少？</h3><p class="caption">输入为假设值，不是任何型号的实测。新增开销按原始总延迟归一化。</p><div class="controls"><div class="control"><label for="time-share">可加速耗时占比 p：<output id="time-share-value" for="time-share">60%</output></label><input id="time-share" type="range" min="0" max="100" step="1" value="60"></div><div class="control"><label for="kernel-speed">内核实际加速 r：<output id="kernel-speed-value" for="kernel-speed">2.00×</output></label><input id="kernel-speed" type="range" min="0.5" max="4" step="0.05" value="2"></div><div class="control"><label for="extra-cost">新增开销 h：<output id="extra-cost-value" for="extra-cost">0%</output></label><input id="extra-cost" type="range" min="0" max="50" step="1" value="0"></div></div><div id="speed-results" aria-live="polite" aria-atomic="true"><div class="stat-grid"><div class="stat"><b id="total-speed">1.43×</b><small>端到端加速比</small></div><div class="stat"><b id="remaining-time">70.0%</b><small>新延迟 / 原延迟</small></div><div class="stat"><b id="time-saved">30.0%</b><small>延迟减少</small></div></div><p id="speed-insight" class="caption">即使目标内核快 2×，剩余计算仍限制整体收益。</p></div><div class="timeline" aria-hidden="true"><div class="timeline-row"><span>原始时间</span><div class="timeline-bars"><span class="segment" id="old-fast" style="width:60%"></span><span class="segment rest" id="old-rest" style="width:40%"></span></div></div><div class="timeline-row"><span>稀疏后</span><div class="timeline-bars"><span class="segment" id="new-fast" style="width:30%"></span><span class="segment rest" id="new-rest" style="width:40%"></span><span class="segment overhead" id="new-extra" style="width:0%"></span></div></div></div><div class="legend"><span>被替换部分</span><span class="rest">其余计算</span><span class="overhead">新增开销</span></div></div>
+<h3>8.2 一个更接近实际的内核成本模型</h3><div class="formula">T<sub>kernel</sub> ≳ max(FLOPs / effective_compute, bytes / effective_bandwidth) + T<sub>launch / indexing</sub><div class="caption">这是 roofline 风格的下界直觉，不是精确预测公式。稀疏既可能减少 FLOPs，也可能减少部分权重字节，但 metadata、非连续访问与较小 tile 效率会降低 effective throughput。</div></div>
+<ul><li><strong>计算受限：</strong>若目标 Tensor Core 路径饱和，跳过一半有效乘加可能贡献明显。</li><li><strong>权重带宽受限：</strong>压缩权重可能有帮助，但读取激活、输出、scale 与 metadata 并未消失。</li><li><strong>Attention / KV 受限：</strong>只稀疏化 MLP 权重通常不解决主要瓶颈。</li><li><strong>启动 / 调度受限：</strong>小算子、频繁转换或回退可能抵消全部收益。</li></ul>
+<h3>8.3 不要把量化与稀疏收益直接相乘</h3><p>“FP16 → INT8 快 2×，再 2:4 快 2×，最终 4×”只是未经验证的推算。组合需要同时支持稀疏结构与量化 dtype 的内核；量化可能已经把瓶颈移到访存、非 GEMM 部分或 scale 处理。比较时至少保留<strong>稠密 FP16、稀疏 FP16、稠密量化、稀疏量化</strong>四个独立实验。<a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-trt-sparsity">[10]</a></p>
+</section>
+
+<section class="chapter" id="workflow"><div class="chapter-header"><span class="number">09</span><h2>使用稀疏化加速模型推理：完整流程</h2></div>
+<div class="flow" role="group" aria-label="稀疏推理的八步实施流程"><div><b>01 / BASELINE</b><strong>建立基线</strong><small>质量、延迟、显存、输入分布</small></div><div><b>02 / PROFILE</b><strong>定位可替换算子</strong><small>实际形状、占比、后端支持</small></div><div><b>03 / PRUNE</b><strong>生成合法稀疏</strong><small>正确 K 轴和 N:M 规则</small></div><div><b>04 / RECOVER</b><strong>恢复或验证精度</strong><small>校准、微调、蒸馏与保留层</small></div><div><b>05 / EXPORT</b><strong>导出并检查</strong><small>图、dtype、mask 与权重零值</small></div><div><b>06 / PACK</b><strong>压缩 / 构建引擎</strong><small>metadata、算法搜索、缓存</small></div><div><b>07 / VERIFY</b><strong>证明确实使用</strong><small>日志、profiler、数值对照</small></div><div><b>08 / RELEASE</b><strong>端到端验收</strong><small>真实请求、质量门槛、回退</small></div></div>
+<h3>9.1 剪枝算法解决的是“删谁”，不保证“如何算得快”</h3><div class="table-wrap"><table><thead><tr><th>策略</th><th>选择依据</th><th>适用定位</th></tr></thead><tbody><tr><td>Magnitude pruning</td><td>每组保留绝对值较大的权重</td><td>实现简单的结构正确性 baseline；不能保证大模型质量</td></tr><tr><td>Wanda</td><td>结合权重幅值与输入激活统计</td><td>数据感知的一次性剪枝；部署时仍需明确选择 N:M 模式及对应内核</td></tr><tr><td>SparseGPT</td><td>利用校准激活和局部重建 / 近似二阶信息</td><td>降低剪枝带来的重建误差；论文或算法支持的任意稀疏不等于后端均可加速</td></tr><tr><td>固定 mask 微调 / 蒸馏</td><td>在保留稀疏结构时恢复任务行为</td><td>需要数据和训练预算；优化器不能悄悄把被剪权重重新长回来</td></tr></tbody></table></div><p class="caption">方法依据 SparseGPT、Wanda 与 NVIDIA Model Optimizer 稀疏指南；质量收益需要模型和任务上的实际验证。<a class="ref" href="#r-sparsegpt">[16]</a> <a class="ref" href="#r-wanda">[17]</a> <a class="ref" href="#r-modelopt">[13]</a></p>
+<h3>9.2 质量恢复与量化的顺序</h3><p>一个稳妥的实验顺序是：保留原模型 → 单独验证目标 N:M 稀疏 → 如有必要做 mask-preserving 恢复 → 固化权重 → 再校准目标量化格式 → 导出 → 引擎构建。也可以使用联合算法，但需记录顺序；稀疏会改变激活分布，旧量化尺度不一定仍合适。</p><p class="caption">这里给出的是控制变量的实验建议，而非所有模型必需执行的训练配方。</p>
+<h3>9.3 静态权重尽量离线压缩</h3><p>剪枝、合法性检查、压缩、算法搜索和引擎构建应尽可能在部署前或加载阶段完成。每个请求重新把权重 dense → sparse，会让额外开销进入关键路径。动态激活稀疏则不能简单照搬这种假设：其发现和压紧成本本身就是性能评估的一部分。<a class="ref" href="#r-lt-functions">[4]</a></p>
+<div class="callout warning"><p><strong>发布三个独立结论：</strong>① 剪枝后的模型质量是否可接受；② 同一组稀疏数值在 sparse 和 dense kernel 下是否数值等价；③ 同等条件下 sparse 路径是否更快。三个结论不能互相替代。</p></div>
+</section>
+
+<section class="chapter" id="pytorch"><div class="chapter-header"><span class="number">10</span><h2>示例 A：PyTorch 2:4 Linear 的最小实验</h2></div>
+<p>目标是完整演示<strong>保留原始模型 → 每组剪枝 → 验证结构 → 压缩 → 同权重数值对照 → 分 batch 测量</strong>。随机 Linear 不具备实际任务语义，因此它只能验证机制和内核速度，不能证明真实 LLM 剪掉一半权重仍保持质量。</p>
+<div class="callout"><p><strong>前提：</strong>CUDA 版 PyTorch、后端支持的 NVIDIA GPU，以及 <code>torch.sparse.to_sparse_semi_structured</code>。当前文档的常见 FP16 / BF16 条件是二维且两维均为 64 的正倍数，INT8 为 128 的正倍数；后端可能有附加约束。下面使用 FP16、2048×2048 权重，避开这些基础尺寸问题，但不保证所有 PyTorch / 新 GPU 组合都已有可用内核。<a class="ref" href="#r-pytorch">[9]</a> <a class="ref" href="#r-pytorch-tutorial">[8]</a></p></div>
+<div class="code-heading"><h3>可运行示例：保存为 sparse_linear_demo.py</h3><button class="copy" data-copy="code-pytorch" type="button">复制代码</button></div>
+<pre><code id="code-pytorch" data-language="python">import copy
+import statistics
+import torch
+from torch.sparse import to_sparse_semi_structured
+
+
+@torch.no_grad()
+def prune_2_to_4(weight):
+    if weight.ndim != 2 or weight.shape[1] % 4 != 0:
+        raise ValueError("Expected [out_features, in_features], K divisible by 4")
+    if not torch.isfinite(weight).all():
+        raise ValueError("Weights must be finite")
+    grouped = weight.detach().reshape(weight.shape[0], -1, 4)
+    keep_indices = grouped.abs().topk(k=2, dim=-1).indices
+    mask = torch.zeros_like(grouped, dtype=torch.bool)
+    mask.scatter_(-1, keep_indices, True)
+    pruned = (grouped * mask).reshape_as(weight).contiguous()
+    assert bool(((pruned.reshape(weight.shape[0], -1, 4) != 0).sum(-1) &lt;= 2).all())
+    return pruned
+
+
+@torch.inference_mode()
+def benchmark_ms(module, inputs, repeats=5, iterations=50):
+    for warmup_step in range(20):
+        module(inputs)
+    torch.cuda.synchronize()
+    timings = []
+    for repeat_index in range(repeats):
+        start_event = torch.cuda.Event(enable_timing=True)
+        end_event = torch.cuda.Event(enable_timing=True)
+        start_event.record()
+        for iteration_index in range(iterations):
+            module(inputs)
+        end_event.record()
+        end_event.synchronize()
+        timings.append(start_event.elapsed_time(end_event) / iterations)
+    return statistics.median(timings)
+
+
+def main():
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA-enabled PyTorch and an NVIDIA GPU are required")
+    if torch.cuda.get_device_capability()[0] &lt; 8:
+        raise RuntimeError("This demo requires a supported Ampere-or-newer backend")
+    torch.manual_seed(1234)
+    print("torch:", torch.__version__, "CUDA runtime:", torch.version.cuda)
+    print("GPU:", torch.cuda.get_device_name(), torch.cuda.get_device_capability())
+
+    dense_linear = torch.nn.Linear(2048, 2048, bias=False).cuda().half().eval()
+    pruned_linear = copy.deepcopy(dense_linear)
+    with torch.no_grad():
+        pruned_linear.weight.copy_(prune_2_to_4(pruned_linear.weight))
+
+    sparse_linear = copy.deepcopy(pruned_linear)
+    compressed_weight = to_sparse_semi_structured(
+        sparse_linear.weight.detach().contiguous()
+    )
+    sparse_linear.weight = torch.nn.Parameter(compressed_weight, requires_grad=False)
+    print("compressed tensor type:", type(sparse_linear.weight))
+
+    for token_count in (1, 32, 256, 1024):
+        inputs = torch.randn(token_count, 2048, device="cuda", dtype=torch.float16)
+        with torch.inference_mode():
+            original_output = dense_linear(inputs)
+            pruned_output = pruned_linear(inputs)
+            sparse_output = sparse_linear(inputs)
+        torch.testing.assert_close(
+            sparse_output, pruned_output, rtol=1e-2, atol=1e-2
+        )
+        pruning_error = (
+            (pruned_output.float() - original_output.float()).norm()
+            / original_output.float().norm().clamp_min(1e-12)
+        ).item()
+        dense_ms = benchmark_ms(pruned_linear, inputs)
+        sparse_ms = benchmark_ms(sparse_linear, inputs)
+        print(
+            f"M={token_count:4d} | dense-pruned={dense_ms:.4f} ms | "
+            f"sparse={sparse_ms:.4f} ms | speedup={dense_ms / sparse_ms:.3f}x | "
+            f"pruning_rel_l2={pruning_error:.4f}"
+        )
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+<p class="code-note">依赖：匹配 GPU / 驱动的 CUDA PyTorch。运行命令：<code>python sparse_linear_demo.py</code>。已检查代码语法；本文未在 GPU 上执行该基准，也未生成虚构的输出数字。若后端报 unsupported，请保留完整版本和异常，按第 15 节排查，不要静默转回 dense 后仍报告“稀疏加速”。</p>
+<h3>这个实验正确比较了什么？</h3><ul><li><strong>内核数值：</strong><code>sparse_output</code> 对比 <code>pruned_output</code>，二者使用完全相同的剪枝数值。</li><li><strong>剪枝误差：</strong><code>pruned_output</code> 对比原始 <code>original_output</code>；这只是局部 L2 误差，不是任务质量评估。</li><li><strong>内核性能：</strong>同一个剪枝权重分别通过 dense 和 sparse 路径测量，隔离“换内核”的收益。</li><li><strong>形状依赖：</strong>逐个测 M=1、32、256、1024；允许 speedup 小于 1，它表示这组条件下稀疏路径更慢。</li></ul>
+<p class="caption">CUDA Event 测到的是这段重复调用的 GPU 时间，可能包含主机提交不够快造成的间隙，但不等同于用户端延迟。更严谨比较应交错 A/B 顺序、重复运行、检查功耗与温度，并单独评估 CUDA Graph / 融合后的生产路径。该示例的压缩和 warmup 均不计入 steady-state 内核时间。<a class="ref" href="#r-pytorch-tutorial">[8]</a></p>
+<div class="callout warning"><p><strong>两个边界：</strong>示例同时保留 dense、pruned、sparse 三份模型，不能用进程峰值显存证明“稀疏节省了多少显存”；对一个全新真实模型，<code>topk(abs(weight))</code> 也不能替代校准、恢复和独立精度验证。</p></div>
+</section>
+
+<section class="chapter" id="tensorrt"><div class="chapter-header"><span class="number">11</span><h2>示例 B：从稀疏权重导出到 TensorRT 引擎</h2></div>
+<p>TensorRT 的核心是：在 ONNX / 网络中保留符合要求的<strong>常量权重</strong>，打开 sparse tactic 的候选权限，然后由 builder 根据形状选择。它会分别报告哪些层<strong>符合结构要求</strong>、哪些层<strong>实际使用了稀疏 tactic</strong>；两者数量不必相等。<a class="ref" href="#r-trt-sparsity">[10]</a></p>
+<div class="callout warning"><p><strong>版本说明：</strong>TensorRT 11.x 使用强类型网络，官方迁移说明已移除 <code>--fp16</code>、<code>--int8</code> 等精度开关。下面把 FP16 明确写入导出的模型，命令面向 11.x。若使用 10.x，请查对应版本文档，而不是混用两代命令。当前结构化稀疏页面要求目标 Conv / MatrixMultiply 运行于 FP16 或 INT8；不能把 cuSPARSELt 的 BF16 / FP8 / FP4 能力直接套到这条 TensorRT 自动部署路径。<a class="ref" href="#r-trt-migration">[12]</a> <a class="ref" href="#r-trt-sparsity">[10]</a></p></div>
+<h3>11.1 导出普通 dense 存储、数值已 2:4 的 ONNX</h3><p>把第 10 节代码保存为 <code>sparse_linear_demo.py</code>，再运行下面的独立导出脚本。导出的是<strong>带零的普通 Parameter</strong>，不是 PyTorch 压缩 tensor 子类；压缩和 tactic 选择由 TensorRT 构建处理。</p>
+<div class="code-heading"><h3>导出脚本：export_sparse_linear.py</h3><button class="copy" type="button" data-copy="code-export">复制代码</button></div>
+<pre><code id="code-export" data-language="python">import copy
+import torch
+from sparse_linear_demo import prune_2_to_4
+
+
+torch.manual_seed(1234)
+original = torch.nn.Linear(2048, 2048, bias=False).half().eval()
+pruned = copy.deepcopy(original)
+with torch.no_grad():
+    pruned.weight.copy_(prune_2_to_4(pruned.weight))
+sample = torch.randn(256, 2048, dtype=torch.float16)
+
+for module, filename in (
+    (original, "linear_fp16_original.onnx"),
+    (pruned, "linear_fp16_2to4.onnx"),
+):
+    torch.onnx.export(
+        module,
+        (sample,),
+        filename,
+        input_names=["input"],
+        output_names=["output"],
+        dynamic_axes={"input": {0: "tokens"}, "output": {0: "tokens"}},
+        opset_version=17,
+        dynamo=False,
+    )
+    print("exported:", filename)</code></pre><p class="code-note">依赖 PyTorch 与 ONNX；为把导出行为限定清楚，示例显式选择支持该参数的 legacy exporter。正式项目可使用新 exporter，但应重新检查 dynamic shape、转置与权重结构。CPU 上的这一步只负责生成文件，不是稀疏 GPU 加速。</p>
+<h3>11.2 结构检查，构建两个使用相同权重的引擎</h3><p><code>polygraphy inspect sparsity</code> 用于检查 ONNX；仍须核对构建器日志。下面两个 plan 使用同一稀疏权重、同一 profile，仅允许的 tactic 类型不同。<a class="ref" href="#r-trt-sparsity">[10]</a> <a class="ref" href="#r-trtexec">[11]</a></p>
+<div class="code-heading"><h3>构建与基准命令</h3><button class="copy" type="button" data-copy="code-trt">复制代码</button></div>
+<pre><code id="code-trt" data-language="bash">polygraphy inspect sparsity linear_fp16_2to4.onnx
+
+trtexec --onnx=linear_fp16_2to4.onnx \
+  --minShapes=input:1x2048 --optShapes=input:256x2048 \
+  --maxShapes=input:1024x2048 \
+  --sparsity=disable --saveEngine=linear_dense_tactic.plan \
+  --profilingVerbosity=detailed --verbose --skipInference
+
+trtexec --onnx=linear_fp16_2to4.onnx \
+  --minShapes=input:1x2048 --optShapes=input:256x2048 \
+  --maxShapes=input:1024x2048 \
+  --sparsity=enable --saveEngine=linear_sparse_allowed.plan \
+  --profilingVerbosity=detailed --verbose --skipInference
+
+trtexec --loadEngine=linear_dense_tactic.plan \
+  --shapes=input:256x2048 --warmUp=1000 --duration=10 \
+  --noDataTransfers --dumpProfile --dumpLayerInfo
+
+trtexec --loadEngine=linear_sparse_allowed.plan \
+  --shapes=input:256x2048 --warmUp=1000 --duration=10 \
+  --noDataTransfers --dumpProfile --dumpLayerInfo</code></pre>
+<p class="code-note">要求已经安装相应版本的 TensorRT CLI 与 Polygraphy。<code>--warmUp</code> 单位为毫秒，<code>--duration</code> 为秒；<code>--noDataTransfers</code> 用来隔离 GPU 计算，不是服务端到端测量。运行前以本机 <code>trtexec --help</code> 核对选项。本文未构建或实测这些引擎。<a class="ref" href="#r-trtexec">[11]</a></p>
+<h3>11.3 构建日志应该回答两件不同的事</h3><ul><li><strong>Eligible：</strong>解析后的某些层权重符合结构和精度条件。</li><li><strong>Chosen：</strong>builder 实际选择了 sparse tactic。若 dense tactic 更快，允许选择 dense 并不是错误。</li></ul><p>可以在 Python builder 配置中设置 <code>config.set_flag(trt.BuilderFlag.SPARSE_WEIGHTS)</code> 达到相应启用效果。该 flag <strong>不负责替你做质量保持的剪枝</strong>。当前 CLI 文档中的 <code>force</code> 已标为 deprecated；直接强制改权重或用 surgeon 剪枝仅适合明确目的的实验，不能绕过质量评测。<a class="ref" href="#r-trt-sparsity">[10]</a> <a class="ref" href="#r-trtexec">[11]</a></p>
+<h3>11.4 验收需要第三个原始模型基线</h3><p>上述两个 engine 隔离的是 sparse kernel 的收益；完整验收还要用 <code>linear_fp16_original.onnx</code> 或真实未剪枝模型建立质量和业务性能基线。不要因为“两个剪枝 engine 输出一致”，就声称剪枝没有损失精度。生产中还需重复 M=1、32、256、1024 和真实请求分布，profile 的 opt shape 不代表所有 shape 都同样好。</p>
+</section>
+
+<section class="chapter" id="cusparselt"><div class="chapter-header"><span class="number">12</span><h2>示例 C：在 cuSPARSELt 中显式掌控稀疏 GEMM</h2></div>
+<p>当框架没有覆盖目标形状或需要集成专用推理引擎时，可直接使用 cuSPARSELt。其接口围绕 descriptor、plan、压缩 buffer、workspace 和算法搜索构建；它是算子库，<strong>不是替整个模型自动执行精度恢复的工具</strong>。<a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-lt-functions">[4]</a></p>
+<h3>12.1 API 生命周期</h3><div class="table-wrap"><table class="compact"><thead><tr><th>阶段</th><th>代表 API</th><th>应明确的条件</th></tr></thead><tbody><tr><td>初始化</td><td><code>cusparseLtInit</code></td><td>CUDA device、stream、库版本</td></tr><tr><td>描述矩阵</td><td><code>cusparseLtStructuredDescriptorInit</code><br><code>cusparseLtDenseDescriptorInit</code></td><td>行列、leading dimension、布局、对齐、dtype；仅一个输入设为 structured</td></tr><tr><td>描述计算</td><td><code>cusparseLtMatmulDescriptorInit</code></td><td>op(A)、op(B)、累加精度、输出类型、bias / scale</td></tr><tr><td>算法与 plan</td><td><code>cusparseLtMatmulAlgSelectionInit</code><br><code>cusparseLtMatmulPlanInit</code></td><td>形状匹配，算法属性和 batch 配置一致</td></tr><tr><td>校验</td><td><code>cusparseLtSpMMAPruneCheck</code></td><td>返回的 device 标志 0 为合法，1 为不合法；读回前正确同步</td></tr><tr><td>压缩</td><td><code>cusparseLtSpMMACompressedSize</code><br><code>cusparseLtSpMMACompress</code></td><td>查询实际压缩与临时 buffer 大小，不自行猜 binary layout</td></tr><tr><td>搜索 / 调度</td><td><code>cusparseLtMatmulSearch</code><br><code>cusparseLtMatmulGetWorkspace</code><br><code>cusparseLtMatmul</code></td><td>按版本样例准备 search workspace；搜索后确认执行 workspace 大小</td></tr><tr><td>释放</td><td>descriptor / plan / alg-selection destroy API</td><td>释放 handle、device buffer、stream；遵守该版本生命周期</td></tr></tbody></table></div><p class="caption">函数名称和校验标志语义来自官方 API；函数签名及 workspace 处理有版本差异，直接 C++ 集成应从同版本官方样例开始。<a class="ref" href="#r-lt-functions">[4]</a> <a class="ref" href="#r-lt-release">[3]</a> <a class="ref" href="#r-lt-sample">[19]</a></p>
+<h3>12.2 框架无关伪代码</h3><pre><code>device = select_supported_gpu()
+weight = load_accuracy_validated_sparse_weight()
+descriptor = describe_sparse_operand_and_dense_inputs(
+    dtype, logical_shape, layout, leading_dimension, transpose
+)
+plan = create_matmul_plan(descriptor)
+
+assert prune_check(weight, descriptor) == VALID
+compressed_bytes, temporary_bytes = query_compressed_sizes(plan)
+compressed_weight = compress_once(weight, plan, compressed_bytes, temporary_bytes)
+plan = autotune_with_representative_shape_and_inputs(plan, compressed_weight)
+workspace = allocate_queried_workspace(plan)
+
+for inference_batch in requests:
+    output = sparse_matmul(plan, compressed_weight, inference_batch, workspace)
+    consume(output)
+
+destroy_all_resources()</code></pre><p class="caption">这是流程伪代码，不是可编译 C++。选择 sparse A 还是 sparse B 会影响布局和维度解释；需要根据实际 <code>Y=XWᵀ</code> 映射，而不是交换指针名称就结束。<a class="ref" href="#r-lt-functions">[4]</a></p>
+<h3>12.3 不要把辅助 prune 当作质量算法</h3><p><code>cusparseLtSpMMAPrune</code> 可生成满足目标结构的矩阵，适合底层演示；如果已经用校准或微调得到高质量稀疏权重，应优先校验并压缩，而不是再次随意修剪。重复剪枝可能改变先前验证过的权重和任务精度。<a class="ref" href="#r-lt-functions">[4]</a></p>
+<div class="callout warning"><p><strong>缓存条件要完整：</strong>计划 / 压缩结果至少与设备架构、库版本、shape、dtype、布局及权重相匹配；不要把运行时压缩二进制默认当作跨 GPU、跨版本通用的模型交换格式。</p></div>
+</section>
+
+<section class="chapter" id="llm"><div class="chapter-header"><span class="number">13</span><h2>把流程扩展到真实 LLM</h2></div>
+<p>一个真实 Decoder Transformer 包含嵌入、注意力投影、MLP、归一化、KV cache 和可能的并行通信。建议先从耗时显著、部署后端支持且质量敏感度可接受的静态 Linear 子集开始，而不是对所有参数统一应用一个 mask。</p>
+<h3>13.1 一个可实施的实验方案</h3><ol><li><strong>冻结基线：</strong>记录模型版本、tokenizer、服务后端、精度、TTFT、TPOT、吞吐和任务质量。</li><li><strong>准备校准数据：</strong>覆盖生产中的语言、领域、输入长度和激活模式；独立验证集不能用于挑 mask。</li><li><strong>选层与结构：</strong>例如先试 MLP 的部分投影，记录每层实际 K / N；敏感层可以保留 dense，但必须把覆盖率算入收益模型。</li><li><strong>数据感知剪枝：</strong>明确使用 2:4 等目标结构；不要选了任意 50% 稀疏算法，却期望自动走半稀疏 Tensor Core。</li><li><strong>质量恢复：</strong>需要时用固定 mask 微调或蒸馏；每个 optimizer step 后检查最终导出权重的结构。</li><li><strong>部署适配：</strong>检查后端是否支持该层形状、weight layout、TP 分片、量化和融合组合；没有对应 kernel 的层保持 dense。</li><li><strong>全面验收：</strong>prefill 与 decode 分开看，覆盖实际 batch、上下文长度、P50/P95 与服务 SLO。</li></ol>
+<h3>13.2 NVIDIA Model Optimizer 的接口骨架</h3><p>当前官方稀疏指南提供 <code>modelopt.torch.sparsity</code>，包含 <code>sparsegpt</code> 和 <code>sparse_magnitude</code> 等模式。下面只展示接入点，模型、数据加载和后端转换由项目补齐。<a class="ref" href="#r-modelopt">[13]</a></p><pre><code data-language="python">import modelopt.torch.opt as mto
+import modelopt.torch.sparsity as mts
+
+sparse_model = mts.sparsify(
+    model,
+    "sparsegpt",
+    config={
+        "data_loader": calibration_loader,
+        "collect_func": lambda batch: batch,
+    },
+)
+mto.save(sparse_model, "modelopt_sparse_state.pt")
+
+evaluate_independent_quality(sparse_model)
+verify_target_nm_pattern(sparse_model)
+
+plain_model = mts.export(sparse_model)
+export_for_supported_inference_backend(plain_model)</code></pre><p class="code-note">这是接口骨架，不是完整脚本。<code>model</code>、<code>calibration_loader</code> 与三个项目辅助函数需自行提供；<code>collect_func</code> 必须返回该模型 forward 可接收的结构。请固定 ModelOpt 版本和目标 N:M 配置，明确核查产物，不能仅凭模式名认定所有层都满足部署要求。</p>
+<div class="callout warning"><p><strong>导出陷阱：</strong>官方指南说明 <code>mts.export()</code> 会把 mask 应用于普通 PyTorch 权重并移除稀疏管理元数据；之后继续微调不会自动维持 mask。它也不是 cuSPARSELt 压缩、TensorRT 引擎构建或“已经启用 Sparse Tensor Core”的证明。<a class="ref" href="#r-modelopt">[13]</a></p></div>
+<h3>13.3 三个 LLM 特有坑</h3><ul><li><strong>LoRA 合并：</strong>若实际权重为 <code>W_sparse + ΔW_dense</code>，稠密增量可能填回被剪位置；部署前要针对最终权重重新校验。若拆成稀疏主干加低秩支路，则必须把支路开销算进去。</li><li><strong>Tensor Parallel：</strong>切分可能改变局部 K 长度、分组边界、转置和对齐；应检查每个实际设备上的 shard，而非只查合并 checkpoint。</li><li><strong>已有量化服务栈：</strong>高效 INT4 weight-only GEMM 与 FP16 2:4 使用不同内核。换成 sparse 路径可能丢掉原有融合或 packing 优势，需与最强可用 dense / quantized baseline 比较。</li></ul><p class="caption">以上是对权重代数、分片和内核组合的工程推论，不宣称某个具体服务框架已经支持这些组合。底层支持须以实际库组合表为准。<a class="ref" href="#r-lt">[1]</a> <a class="ref" href="#r-cutlass">[20]</a></p>
+</section>
+
+<section class="chapter" id="benchmark"><div class="chapter-header"><span class="number">14</span><h2>怎么证明稀疏真的带来了推理加速？</h2></div>
+<h3>14.1 三个检查点，不能只看最后一个数字</h3><div class="grid"><div class="card"><h3>结构与数值正确</h3><p>逐组验证 N:M；对比同一剪枝权重的 dense / sparse 输出；为 FP16 / INT8 等选择与任务相符的误差门槛。</p></div><div class="card"><h3>确实调用目标内核</h3><p>查看 PyTorch tensor 类型与 profiler、TensorRT chosen tactic 日志或 cuSPARSELt 调用；不要只凭权重零值率判定。</p></div></div><p><strong>最后才是端到端：</strong>把转换、同步、通信、调度、输入输出传输和服务排队分别报告。离线预处理可不计入 steady state，但应报告 cold-start / 构建成本；若每次请求都会发生，就必须计入请求成本。</p>
+<h3>14.2 推荐记录的实验表</h3><div class="table-wrap"><table class="compact"><thead><tr><th>维度</th><th>最少记录内容</th></tr></thead><tbody><tr><td>环境</td><td>GPU 型号 / CC、功耗与时钟策略、驱动、CUDA、PyTorch / TensorRT / cuSPARSELt 版本</td></tr><tr><td>模型</td><td>原始与稀疏检查点、被剪层列表、算法、校准 / 恢复数据、dtype 与量化尺度</td></tr><tr><td>矩阵形状</td><td>M/N/K、stride、layout、batch、实际 token 数、分片配置</td></tr><tr><td>质量</td><td>原始与稀疏模型在同一独立集上的任务指标；不能只报输出余弦或层级误差</td></tr><tr><td>内核收益</td><td>同一剪枝权重下的 dense / sparse 时间，重复次数，是否 warmup / CUDA Graph</td></tr><tr><td>整体收益</td><td>TTFT、TPOT、tokens/s、请求 P50/P95、同一 SLO 下吞吐与峰值显存</td></tr><tr><td>部署开销</td><td>压缩、tactic 搜索、构建和加载；是否另保留 dense shadow copy</td></tr></tbody></table></div><p class="caption">该表为本文建议的实验记录格式；TensorRT CLI 的计时口径和 profiling 能力以官方说明为准。<a class="ref" href="#r-trtexec">[11]</a></p>
+<h3>14.3 公平的四组对照</h3><ol><li><strong>原始 dense：</strong>原始权重，最佳可用的同精度 dense 部署。</li><li><strong>剪枝后 dense：</strong>相同 tensor 形状、零值已应用，但仍走 dense kernel。</li><li><strong>剪枝后 sparse：</strong>与第 2 组权重完全一致，使用压缩 / sparse kernel。</li><li><strong>已有生产优化方案：</strong>例如稠密 INT4 / FP8 量化、融合、CUDA Graph；检验新方案是否比现状更好，而不是只赢一个弱基线。</li></ol>
+<div class="callout"><p><strong>无需追求所有层都稀疏：</strong>如果 builder 对某个形状选择 dense 更快，保留它通常比强制“稀疏覆盖率 100%”更合理。最终目标是满足质量约束下的实际延迟、吞吐或成本。<a class="ref" href="#r-trt-sparsity">[10]</a></p></div>
+</section>
+
+<section class="chapter" id="troubleshooting"><div class="chapter-header"><span class="number">15</span><h2>没有加速，优先排查什么？</h2></div>
+<div class="table-wrap"><table><thead><tr><th>症状</th><th>常见解释</th><th>优先检查</th></tr></thead><tbody>
+<tr><td>权重一半为零，速度没变</td><td>仍使用 dense storage / kernel</td><td>压缩 tensor 类型、库调用、实际 tactic，而非参数统计</td></tr>
+<tr><td>全局 50% 稀疏，检查失败</td><td>局部组不满足；剪枝轴错误；FP32 / FP4 规则不同</td><td>逐组计数、K 轴、transpose、最终导出权重</td></tr>
+<tr><td>TensorRT eligible &gt; chosen</td><td>某些形状上 dense 更快，或优化图改变了候选</td><td>真实输入 profile 和逐层 timing；不必强制 sparse</td></tr>
+<tr><td>新 GPU 转换 / matmul 报错</td><td>GPU 架构支持不等于安装的 wheel 有该架构 sparse kernel</td><td>PyTorch、CUDA、cuSPARSELt / CUTLASS、目标 SM 的版本组合</td></tr>
+<tr><td>小 batch 更慢</td><td>小 M、启动和 metadata 成本、利用率不足</td><td>按 M 分桶，比较稠密 GEMV / 量化路径</td></tr>
+<tr><td>首个请求异常慢</td><td>加载、压缩、JIT、算法搜索发生在请求路径</td><td>区分 cold / warm；提前构建，缓存静态权重</td></tr>
+<tr><td>显存没有降低甚至变大</td><td>dense 副本未释放、workspace、激活 / KV 主导</td><td>分别统计权重、metadata、workspace、KV、激活及峰值时点</td></tr>
+<tr><td>层级数值相同，任务质量却下降</td><td>只验证了 sparse 与 pruned-dense 一致，没验证剪枝损失</td><td>与未剪枝原模型做独立任务评估</td></tr>
+<tr><td>微调后结构破坏</td><td>mask 未约束 optimizer 更新、LoRA 合并填回零、导出后继续训练</td><td>最终模型逐组重验；检查 mask 生命周期</td></tr>
+<tr><td>某 shape 快，生产却慢</td><td>benchmark batch 不同、prefill / decode 比例不同、同步 / 通信主导</td><td>真实请求分布和端到端 trace</td></tr>
+</tbody></table></div><p class="caption">这是故障排查假设表，不是自动诊断。版本、tactic 和 mask 的已知限制可分别对照官方资料。<a class="ref" href="#r-pytorch-tutorial">[8]</a> <a class="ref" href="#r-trt-sparsity">[10]</a> <a class="ref" href="#r-modelopt">[13]</a></p>
+<h3>底层集成额外检查</h3><ul><li><strong>leading dimension / stride：</strong>逻辑 shape 对，不代表物理布局对；压缩器和 matmul descriptor 必须一致。</li><li><strong>dtype 与 compute type：</strong>输入、累加和输出类型分别检查；不要把 FP8/INT8 或 FP4/INT4 互换。</li><li><strong>workspace：</strong>按当前 plan 查询并正确分配，算法搜索后重新确认执行需求。</li><li><strong>stream / 生命周期：</strong>异步压缩、校验标志读回和执行必须建立正确依赖，buffer 不能提前释放。</li></ul><p class="caption">具体 API 合约、对齐与支持组合见 cuSPARSELt 函数说明。<a class="ref" href="#r-lt-functions">[4]</a></p>
+</section>
+
+<section class="chapter" id="decision"><div class="chapter-header"><span class="number">16</span><h2>选型清单与常见误解</h2></div>
+<h3>开始之前，先回答六个问题</h3><ul class="checklist"><li>瓶颈是否确实位于可替换的 GEMM / Conv / 稀疏数据算子？</li><li>目标 GPU + dtype + 形状 + 后端是否具备可用 sparse kernel？</li><li>稀疏模式、分组轴与最终部署布局是否一致？</li><li>是否有代表性校准数据、独立质量集及明确容差？</li><li>是否把离线压缩与在线开销分开，并确认后端没有回退？</li><li>是否与生产中最强可用 baseline 在同一质量和服务约束下比较？</li></ul>
+<details open><summary>所有 NVIDIA 显卡都支持 2:4 Sparse Tensor Core 吗？</summary><p>不是。需要对应架构与数据路径；较老 GPU 仍可运行通用 / 块稀疏算法。即使是较新 GPU，也要确认软件包、SM、dtype 和 shape。<a class="ref" href="#r-ampere">[14]</a> <a class="ref" href="#r-lt">[1]</a></p></details>
+<details open><summary>2:4 是不是让所有权重固定保留前两个？</summary><p>不是。常见 2:4 是每组允许两个保留位置，由 metadata 编码；可用幅值或数据感知方法选择。FP4 paired 4:8 等有不同约束，不能混用。<a class="ref" href="#r-ptx">[5]</a> <a class="ref" href="#r-lt-types">[2]</a></p></details>
+<details open><summary>支持 N:M，是不是任意 1:4、3:8、任意分组都能硬件加速？</summary><p>不是。N:M 是结构描述的通用记号，具体硬件指令与库只支持特定组合。更低非零比例可以仍满足某些“至少一半为零”的合法性检查，却不必减少固定压缩槽位或提高该指令吞吐。<a class="ref" href="#r-lt-types">[2]</a> <a class="ref" href="#r-ptx">[5]</a></p></details>
+<details open><summary>50% 稀疏一定压缩到一半并快一倍吗？</summary><p>不是。metadata 增加存储，其他模型部分没有被压缩，内核形状和运行开销影响速度；还要应用端到端耗时占比。<a class="ref" href="#r-pytorch">[9]</a> <a class="ref" href="#r-trt-sparsity">[10]</a></p></details>
+<details open><summary>ReLU 输出很多零，Tensor Core 会自动跳过吗？</summary><p>普通 dense 运算不会因此自动启用稀疏 MMA。动态激活须满足目标结构，且要有发现、打包与执行路径；开销是否值得需实测。<a class="ref" href="#r-pytorch-tutorial">[8]</a> <a class="ref" href="#r-lt-functions">[4]</a></p></details>
+<details open><summary>用了 FlashAttention、MoE 就等于用了 2:4 吗？</summary><p>不是。完整 dense attention 的高效实现、条件路由和权重半结构化稀疏是不同机制。只有特定 attention 模式与内核真正跳过计算块时，才属于这里所说的 attention 稀疏加速。<a class="ref" href="#r-flex">[18]</a></p></details>
+<details open><summary>为什么 TensorRT 没有选择所有合格层？</summary><p>结构合法只是候选资格；builder 会比较 tactic 性能，对某些问题尺寸 dense 可能更快。应检查真实 shape 和 chosen 日志，而不是把较低 sparse 覆盖率直接视为失败。<a class="ref" href="#r-trt-sparsity">[10]</a></p></details>
+<details open><summary>可以直接用库里的 prune 函数压缩生产模型吗？</summary><p>它能帮助满足结构，不能替代任务质量保证。生产流程应保留原模型、校准 / 恢复方案、独立评测、数值检查和回退路径。<a class="ref" href="#r-lt-functions">[4]</a> <a class="ref" href="#r-modelopt">[13]</a></p></details>
+<div class="callout"><p><strong>推荐阅读顺序：</strong>初次实践先读第 04、09、10、14 节；使用 TensorRT 看第 11 节的 11.x 版本说明；写自定义 C++ 后端重点看第 03、05、12 节及官方 API。</p></div>
+</section>
+
+<section class="chapter" id="references"><div class="chapter-header"><span class="number">17</span><h2>官方资料与原始论文</h2></div><p>以下链接在编写时核对。<code>latest</code> 页面会变化；实际复现应保存框架提交、库版本和构建日志。本文的流程、数学算例、实验骨架与交互演示为教学组织，不是这些资料的原始测试结果。</p>
+<ol class="sources">
+<li id="r-lt"><a href="https://docs.nvidia.com/cuda/cusparselt/index.html" target="_blank" rel="noopener noreferrer">NVIDIA cuSPARSELt · Overview / Key Features</a><small>混合精度组合、SM 支持、结构化稀疏 GEMM 能力。</small></li>
+<li id="r-lt-types"><a href="https://docs.nvidia.com/cuda/cusparselt/types.html" target="_blank" rel="noopener noreferrer">NVIDIA cuSPARSELt · Data Types</a><small>cusparseLtSparsity_t：2:4、float 1:2、E2M1 paired 4:8；compute type 与 scale 枚举。</small></li>
+<li id="r-lt-release"><a href="https://docs.nvidia.com/cuda/cusparselt/release_notes.html" target="_blank" rel="noopener noreferrer">NVIDIA cuSPARSELt · Release Notes</a><small>架构 / dtype 的版本新增、兼容性与 API 生命周期变更。</small></li>
+<li id="r-lt-functions"><a href="https://docs.nvidia.com/cuda/cusparselt/functions.html" target="_blank" rel="noopener noreferrer">NVIDIA cuSPARSELt · Functions</a><small>descriptor、prune check、compress、search、workspace 与 matmul 的约束。</small></li>
+<li id="r-ptx"><a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html" target="_blank" rel="noopener noreferrer">NVIDIA PTX ISA · Sparse Matrix Multiply-Accumulate</a><small>在文档中查找 sparse matrix storage、mma.sp、tcgen05.mma.sp；以具体指令的 target architecture 限制为准。</small></li>
+<li id="r-cusparse"><a href="https://docs.nvidia.com/cuda/cusparse/index.html" target="_blank" rel="noopener noreferrer">NVIDIA cuSPARSE · Documentation</a><small>CSR / COO / BSR / Blocked-ELL 等格式与 SpMV、SpMM、SpGEMM、SDDMM API。</small></li>
+<li id="r-block"><a href="https://developer.nvidia.com/blog/accelerating-matrix-multiplication-with-block-sparse-format-and-nvidia-tensor-cores/" target="_blank" rel="noopener noreferrer">Accelerating Matrix Multiplication with Block Sparse Format and NVIDIA Tensor Cores</a><small>NVIDIA 技术文章，2021 · 块稀疏利用 dense Tensor Core 的机制；其中基准仅代表文中配置。</small></li>
+<li id="r-pytorch-tutorial"><a href="https://docs.pytorch.org/tutorials/advanced/semi_structured_sparse.html" target="_blank" rel="noopener noreferrer">PyTorch · Accelerating BERT with Semi-Structured (2:4) Sparsity</a><small>to_sparse_semi_structured、Linear 推理、转换与性能比较；教程亦提醒新架构支持差异。</small></li>
+<li id="r-pytorch"><a href="https://docs.pytorch.org/docs/2.15/sparse.html" target="_blank" rel="noopener noreferrer">PyTorch 2.15 · Sparse / Semi-Structured Tensor Documentation</a><small>本次查阅的固定版本页面：dtype、尺寸约束、压缩比例与支持运算。</small></li>
+<li id="r-trt-sparsity"><a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/data-formats-tensors.html" target="_blank" rel="noopener noreferrer">TensorRT · Data Formats and Tensors / Sparsity</a><small>Conv 与 MatrixMultiply 的稀疏轴、FP16 / INT8、SPARSE_WEIGHTS、eligible 与 chosen。</small></li>
+<li id="r-trtexec"><a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/performance/benchmarking.html#trtexec" target="_blank" rel="noopener noreferrer">TensorRT · Performance Benchmarking / trtexec</a><small>--sparsity、shape profile、计时、数据传输及 profiling 选项。</small></li>
+<li id="r-trt-migration"><a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/api/migration/tensorrt-10x-to-11x-trtexec.html" target="_blank" rel="noopener noreferrer">TensorRT · Migrating trtexec from 10.x to 11.x</a><small>11.x 强类型网络和精度开关移除；避免继续照抄 --fp16 命令。</small></li>
+<li id="r-modelopt"><a href="https://nvidia.github.io/Model-Optimizer/guides/6_sparsity.html" target="_blank" rel="noopener noreferrer">NVIDIA Model Optimizer · Sparsity</a><small>稀疏化、校准、保存、导出与 mask 生命周期；不等同于后端已加速。</small></li>
+<li id="r-ampere"><a href="https://developer.nvidia.com/blog/structured-sparsity-in-the-nvidia-ampere-architecture-and-applications-in-search-engines/" target="_blank" rel="noopener noreferrer">Structured Sparsity in the NVIDIA Ampere Architecture and Applications in Search Engines</a><small>NVIDIA 技术文章，2023 · Ampere 结构化稀疏、训练策略与吞吐口径。</small></li>
+<li id="r-gpus"><a href="https://developer.nvidia.com/cuda/gpus" target="_blank" rel="noopener noreferrer">NVIDIA · CUDA GPU Compute Capability</a><small>核对目标设备的 CC；旧设备还需查看该页面指向的 legacy 列表。</small></li>
+<li id="r-sparsegpt"><a href="https://arxiv.org/abs/2301.00774" target="_blank" rel="noopener noreferrer">SparseGPT: Massive Language Models Can Be Accurately Pruned in One-Shot</a><small>Frantar &amp; Alistarh，2023 · 数据感知的权重剪枝与重建方法。</small></li>
+<li id="r-wanda"><a href="https://arxiv.org/abs/2306.11695" target="_blank" rel="noopener noreferrer">A Simple and Effective Pruning Approach for Large Language Models</a><small>Sun et al.，2023 · Wanda，结合权重与激活信息的剪枝。</small></li>
+<li id="r-flex"><a href="https://docs.pytorch.org/docs/2.15/nn.attention.flex_attention.html" target="_blank" rel="noopener noreferrer">PyTorch 2.15 · FlexAttention / BlockMask</a><small>attention 块掩码、score modification 与跳过机制；和 2:4 权重稀疏不同。</small></li>
+<li id="r-lt-sample"><a href="https://github.com/NVIDIA/CUDALibrarySamples/tree/master/cuSPARSELt" target="_blank" rel="noopener noreferrer">NVIDIA CUDALibrarySamples · cuSPARSELt</a><small>完整可编译样例；请选与安装库兼容的提交，而不是依赖本文伪代码。</small></li>
+<li id="r-cutlass"><a href="https://docs.nvidia.com/cutlass/latest/media/docs/cpp/functionality.html" target="_blank" rel="noopener noreferrer">NVIDIA CUTLASS · Functionality</a><small>架构、操作数类型、布局与 GEMM 组合；自定义 kernel 的支持检查入口。</small></li>
+</ol><p>相关基础主题可继续阅读本目录中的 <a href="LLM_Operators.html">大模型算子</a>、<a href="Parallelism.html">并行策略</a>、<a href="PagedAttention.html">KV cache / PagedAttention</a> 与 <a href="vLLM_Continuous_Batching.html">连续批处理</a>。</p></section>
+<footer>LLM KNOWLEDGE · NVIDIA SPARSE INFERENCE<br>单文件离线阅读 · 内置响应式与打印样式 · 无外部脚本或字体依赖</footer>
+</main></div>
+<script>
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  const themeButton = document.getElementById('theme-toggle');
+  const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('nvidia-sparsity-theme'); } catch {}
+  const setTheme = theme => {
+    root.dataset.theme = theme;
+    const dark = theme === 'dark';
+    themeButton.textContent = dark ? '浅色阅读' : '深色阅读';
+    themeButton.setAttribute('aria-pressed', String(dark));
+  };
+  setTheme(savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : systemTheme.matches ? 'dark' : 'light');
+  themeButton.addEventListener('click', () => {
+    savedTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    setTheme(savedTheme);
+    try { localStorage.setItem('nvidia-sparsity-theme', savedTheme); } catch {}
+  });
+  systemTheme.addEventListener('change', event => { if (!savedTheme) setTheme(event.matches ? 'dark' : 'light'); });
+  document.getElementById('print-button').addEventListener('click', () => window.print());
+  const sidebar = document.getElementById('sidebar');
+  const navToggle = document.getElementById('nav-toggle');
+  const mobileQuery = window.matchMedia('(max-width: 900px)');
+  if (mobileQuery.matches) {
+    sidebar.classList.add('collapsed');
+    navToggle.setAttribute('aria-expanded', 'false');
+  }
+  navToggle.addEventListener('click', () => {
+    const collapsed = sidebar.classList.toggle('collapsed');
+    navToggle.setAttribute('aria-expanded', String(!collapsed));
+  });
+  const links = Array.from(document.querySelectorAll('#toc a'));
+  document.getElementById('nav-search').addEventListener('input', event => {
+    const query = event.target.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    links.forEach(link => {
+      link.hidden = !(link.textContent + ' ' + link.dataset.keywords).toLocaleLowerCase().includes(query);
+      if (!link.hidden) matches += 1;
+    });
+    document.getElementById('search-empty').hidden = matches !== 0;
+  });
+  links.forEach(link => link.addEventListener('click', () => {
+    if (mobileQuery.matches) {
+      sidebar.classList.add('collapsed');
+      navToggle.setAttribute('aria-expanded', 'false');
+    }
+  }));
+  const chapters = links.map(link => document.querySelector(link.getAttribute('href')));
+  const progressBar = document.getElementById('progress-bar');
+  let readingScheduled = false;
+  const updateReading = () => {
+    const distance = root.scrollHeight - window.innerHeight;
+    progressBar.style.width = (distance > 0 ? Math.min(100, Math.max(0, window.scrollY / distance * 100)) : 100) + '%';
+    let active = 0;
+    chapters.forEach((chapter, index) => { if (chapter.getBoundingClientRect().top <= 145) active = index; });
+    links.forEach((link, index) => {
+      if (index === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    readingScheduled = false;
+  };
+  const scheduleReading = () => {
+    if (!readingScheduled) {
+      readingScheduled = true;
+      window.requestAnimationFrame(updateReading);
+    }
+  };
+  window.addEventListener('scroll', scheduleReading, {passive:true});
+  window.addEventListener('resize', scheduleReading);
+  updateReading();
+
+  const patternCells = Array.from(document.querySelectorAll('.pattern-cell'));
+  const updatePattern = () => {
+    const counts = [0, 0];
+    patternCells.forEach((cell, index) => {
+      const kept = cell.getAttribute('aria-pressed') === 'true';
+      if (kept) counts[Math.floor(index / 4)] += 1;
+      cell.firstChild.textContent = kept ? cell.dataset.value : '0';
+      cell.setAttribute('aria-label', `K${index}，${kept ? '保留，点击置零' : '零，点击保留'}`);
+    });
+    const nonzero = counts.reduce((total, count) => total + count, 0);
+    const sparsity = (1 - nonzero / 8) * 100;
+    const valid = counts.every(count => count <= 2);
+    const result = document.getElementById('pattern-result');
+    result.classList.toggle('invalid', !valid);
+    result.textContent = `${valid ? '合法' : '不合法'}：每组非零数 [${counts.join(', ')}]；全局稀疏率 ${sparsity.toFixed(1)}%。${valid ? '满足每组最多两个非零；仍需后端压缩与形状支持。' : '至少一组超过两个非零，不能仅凭全局比例启用 2:4。'}`;
+  };
+  patternCells.forEach(cell => cell.addEventListener('click', () => {
+    cell.setAttribute('aria-pressed', String(cell.getAttribute('aria-pressed') !== 'true'));
+    updatePattern();
+  }));
+  document.querySelectorAll('[data-pattern]').forEach(button => button.addEventListener('click', () => {
+    button.dataset.pattern.split(',').forEach((value, index) => {
+      patternCells[index].setAttribute('aria-pressed', String(value === '1'));
+    });
+    updatePattern();
+  }));
+  updatePattern();
+
+  const shareInput = document.getElementById('time-share');
+  const speedInput = document.getElementById('kernel-speed');
+  const overheadInput = document.getElementById('extra-cost');
+  const updateSpeed = () => {
+    const share = shareInput.valueAsNumber / 100;
+    const kernelSpeed = speedInput.valueAsNumber;
+    const overhead = overheadInput.valueAsNumber / 100;
+    const newTime = 1 - share + share / kernelSpeed + overhead;
+    const speedup = 1 / newTime;
+    document.getElementById('time-share-value').textContent = `${Math.round(share * 100)}%`;
+    document.getElementById('kernel-speed-value').textContent = `${kernelSpeed.toFixed(2)}×`;
+    document.getElementById('extra-cost-value').textContent = `${Math.round(overhead * 100)}%`;
+    document.getElementById('total-speed').textContent = `${speedup.toFixed(2)}×`;
+    document.getElementById('remaining-time').textContent = `${(newTime * 100).toFixed(1)}%`;
+    document.getElementById('time-saved').textContent = `${((1 - newTime) * 100).toFixed(1)}%`;
+    document.getElementById('speed-insight').textContent = speedup < 1 - 1e-9
+      ? '此组合反而变慢：内核退化或新增开销超过所节省的时间。负的“延迟减少”表示延迟增加。'
+      : Math.abs(speedup - 1) < 1e-9 ? '此组合没有端到端收益；有零或启用稀疏路径，并不保证变快。'
+      : '端到端收益受未加速部分与新增开销限制；这只是按输入参数计算的假设结果。';
+    const scale = Math.max(1, newTime);
+    const segments = {'old-fast':share,'old-rest':1-share,'new-fast':share/kernelSpeed,'new-rest':1-share,'new-extra':overhead};
+    Object.entries(segments).forEach(([identifier, duration]) => {
+      document.getElementById(identifier).style.width = `${duration / scale * 100}%`;
+    });
+  };
+  [shareInput, speedInput, overheadInput].forEach(input => input.addEventListener('input', updateSpeed));
+  updateSpeed();
+
+  document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+    const text = document.getElementById(button.dataset.copy).textContent;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(text);
+      button.textContent = '已复制';
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById(button.dataset.copy));
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent = '已选中，请手动复制';
+    }
+    window.setTimeout(() => { button.textContent = '复制代码'; }, 2500);
+  }));
+  let detailStates = [];
+  window.addEventListener('beforeprint', () => {
+    detailStates = Array.from(document.querySelectorAll('details')).map(element => ({element,open:element.open}));
+    detailStates.forEach(item => { item.element.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    detailStates.forEach(item => { item.element.open = item.open; });
+    scheduleReading();
+  });
+})();
+</script>
+</body>
+</html>

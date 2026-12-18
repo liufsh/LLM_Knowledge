@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JoyAI-Echo 长音视频生成 论文总结报告</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #0f3460;
+    --highlight-bg: #f0f4ff;
+    --highlight-border: #4a7dff;
+    --text: #222;
+    --text-light: #555;
+    --border: #e0e0e0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    line-height: 1.8;
+    background: #fafafa;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Cover */
+  .cover {
+    text-align: center;
+    padding: 80px 20px 60px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: white;
+    border-radius: 12px;
+    margin-bottom: 40px;
+  }
+  .cover h1 {
+    font-size: 2.2em;
+    margin-bottom: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .cover .subtitle {
+    font-size: 1em;
+    color: #aab;
+    margin-bottom: 30px;
+  }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 8px 24px;
+    font-size: 0.95em;
+    color: #dde;
+  }
+
+  /* Sections */
+  .section {
+    background: white;
+    border-radius: 10px;
+    padding: 36px 40px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 1.5em;
+    color: var(--primary);
+    margin-bottom: 6px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--highlight-border);
+  }
+  h3 {
+    font-size: 1.15em;
+    color: var(--accent);
+    margin: 20px 0 10px;
+  }
+  h4.sub {
+    font-size: 1em;
+    color: var(--accent);
+    margin: 16px 0 6px;
+  }
+  p { margin: 12px 0; text-align: justify; }
+  code {
+    background: #f2f4f8;
+    border: 1px solid #e3e7ef;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.88em;
+    color: #0f3460;
+  }
+
+  /* Highlight box */
+  .highlight {
+    background: var(--highlight-bg);
+    border-left: 4px solid var(--highlight-border);
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+  }
+  .highlight strong { color: var(--accent); }
+
+  /* Formula */
+  .formula {
+    background: #f7f9fc;
+    border: 1px dashed #c9d4e8;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    text-align: center;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.95em;
+    color: var(--accent);
+    overflow-x: auto;
+  }
+  .formula .note {
+    display: block;
+    font-family: -apple-system, "Noto Sans SC", sans-serif;
+    font-size: 0.85em;
+    color: #777;
+    margin-top: 8px;
+  }
+
+  /* Lists */
+  ul { padding-left: 24px; margin: 10px 0; }
+  ol { padding-left: 24px; margin: 10px 0; }
+  li { margin: 6px 0; }
+
+  /* Figures */
+  .figure {
+    text-align: center;
+    margin: 24px 0;
+    padding: 16px;
+    background: #fafafa;
+    border-radius: 8px;
+    border: 1px solid #eee;
+  }
+  .figure img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+  .figure .caption {
+    font-size: 0.88em;
+    color: #666;
+    margin-top: 10px;
+    font-style: italic;
+  }
+
+  /* Innovation cards */
+  .innovations {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .card {
+    background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%);
+    border: 1px solid #d8e0f0;
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .card .num {
+    display: inline-block;
+    background: var(--highlight-border);
+    color: white;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-size: 0.85em;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .card h4 {
+    display: inline;
+    color: var(--accent);
+    font-size: 1.05em;
+  }
+  .card p { margin-top: 8px; font-size: 0.95em; }
+
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.92em;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+    vertical-align: top;
+  }
+  th {
+    background: var(--primary);
+    color: white;
+    font-weight: 600;
+  }
+  tr:hover { background: #f8f9ff; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.ours { background: #f0f4ff; }
+  tr.ours td { font-weight: 600; }
+  tr.group td {
+    background: #eef2fb;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .best { color: #0f3460; font-weight: 700; }
+  .second { text-decoration: underline; }
+  .table-wrap { overflow-x: auto; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    color: #999;
+    font-size: 0.85em;
+    padding: 30px 0;
+    border-top: 1px solid #eee;
+    margin-top: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .section { padding: 24px 20px; }
+    .cover h1 { font-size: 1.6em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 封面 ===== -->
+<div class="container">
+<div class="cover">
+  <h1>JoyAI-Echo：推进长音视频生成的前沿</h1>
+  <div class="subtitle">
+    Haoran Li, Fredreic Li, Shichen Ma, Jie Huang, Yijun Liu, Jiaqi Shi, Yanwen Ma,<br>
+    Yaofeng Su, Xin Lu, Haoyu Wang, ... Zeyue Xue, Nan Duan （共 27 位作者）<br>
+    京东探索研究院 (Joy Future Academy, JD) · 北京大学 · 清华大学 · 中科大 · 北航 · 复旦 · 港科大 · 港大 · 港中文<br>
+    2026年6月26日
+  </div>
+  <div class="badge">论文总结报告</div>
+</div>
+
+<!-- ===== 1. 概述 ===== -->
+<div class="section">
+  <h2>一、论文概述</h2>
+  <p>
+    JoyAI-Echo 是一个面向<strong>长音视频联合生成</strong>的框架。它针对长视频生成的三个顽固问题：
+    <strong>误差累积、时间连贯性弱、延迟高到无法部署</strong>。
+    这三者共同阻碍了视频生成在虚拟叙事、数字人助手、实时内容创作等交互式场景中的落地——
+    在这些场景里，一致性、速度与用户实时控制都是不可或缺的。
+  </p>
+  <div class="highlight">
+    <strong>核心主张：</strong>JoyAI-Echo 是<strong>首个同时</strong>实现四项特性而不做妥协的框架：
+    <strong>长程跨模态一致性、分钟级视频的实时推理、对话式交互能力、高分辨率输出</strong>。
+    在长视频生成上显著超越 <em>Happy Oyster</em>（Directing 模式），
+    在以人为中心（human-centric）的任务上还超过了短视频专家模型 <em>Wan 2.6</em>。
+  </div>
+
+  <h3>1.1 四项创新，两个层次</h3>
+  <p>论文把四项创新组织为两个互补的层次：</p>
+  <ul>
+    <li><strong>基础层（决定性能优势）</strong>
+      <ul>
+        <li><strong>跨模态音视频记忆库</strong>：在生成过程中显式存取「身份相关视觉特征 + 说话人声音嵌入」，
+        打破长期困扰多步生成的<strong>上下文遗忘瓶颈</strong>，让角色外观与音色在<strong>跨越五分钟</strong>的视频中保持高度一致。</li>
+        <li><strong>基于记忆的后训练管线</strong>：记忆 SFT → 跨模态 RLHF → 记忆式 DMD，
+        最终取得 <strong>7.5× 加速</strong>，同时显著提升视觉质量与对齐度。</li>
+      </ul>
+    </li>
+    <li><strong>体验层（解锁全新创作模式）</strong>
+      <ul>
+        <li><strong>交互式长音视频生成智能体（Director Agent）</strong>：用户用<strong>对话指令</strong>即时修改内容，
+        智能体基于实时反馈迭代视频，把生成流程从静态过程变成<strong>动态对话</strong>。</li>
+        <li><strong>实时超分辨率模块</strong>：轻量组件，与加速后的生成主干协同，
+        把高分辨率合成的计算负担<strong>从自回归生成过程中解耦</strong>，在流式延迟约束下保持画面锐度。</li>
+      </ul>
+    </li>
+  </ul>
+  <p>
+    论文明确表示代码与模型权重将公开发布（<code>github.com/jd-opensource/JoyAI-Echo</code>）。
+  </p>
+</div>
+
+<!-- ===== 2. 数据 ===== -->
+<div class="section">
+  <h2>二、身份一致的数据构建</h2>
+  <p>
+    端到端长音视频生成要求训练数据把<strong>同一角色暴露在时间上分离的多个镜头</strong>中。
+    这与短片段生成有本质差异：短片样本通常只含<strong>单条连续运动轨迹</strong>，
+    而分钟级叙事视频要求模型在<strong>背景、相机位姿、光照、服装、面部表情、说话内容全都可能改变</strong>的情况下
+    仍然保持身份。
+  </p>
+  <div class="highlight">
+    <strong>数据组织的关键转变：</strong>语料的基本单位<strong>不是孤立片段</strong>，
+    而是「<strong>与同一个反复出现角色关联的一组视觉多样的单镜头片段</strong>」。
+    从百万级的电影、电视剧集与长视频网页内容出发，管线抽取出超过
+    <strong>100 万个独立角色身份</strong>，每个保留身份至少关联<strong>若干场景不相交</strong>的单镜头片段。
+  </div>
+  <p>
+    这与主要优化「独立片段质量」的扁平化人物视频数据集（如 SpeakerVid-5M、OpenHumanVid）不同：
+    本文语料<strong>显式按身份组织</strong>，并标注了长时程身份一致生成所需的视觉、音频与质量元数据。
+  </p>
+
+  <div class="figure">
+    <img src="echo_figures/fig1_data_pipeline.png" alt="Figure 1: Identity-consistent data construction pipeline">
+    <div class="caption">图 1：身份一致的数据构建管线。长视频先经过全局身份发现与场景级多样性选择，随后进行局部 tracklet 分配、质量过滤与音视频描述生成。</div>
+  </div>
+
+  <h3>2.1 身份一致的片段抽取</h3>
+  <p>
+    朴素的人脸聚类有两个失效模式：把<strong>视觉相似的不同角色过度合并</strong>，
+    或在光照、服装、视角变化下<strong>把同一角色错误拆分</strong>。
+    解法是<strong>把身份发现放在全局层面，而把身份分配到局部 tracklet 时要求足够的轨内证据</strong>。
+  </p>
+
+  <h4 class="sub">全局身份原型</h4>
+  <p>
+    视频先按内容领域路由以选择合适的识别骨干与相似度校准策略，再用有内存上界的流式读取器采样。
+    对单位归一化的人脸嵌入 <code>{eᵢ}</code>，在余弦距离下用 <strong>DBSCAN</strong> 做全局聚类：
+  </p>
+  <div class="formula">D<sub>ij</sub> = 1 − e<sub>i</sub><sup>⊤</sup> e<sub>j</sub><span class="note">式 (1)：全局人脸聚类的余弦距离</span></div>
+  <p>
+    只保留有<strong>足够时间支撑</strong>的簇。对每个有效簇 <code>C_k</code>，计算质心原型 <code>ē_k</code>
+    与一个<strong>自适应接受阈值</strong>：
+  </p>
+  <div class="formula">t<sub>k</sub> = max( μ<sub>k</sub> − κ σ<sub>k</sub>,&nbsp; t<sub>hard</sub> )<span class="note">式 (2)：μ_k、σ_k 为簇内相似度统计量，κ 依领域而定，t_hard 是保守下界</span></div>
+  <p>由此得到对姿态与光照变化鲁棒的<strong>逐身份原型</strong>。</p>
+
+  <h4 class="sub">场景分组</h4>
+  <p>
+    视频先用 <strong>PySceneDetect</strong> 切分镜头，然后通过比较<strong>前景掩蔽后的 DINOv2 背景嵌入</strong>
+    与颜色直方图，把相邻或视觉相关的镜头合并为<strong>场景组</strong>；
+    并施加时间约束，防止「时间上相距很远但视觉相似」的场景被错误折叠到同一组。
+    场景组是后续<strong>多样性筛选的基础</strong>——同组内的片段通常共享环境、服装、光照与叙事语境。
+  </p>
+
+  <h4 class="sub">局部角色分配</h4>
+  <p>
+    每个场景组内，人物检测按包围盒重叠关联成 tracklet，并<strong>在镜头边界处终止</strong>以减少身份泄漏。
+    对一条 tracklet <code>T</code>，把清晰且时间上分布良好的人脸观测与所有原型比较，
+    令 <code>v_k(T)</code> 为分配给原型 k 的观测数，则：
+  </p>
+  <div class="formula">g* = arg max<sub>k</sub> v<sub>k</sub>(T)<span class="note">式 (3)：tracklet 的身份归属</span></div>
+  <p>但这个归属<strong>只有在共识比例足够高时才被接受</strong>：</p>
+  <div class="formula">r(T) = v<sub>g*</sub>(T) / Σ<sub>k</sub> v<sub>k</sub>(T)<span class="note">式 (4)：共识比例，必须超过严格的置信度要求</span></div>
+  <p>
+    被拒绝的情况包括：占据率弱、人脸证据不稳定、共同可见人物过多、投票模糊。
+    存活片段被裁成单镜头片段，并赋予一个效用分数：
+  </p>
+  <div class="formula">Q(T) = w<sub>v</sub> r(T) + w<sub>s</sub> S(T) + w<sub>m</sub> M(T)<span class="note">式 (5)：S 为归一化清晰度，M 为运动或身体位移，权重按视频领域校准</span></div>
+
+  <h4 class="sub">多样性筛选</h4>
+  <p>
+    对每个身份，先在场景组内去重（保留质量最高的代表），再按上述效用分 <code>Q</code> 做
+    <strong>贪心多样性遍历</strong>，压制在感知哈希、颜色直方图与 DINOv2 背景相似度上过于接近的重复项。
+    若某身份存活片段无法满足覆盖要求，则<strong>整个身份被丢弃</strong>——
+    以此保持一条不变量：<strong>每个保留身份都拥有多个高质量且视觉上互不相同的观测</strong>。
+  </p>
+
+  <h3>2.2 质量过滤与元数据标注</h3>
+  <p>抽取之后是一道四轴过滤：</p>
+  <table>
+    <tr><th>轴</th><th>手段</th><th>剔除目标</th></tr>
+    <tr><td>视频质量</td><td>KVQ 视频质量模型</td><td>严重压缩伪影、异常色彩、曝光不稳、美学质量低</td></tr>
+    <tr><td>帧级清晰度</td><td>拉普拉斯方差（结构清晰度的高效代理）</td><td>运动模糊、失焦、低分辨率人脸——它们可能通过检测但提供<strong>不可靠监督</strong></td></tr>
+    <tr><td>文字与叠加物</td><td>OCR 与叠加检测</td><td>字幕、Logo、水印、大面积文字区域、烧录图形；排除文字主导画面或反复遮挡人物的片段</td></tr>
+    <tr><td>整帧动态</td><td>光流评分</td><td>避免分布被<strong>静态说话头片段</strong>主导，同时保留可靠身份证据</td></tr>
+  </table>
+  <div class="highlight">
+    <strong>身份级联动过滤：</strong>过滤也在身份层面生效——
+    若某身份经过滤后<strong>不再拥有足够的场景不相交高质量片段</strong>，
+    则该身份的<strong>所有剩余片段一并移除</strong>。这保证了「多镜头身份一致」这一训练目标始终有数据支撑。
+  </div>
+
+  <h3>2.3 音视频描述</h3>
+  <p>
+    最后一步为保留片段附加结构化的<strong>音视频描述</strong>：抽取音频流并在多模态描述提示下与视频配对，
+    使标注能<strong>联合描述</strong>可见外观、运动、语音与非语音声音。
+    为了让信号与长音视频生成对齐，schema 被刻意设计得紧凑，记录：
+  </p>
+  <ul>
+    <li><strong>角色身份描述与音色</strong>：显著外观线索 + 稳定的声音特征</li>
+    <li><strong>时序动作</strong>：主要动作、交互、面部表情、身体运动</li>
+    <li><strong>语音内容</strong>：出现对话时的说话内容</li>
+    <li><strong>背景音频</strong>：音乐、环境声、人群噪声、显著音效</li>
+    <li>文字在视觉上相关时，保留简洁的 OCR 相关描述</li>
+  </ul>
+  <p>
+    这些描述提供了与身份分组<strong>互补</strong>的多模态条件：跨片段来看，
+    模型观察到的不只是「同一角色在不同场景中长什么样」，
+    还有「这个角色<strong>怎么说话、怎么动、怎么与声学环境交互</strong>」。
+  </p>
+</div>
+
+<!-- ===== 3. 长期音视频记忆 ===== -->
+<div class="section">
+  <h2>三、长期音视频记忆（核心机制）</h2>
+
+  <h3>3.1 任务形式化</h3>
+  <p>
+    给定一个由镜头级条件序列表示的故事脚本 <code>C = {c_t}</code>，
+    JoyAI-Echo 生成音视频镜头序列 <code>S = {S_t}</code>，每个镜头含一对视频—音频 <code>S_t = (V_t, A_t)</code>。
+    长视频生成被分解为<strong>以演化中的记忆库为条件的迭代镜头合成</strong>：
+  </p>
+  <div class="formula">p<sub>θ</sub>(S | C) = Π<sub>t=1..T</sub> p<sub>θ</sub>(S<sub>t</sub> | c<sub>t</sub>, M<sub>t−1</sub>),&nbsp;&nbsp;&nbsp; M<sub>t</sub> = U(M<sub>t−1</sub>, S<sub>t</sub>)<span class="note">式 (6)：M_{t−1} 存储生成第 t 个镜头前的紧凑历史音视频线索，U 为记忆更新函数</span></div>
+  <div class="highlight">
+    <strong>一个重要的设计约束：</strong>记忆 token <strong>只作为条件上下文使用，不作为预测目标</strong>。
+    模型只预测当前的视频与音频输出，损失也只在目标镜头 token 上计算。
+    这把「长程一致性」与「当前镜头生成」在优化上分离开来。
+  </div>
+
+  <h3>3.2 记忆机制</h3>
+
+  <h4 class="sub">槽位配对（slot-paired）音视频记忆</h4>
+  <p>JoyAI-Echo 维护一个由槽位配对音视频事件组成的紧凑记忆库：</p>
+  <div class="formula">M<sub>t</sub> = {m<sub>i</sub>}<sub>i=1..K</sub>,&nbsp;&nbsp;&nbsp; m<sub>i</sub> = (m<sub>i</sub><sup>v</sup>, m<sub>i</sub><sup>a</sup>)<span class="note">式 (7)：K 为保留槽位数，m^v 为第 i 个历史事件的视觉记忆，m^a 为其配对音频记忆</span></div>
+  <p>
+    槽位配对设计<strong>在事件层面显式绑定「外观」与「音色」</strong>——
+    这对多镜头音视频叙事中保持<strong>人脸—声音对应关系</strong>至关重要。
+  </p>
+
+  <h4 class="sub">音频记忆</h4>
+  <p>
+    音频记忆是<strong>事件级声学片段的有序序列</strong>。对每个历史镜头，波形先转为梅尔谱，
+    再用<strong>最大响应准则</strong>选出一个有界时间窗：
+  </p>
+  <div class="formula">τ<sub>i</sub>* = arg max<sub>τ</sub> ‖ Mel(A<sub>i</sub>)<sub>[τ−Δ/2 : τ+Δ/2]</sub> ‖<sub>1</sub><span class="note">式 (8)：Δ 为所选音频窗的时间长度</span></div>
+  <p>
+    选中片段由音频 VAE 独立编码为 <code>m_i^a</code>，所得潜变量<strong>按槽位顺序拼接</strong>成音频记忆序列。
+  </p>
+  <div class="highlight">
+    <strong>为什么要「有界窗口」：</strong>这种窗口设计的目的是<strong>捕捉音色，
+    而不引入过多的历史语音内容、节奏或时间动态</strong>。
+    记忆要携带的是「这个人的声音听起来什么样」，而不是「这个人之前说了什么」。
+  </div>
+
+  <h4 class="sub">视觉记忆</h4>
+  <p>
+    视觉记忆是与所选音频记忆事件<strong>对齐</strong>的、面向外观的条件信号。
+    具体做法：把选中的音频窗通过 <code>φ(τ_i*)</code> 映射到视频时间轴，
+    取对齐中心帧周围的 <strong>9 帧片段</strong>由视频 VAE 编码，<strong>只保留最终潜状态</strong>：
+  </p>
+  <div class="formula">m<sub>i</sub><sup>v</sup> = Last( E<sub>v</sub>( V<sub>i</sub>[ φ(τ<sub>i</sub>*) − 4 : φ(τ<sub>i</sub>*) + 4 ] ) )<span class="note">保持记忆紧凑，同时保留身份、外观与短期说话相关线索（如嘴型状态）</span></div>
+
+  <h4 class="sub">记忆更新与位置编码</h4>
+  <p>
+    记忆库用<strong>混合时间保留策略</strong>动态更新，结合<strong>长程锚定镜头</strong>与<strong>近期上下文镜头</strong>：
+  </p>
+  <div class="formula">M<sub>t</sub> = Encode( First<sub>3</sub>(H<sub>t</sub>) ∪ Recent<sub>4</sub>(H<sub>t</sub>) )<span class="note">式 (9)：H_t 为已生成历史。前 3 个镜头作为持久锚定参考，最近 4 个镜头提供短期上下文支撑</span></div>
+  <p>
+    此外，<strong>记忆 token 与目标 token 使用独立的位置编码</strong>（分离的时间原点），
+    防止记忆被误解为当前镜头的<strong>时间前缀</strong>。
+  </p>
+
+  <h3>3.3 记忆交互（两种掩码）</h3>
+  <p>
+    槽位配对记忆 token 通过<strong>层特定的音频记忆自注意力</strong>与
+    <strong>槽位感知的跨模态注意力掩码</strong>注入到视频与音频扩散分支。
+  </p>
+
+  <div class="figure">
+    <img src="echo_figures/fig2_memory_interaction.png" alt="Figure 2: Slot-paired audio-visual memory interaction">
+    <div class="caption">图 2：槽位配对音视频记忆交互机制总览。视频与音频目标 token 由两个扩散分支处理，记忆 token 仅作为条件上下文并被排除在损失计算之外。音频分支中，音频记忆自注意力掩码控制目标音频 token 与音频记忆 token 之间的层特定交互；跨模态模块中，槽位感知跨注意力掩码强制配对视觉与音频记忆槽位之间的一一对应交互，防止跨事件的人脸—声音混淆。</div>
+  </div>
+
+  <h4 class="sub">层特定的音频记忆交互</h4>
+  <p>音频记忆以<strong>分阶段方式</strong>注入音频扩散分支：</p>
+  <ul>
+    <li><strong>前 70% 的音频 Transformer 层</strong>：通过块注意力掩码把目标 token 与记忆 token <strong>隔离</strong>，
+    让模型先在<strong>不受历史干扰</strong>的条件下建立当前语音内容、局部时间结构与发音。</li>
+    <li><strong>剩余 30% 的层</strong>：移除掩码，在目标侧音频表示已形成之后，
+    才开启记忆—目标交互并<strong>纳入音色</strong>。</li>
+  </ul>
+  <div class="formula">B<sub>l</sub><sup>a</sup>(q,k) = −∞&nbsp;&nbsp;若 l ≤ 0.7L<sub>a</sub>, q ∈ T<sup>a</sup>, k ∈ M<sup>a</sup>；&nbsp;&nbsp;否则为 0<span class="note">式 (10)：T^a 为目标音频 token，M^a 为音频记忆 token，L_a 为音频 Transformer 层数</span></div>
+
+  <h4 class="sub">槽位感知的跨模态交互</h4>
+  <p>
+    跨模态记忆交互受<strong>严格的槽位对齐掩码</strong>约束。在 audio-to-video 与 video-to-audio
+    两个方向的跨注意力层中，<strong>第 i 个视觉记忆槽位只允许与第 i 个音频记忆槽位交互</strong>：
+  </p>
+  <div class="formula">B<sub>ij</sub><sup>av</sup> = 0&nbsp;（i = j）；&nbsp;&nbsp; −∞&nbsp;（i ≠ j）<span class="note">式 (11)：显式禁止跨不同历史事件的槽位交互</span></div>
+  <p>
+    同时，<strong>目标视频 token 关注的是目标音频 token，而非历史音频记忆 token</strong>——
+    确保当前嘴型由<strong>当前语音</strong>驱动。这个槽位感知设计在事件层面保持了视觉外观与声学身份的对齐，
+    缓解了错误的人脸—声音混配。
+  </p>
+
+  <h4 class="sub">分支特定的条件化</h4>
+  <p>
+    记忆库被当作<strong>结构化条件</strong>使用，而<strong>不是无约束的上下文扩展</strong>。
+    视觉记忆主要贡献身份与外观线索；音频记忆主要贡献说话人音色；
+    跨模态记忆交互只通过层特定与槽位对齐的掩码引入。
+    这把「面向外观的长程一致性」与「对同步敏感的当前镜头生成」分离开来。
+  </p>
+
+  <h3>3.4 训练</h3>
+  <h4 class="sub">潜空间目标预测</h4>
+  <p>
+    遵循 latent diffusion / rectified-flow 设定：把目标镜头编码为音视频潜变量，
+    训练模型在提示与记忆条件下预测目标速度。
+    令 <code>z₀ᵗ = E(S_t)</code> 为干净目标潜变量，<code>z₁ ~ N(0,I)</code> 为高斯噪声，
+    <code>z_σᵗ = (1−σ) z₀ᵗ + σ z₁</code> 为插值潜变量：
+  </p>
+  <div class="formula">L<sub>rf</sub> = E<sub>t,σ</sub> [ ‖ v<sub>θ</sub>(z<sub>σ</sub><sup>t</sup>, σ, c<sub>t</sub>, M<sub>t−1</sub>) − (z<sub>1</sub> − z<sub>0</sub><sup>t</sup>) ‖²<sub>2</sub> ]<span class="note">式 (12)：记忆条件下的速度目标。记忆 token 仅作条件，损失只在目标镜头 token 上计算</span></div>
+
+  <h4 class="sub">记忆长度感知的损失重加权</h4>
+  <p>
+    训练时记忆槽位数在 <strong>0 到 7</strong> 之间变化，以匹配推理过程：
+    早期镜头几乎没有记忆，后期镜头依赖多个历史参考。
+    由于更长的记忆带来更重的条件化，也让<strong>语音驱动的面部运动更困难</strong>，
+    视频侧目标按记忆长度重加权：
+  </p>
+  <div class="formula">L<sub>mem</sub> = λ<sub>v</sub>(K) L<sub>v</sub> + L<sub>a</sub>,&nbsp;&nbsp;&nbsp; λ<sub>v</sub>(K) = 1 + α · K / K<sub>max</sub><span class="note">式 (13)：在长上下文条件下提供更强视觉监督，缓解唇音同步退化</span></div>
+
+  <h4 class="sub">音频到视频的梯度放大</h4>
+  <p>
+    JoyAI-Echo 进一步放大与 audio-to-video 跨模态交互相关的梯度贡献，
+    同时<strong>保持前向计算不变</strong>：<code>∇̃_θ^{a→v} ← γ ∇_θ^{a→v}</code>。
+    这在<strong>不修改推理架构</strong>的前提下强化了语音与嘴部运动的耦合。
+  </p>
+  <div class="highlight">
+    <strong>两阶段训练配置：</strong>第一阶段用最大记忆长度重加权因子 <strong>2</strong>
+    与音频到视频梯度放大因子 <strong>2</strong>；第二阶段分别提高到 <strong>4</strong> 与 <strong>6</strong>。
+  </div>
+
+  <h3>3.5 推理</h3>
+  <p>
+    推理时按镜头逐个生成故事。每个镜头依 <code>S_t ~ p_θ(S_t | c_t, M_{t−1})</code> 生成，
+    随后抽取代表性音视频事件，按<strong>与训练相同</strong>的槽位配对构造与「锚定+近期」更新策略写回记忆，
+    形成长音视频叙事的<strong>迭代读写循环</strong>。
+  </p>
+  <div class="highlight">
+    <strong>目标视频自注意力缩放（推理期免费技巧）：</strong>
+    由于记忆条件化的音频 token 仍可能对视频分支引入干扰，
+    推理时通过缩放注意力温度来增强目标视频 token 的自注意力：
+    <code>Attn_v = Softmax(Q_v K_vᵀ / (τ√d)) V_v</code>。
+    这强化了目标侧视频 token 的聚合，缓解记忆影响下音频表示带来的负面效应，
+    且<strong>不引入任何额外训练目标或记忆槽位</strong>。
+  </div>
+</div>
+
+<!-- ===== 4. 后训练 ===== -->
+<div class="section">
+  <h2>四、基于记忆的后训练</h2>
+  <p>
+    音视频记忆训练赋予了模型跨镜头一致性，但在视觉质量与分辨率、音视频保真度与同步、
+    以及推理速度与效率上仍有提升空间。后训练框架由三段组成，逐步从互补角度精炼模型。
+  </p>
+  <div class="formula">记忆式 SFT（480p → 720p）&nbsp;→&nbsp;跨模态 RLHF（OmniNFT）&nbsp;→&nbsp;记忆式 DMD（8 步 / 7.5× 加速）</div>
+
+  <h3>4.1 记忆式监督微调（SFT）</h3>
+  <p>
+    由于高质量<strong>多镜头</strong>音视频数据稀缺，团队额外收集高质量<strong>单镜头</strong>视频做微调。
+    关键观察是：<strong>单镜头训练可视为「零记忆」的多镜头训练特例</strong>，
+    因此单镜头与多镜头数据可以在同一训练框架内自然整合。
+    同时按预定义概率采样第 3 节的多镜头数据，以保留多镜头记忆能力与跨镜头一致性。
+  </p>
+  <p>
+    为更好利用高质量单镜头数据，团队<strong>降低多镜头数据中零记忆情形的出现频率</strong>，
+    鼓励模型从单镜头样本中学习高质量生成，同时保留记忆条件下的长视频生成能力。
+    优化过程采用<strong>渐进分辨率调度</strong>：先在 480p 微调，再在 720p 继续训练。
+    这一策略<strong>同时提升了长视频与短视频</strong>的视觉质量。
+  </p>
+
+  <h3>4.2 跨模态人类反馈强化学习（RLHF）</h3>
+  <p>
+    基础模型训练完成后，通过跨模态 RLHF 把生成策略对齐到人类偏好。
+    具体采用面向联合音视频生成的<strong>模态感知扩散强化学习框架 OmniNFT</strong>。
+    该工作指出，把朴素 RL 直接用于多模态生成会遇到三个根本性优化瓶颈：
+  </p>
+  <table>
+    <tr><th>#</th><th>瓶颈</th><th>OmniNFT 的对应设计</th></tr>
+    <tr>
+      <td>1</td>
+      <td>视频与音频模态的<strong>奖励优势常常不一致</strong>——高保真视频未必对应高质量音频</td>
+      <td><strong>模态级优势路由</strong>：分别为视觉质量、音频保真、跨模态同步计算独立优势，
+      并把每个优势信号<strong>分派到对应生成分支</strong></td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>视频分支的梯度倾向<strong>泄漏进音频网络的浅层</strong>，破坏音频的模态内生成过程</td>
+      <td><strong>层级梯度手术</strong>：在浅层音频层<strong>部分分离</strong>视频分支梯度，
+      同时<strong>保留</strong>深层跨模态交互块的完整梯度流</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><strong>均匀信用分配</strong>无法体现不同区域对音视频同步的贡献差异</td>
+      <td><strong>区域级损失重加权</strong>：把 video-to-audio 跨注意力图作为内在代理来定位
+      <strong>发声关键区域</strong>，并在这些感知敏感区域放大优化强度</td>
+    </tr>
+  </table>
+
+  <h3>4.3 记忆式分布匹配蒸馏（DMD）加速</h3>
+  <p>
+    长音视频生成不仅需要长程一致性，还需要<strong>低延迟</strong>的生成管线。
+    为让 JoyAI-Echo 在交互场景中可用，团队引入<strong>记忆条件化的加速框架</strong>，
+    把原本多步的音视频生成器转换为少步学生模型，<strong>同时保留第 3 节的长期记忆接口</strong>。
+  </p>
+
+  <h4 class="sub">记忆式双向 DMD</h4>
+  <p>
+    从记忆感知模型出发，把原始多步双向生成器蒸馏为<strong>8 步学生模型</strong>。
+    <strong>教师、学生、分布匹配 critic 三者接收相同的镜头条件与已提交音视频记忆</strong>——
+    这一设计确保蒸馏保留的<strong>不只是短片段生成质量，还有长视频推演所需的记忆条件化行为</strong>。
+    本阶段的记忆构造与第 3 节一致，使加速后的学生仍与多镜头训练学到的记忆分布对齐。
+  </p>
+  <p>加速阶段的视频与音频损失按如下方式平衡：</p>
+  <div class="formula">L<sub>stage</sub> = L<sup>v</sup><sub>stage</sub> + λ<sub>a</sub> L<sup>a</sup><sub>stage</sub>,&nbsp;&nbsp;&nbsp; λ<sub>a</sub> = 0.5<span class="note">式 (15)：较小的音频系数平衡了视频与音频分支的梯度尺度</span></div>
+  <div class="highlight">
+    <strong>工程上的关键经验：</strong>直接把标准 DMD 用在音频分支<strong>不稳定</strong>，
+    容易引入<strong>可听见的噪声伪影</strong>。为提升训练稳定性，团队在 DMD 优化中对优化器动量缓冲
+    施加 <strong>EMA 平滑</strong>，以减少噪声音频梯度造成的突变更新方向。
+    critic 更新频率设为 <strong>1</strong>，让分布匹配 critic 保持足够新，同时避免训练过慢。
+  </div>
+  <p>
+    记忆相关训练策略与第 3 节保持一致：记忆长度感知损失重加权与音频到视频梯度放大的参数设置
+    <strong>继承自记忆感知训练阶段</strong>。
+    为进一步减少记忆条件推演的<strong>训练—测试不匹配</strong>，
+    DMD 训练期间对记忆输入<strong>施加退化（degradation）</strong>：
+    模拟推理时镜头顺序生成过程中已提交记忆可能累积的漂移，
+    促使学生在条件为<strong>不完美的自生成历史镜头</strong>时仍保持鲁棒。
+  </p>
+
+  <h4 class="sub">扩展到因果流式生成</h4>
+  <p>
+    除双向 DMD 学生外，JoyAI-Echo 可自然扩展出用于<strong>流式推理的因果学生模型</strong>。
+    因果学生首先通过<strong>回归双向教师的轨迹</strong>来初始化，
+    这弥合了全上下文去噪与块级因果生成之间的差距（类似此前的 slow-to-fast 视频蒸馏方法）。
+    随后在与推理时相同的因果契约下施加记忆式因果 DMD 训练，
+    <strong>逐步把 JoyAI-Echo 从真值前缀与记忆状态迁移到它自己生成的历史</strong>。
+    这种有调度的迁移减少了自回归长视频生成中的训练—测试不匹配，提升了对误差累积的鲁棒性。
+  </p>
+</div>
+
+<!-- ===== 5. Director Agent ===== -->
+<div class="section">
+  <h2>五、Director Agent（导演智能体）</h2>
+  <p>
+    长视频生成不仅需要模型层面的时间建模，还需要<strong>跨镜头的语义控制</strong>。
+    实际应用中，用户提示往往抽象、简短、且频繁修改。
+    虽然长视频生成模型可能内置记忆机制，但其<strong>记忆检索过程通常比较粗糙</strong>；
+    直接把用户提示当作模型输入，仍会导致<strong>误差跨镜头累积</strong>，
+    使长音视频生成对非专家用户构成挑战。
+  </p>
+  <div class="highlight">
+    <strong>要弥合的具体鸿沟：</strong>JoyAI-Echo 是用<strong>显式、结构化的镜头级文本条件</strong>训练的，
+    而真实用户输入通常<strong>结构化程度低得多</strong>。
+    Director Agent 建在生成器之上，负责把不完整或欠定的用户输入<strong>转换为与训练分布对齐的镜头条件</strong>，
+    通过智能体级记忆机制管理长程引用，并支持<strong>局部修订而无需重新生成整段视频</strong>。
+  </div>
+
+  <div class="figure">
+    <img src="echo_figures/fig3_director_agent.png" alt="Figure 3: Director Agent workflow">
+    <div class="caption">图 3：Director Agent 工作流总览。智能体把长视频生成组织为规划、生成、批评三个阶段。规划阶段把用户意图扩展为结构化剧本、角色、场景与镜头级规格；生成阶段把每个镜头编译为训练对齐的条件、检索相关历史镜头、用 KOK 选择构造固定与动态记忆条目，并调用 JoyAI-Echo；批评阶段由人类反馈或自动 critic 模型提供镜头级修订信号，回路到智能体做局部重生成与记忆更新。</div>
+  </div>
+
+  <h3>5.1 架构</h3>
+  <p>
+    Director Agent 采用<strong>两阶段「规划—生成」工作流</strong>，外加迭代式批评与修订。
+    生成的镜头可由用户或自动 critic 审阅；若需修订，系统<strong>只更新受影响的镜头条件及其相关记忆条目</strong>，
+    形成闭环生成过程。
+  </p>
+  <p>
+    组件层面，工作流由一个持久化的 <strong>Director workspace</strong> 配合
+    <strong>工具与技能（tool-and-skill）抽象</strong>实现。
+    workspace 为剧本到视频的生成管线提供持久执行上下文，维护整个流程中产生的中间与最终产物：
+    剧本、镜头列表、角色卡、场景卡、最终合成。
+  </p>
+  <table>
+    <tr><th>抽象</th><th>职责</th><th>带来的性质</th></tr>
+    <tr>
+      <td><strong>工具（tools）</strong></td>
+      <td>暴露预定义接口以<strong>修改持久工作流产物</strong>：更新项目状态、记录修订、注册生成输出</td>
+      <td>要求所有更新<strong>必须经由显式接口</strong>，使状态变更<strong>可追溯</strong>，
+      并减少多步智能体执行中的<strong>意外修改</strong></td>
+    </tr>
+    <tr>
+      <td><strong>技能（skills）</strong></td>
+      <td>编码指导智能体完成规划、上下文检索、条件准备与迭代修订的<strong>工作流知识</strong></td>
+      <td>让智能体遵循<strong>受控的生成协议</strong>，同时在消解模糊用户请求、
+      选择相关参考、执行局部修订时<strong>保留灵活性</strong></td>
+    </tr>
+  </table>
+  <p>这一分离的本质是：<strong>把「会改变状态的能力」与「过程性指导」分开</strong>。</p>
+
+  <h3>5.2 规划</h3>
+  <p>
+    规划阶段是用户自然语言请求与视频生成模型所需结构化输入之间的<strong>中间推理层</strong>。
+    智能体<strong>不直接</strong>把提示翻译成生成条件，而是先把意图组织为连贯的叙事结构、
+    解决欠定细节、并<strong>建立约束所有后续镜头的规则</strong>。
+  </p>
+  <p>流程是：</p>
+  <ol>
+    <li>解析用户高层意图；提示模糊时<strong>与用户交互澄清</strong>关键需求：
+    故事主题、视觉风格、角色设定、场景约束、视频时长、叙事方向</li>
+    <li>必要时用<strong>外部知识检索工具</strong>补充剧本、角色或场景细节的背景信息</li>
+    <li>产出<strong>全局故事描述并提交用户确认</strong></li>
+    <li>确认后，把全局描述<strong>分解为镜头级计划</strong>，匹配生成模型偏好的条件格式；
+    每个镜头指定视觉、叙事、时间与连续性信息（角色、动作、对话、时长）</li>
+  </ol>
+
+  <h3>5.3 记忆控制与生成</h3>
+  <p>
+    项目状态 <code>P_t</code> 包含剧本、角色卡、场景卡、镜头计划与修订记录；
+    生成历史 <code>H_t</code> 由 history manager 维护，含已生成镜头、关键帧、镜头描述、元数据与版本信息。
+    这种条件化设计<strong>避免把简短用户提示直接当作生成器输入</strong>，而是提供显式的结构化镜头级条件。
+  </p>
+  <div class="formula">R<sub>t</sub> = TopK<sub>S<sub>i</sub>∈H<sub>t</sub></sub> Rel<sub>φ</sub>(q<sub>t</sub>, S<sub>i</sub>),&nbsp;&nbsp;&nbsp; c<sub>t</sub> = T<sup>skill</sup><sub>LLM</sub>(u<sub>t</sub>, P<sub>t</sub>, R<sub>t</sub>)<span class="note">式 (16)：q_t 为当前镜头的语义查询，R_t 为检索到的参考镜头，Rel_φ 为语义相关性打分函数，T^skill_LLM 把高层描述转换为训练对齐的镜头级条件 c_t</span></div>
+
+  <h4 class="sub">固定记忆条目 vs 动态记忆条目</h4>
+  <p>智能体使用一个<strong>统一记忆库</strong>，同时含固定与动态两类条目：</p>
+  <ul>
+    <li><strong>固定条目（fixed）</strong>：遵循第 3 节的内部记忆机制，
+    与生成器的原生记忆格式<strong>保持兼容</strong>。
+    用于保持低层一致性——身份、外观、音色、人脸—声音对应。
+    可由角色卡、参考图像、参考音频或初始化镜头构造，在整个项目中<strong>相对稳定</strong>。</li>
+    <li><strong>动态条目（dynamic）</strong>：由智能体<strong>按语义相关性选择</strong>。
+    给定剧本、当前镜头计划与生成历史，先识别出与角色连续性、场景依赖、服装、道具、
+    动作流或叙事语境相关的历史参考镜头。
+    对每个选中的参考镜头，系统应用 <strong>KOK（Key-frame-of-Key-shot）策略</strong>
+    获取具体的音视频记忆条目。当前实现中，KOK 沿用第 3 节的槽位配对记忆构造，
+    并使用式 (8) 的<strong>能量式音频窗选择</strong>来获得同步的音视频记忆条目。</li>
+  </ul>
+  <div class="highlight">
+    <strong>这一设计的分工：</strong>把<strong>语义级记忆选择</strong>与<strong>模型级记忆使用</strong>分离。
+    智能体决定「当前镜头需要哪些长程参考」，而生成器仍以<strong>原生格式</strong>读取记忆。
+    这样记忆库既向生成器暴露了有用的历史信息，又<strong>减少了来自不相关镜头的干扰</strong>。
+  </div>
+
+  <h3>5.4 批评与修订</h3>
+  <p>
+    每个镜头生成后进入批评阶段，支持镜头级反馈与局部精炼。
+    当前工作流中这一阶段<strong>以 human-in-the-loop 为主</strong>：
+    用户可独立检视每个生成镜头并给出局部修订指令——
+    修改角色外观、动作执行、对话、相机运动、场景布局或音视频同步。
+    除人类反馈外，也可引入 <strong>critic 模型</strong>自动评估生成镜头的一致性与质量问题。
+  </p>
+  <p>
+    智能体解析反馈或 critic 结果，把识别出的问题<strong>定位到受影响的镜头条件与相关记忆条目</strong>，
+    必要时重写条件，然后<strong>只重新生成对应镜头</strong>，而不是整段视频。
+    修订后的镜头连同更新的关键帧、元数据与修订记录写回 history manager。
+    若该修改影响时间连续性或后续叙事依赖，智能体会<strong>进一步更新后续镜头使用的动态记忆</strong>，
+    确保后续生成检索到修订后的上下文。这形成一个通过局部反馈渐进精炼的闭环工作流。
+  </p>
+</div>
+
+<!-- ===== 6. 超分辨率 ===== -->
+<div class="section">
+  <h2>六、高效超分辨率</h2>
+  <p>
+    原生 720p 的长音视频生成能给出时间连贯的内容，但<strong>缺乏生产所需的精细空间细节</strong>。
+    论文引入一个联合音视频超分（SR）框架，把上采样视作<strong>条件生成</strong>：
+    给定 JoyAI-Echo 产出的低分辨率（LR）视频潜变量与粗糙音频潜变量，
+    SR 模型用<strong>单次扩散步</strong>在统一 Transformer 过程中生成对应的高分辨率（HR）视频与精炼音频。
+  </p>
+  <div class="highlight">
+    <strong>两档分辨率，共享同一架构、训练与蒸馏流程：</strong><br>
+    736×1280 → <strong>1152×1920（1K）</strong>&nbsp;&nbsp;以及&nbsp;&nbsp;736×1280 → <strong>1472×2560（2K）</strong>
+  </div>
+
+  <h3>6.1 条件视频超分与音频精炼</h3>
+
+  <h4 class="sub">数据</h4>
+  <p>
+    训练依赖精选的高质量音视频语料：约 <strong>876K 样本</strong>（1080p–4K 分辨率，5–17 秒时长）。
+    候选视频经多阶段质量管线过滤——<strong>IQA 模型</strong>对每帧的锐度、噪声水平、压缩伪影打分，
+    <strong>音频质量估计器</strong>评估信噪比、频谱清晰度、以及是否存在削波或背景嗡鸣。
+    只有<strong>同时通过视觉与听觉质量阈值</strong>的样本才被保留，
+    确保训练目标真正代表高保真音视频内容。
+  </p>
+  <p>
+    数据混合<strong>刻意强调困难案例</strong>：语音驱动的面部运动、屏幕上文字、
+    小物体、快速运动、密集纹理、镜头切换——以提升在最具挑战内容类别上的鲁棒性。
+  </p>
+
+  <h4 class="sub">形式化</h4>
+  <p>
+    SR 被形式化为<strong>文本与音视频共同条件化</strong>的生成任务：
+    给定文本提示 <code>c_text</code>、LR 视频潜变量 <code>z_v^lr</code> 与粗糙音频潜变量 <code>z_a^c</code>，
+    SR 模型通过<strong>单次 Transformer 前向</strong>生成 HR 潜变量预测 <code>(ẑ_v^hr, ẑ_a^ref)</code>。
+    视频与音频条件<strong>以加法方式</strong>注入统一 Transformer：
+    视频条件经由学习得到的<strong>跨分辨率投影</strong>进入，音频条件经由学习的线性层投影。
+    同一个 Transformer <strong>联合处理</strong>视频与音频 token，通过共享注意力保持跨模态一致性。
+  </p>
+
+  <h4 class="sub">跨分辨率条件注入（CondSRPatchifyProj）</h4>
+  <p>
+    空间 SR 的一个核心挑战是：<strong>LR 潜变量与 HR 潜变量位于不同的空间网格上</strong>——
+    例如 1K 档是 (23×40) vs (36×60)，2K 档是 (23×40) vs (46×80)。
+    为此引入 <strong>CondSRPatchifyProj</strong>：一个轻量的学习模块，
+    把原始 5D LR 潜变量直接映射到 HR token 空间。它由三级组成：
+  </p>
+  <ol>
+    <li>在 LR 空间分辨率上做<strong>逐帧残差卷积块</strong>，用于局部特征精炼</li>
+    <li>学习的<strong>线性空间映射</strong> <code>Linear(H_lr·W_lr, H_hr·W_hr)</code>，
+    把每个空间位置从 LR 网格映射到 HR 网格</li>
+    <li><strong>通道投影</strong> <code>Linear(C, D)</code> 映射到 Transformer 隐藏维度</li>
+  </ol>
+  <div class="highlight">
+    <strong>初始化技巧：</strong>空间投影初始化为<strong>最近邻插值</strong>，
+    通道投影初始化<strong>接近零</strong>，因此训练开始时条件贡献几乎可忽略，
+    从而实现<strong>稳定的 warm-up</strong>。
+  </div>
+
+  <h3>6.2 音视频一步蒸馏</h3>
+  <p>
+    上述多步 SR 模型充当 DMD 训练的<strong>教师</strong>。DMD 目标进一步与重建及感知锚组合以稳定训练：
+  </p>
+  <div class="formula">L = λ<sub>rec</sub> L<sub>rec</sub> + λ<sub>dmd</sub> L<sub>dmd</sub> + λ<sub>lpips</sub> L<sub>lpips</sub> + λ<sub>reg</sub> L<sub>reg</sub><span class="note">式 (17)：四项损失的作用见下表</span></div>
+  <table>
+    <tr><th>损失项</th><th>作用</th></tr>
+    <tr><td><code>L_rec</code></td><td>潜空间端点重建损失，针对教师提供的视频与音频 ODE 端点计算，<strong>保持结构、色彩与条件对齐</strong></td></tr>
+    <tr><td><code>L_lpips</code></td><td>LPIPS 损失，为视频局部细节提供<strong>像素空间感知监督</strong>，使画面更锐利</td></tr>
+    <tr><td><code>L_dmd</code></td><td>把学生匹配到教师分布，<strong>补偿被移除的中间去噪步</strong></td></tr>
+    <tr><td><code>L_reg</code></td><td>正则项，包含时间步、噪声预测或时间一致性等辅助约束</td></tr>
+  </table>
+  <p>
+    整体上，重建与 LPIPS 项<strong>稳定</strong> DMD 训练目标，而 DMD 提升<strong>真实感与高频保真</strong>。
+    这一目标把完整去噪轨迹<strong>压缩为一个联合音视频单步生成器</strong>，
+    同时保留多步教师的精炼行为。
+  </p>
+
+  <h4 class="sub">基于 LoRA 的高效蒸馏</h4>
+  <p>
+    1K 分辨率 SR 使视频 token 数相比 720p 阶段增加约 <strong>2.25×</strong>，
+    使<strong>内存消耗成为主要瓶颈</strong>。
+    解法是在<strong>冻结的基础权重</strong>上做 <strong>LoRA</strong> 微调，
+    在 DMD 训练期间<strong>在教师与学生之间切换适配器</strong>，
+    避免在内存中维护多份完整模型副本。分布式训练用 <strong>FSDP</strong>，
+    且<strong>只优化学生适配器，教师保持固定</strong>。
+  </p>
+
+  <h4 class="sub">推理</h4>
+  <p>
+    JoyAI-Echo 先生成 720p 视频潜变量及其对应音频潜变量，
+    随后送入一步 SR 生成器，在<strong>单次前向</strong>中产出高分辨率精炼视频与精炼音频。
+  </p>
+</div>
+
+<!-- ===== 7. 实验评估 ===== -->
+<div class="section">
+  <h2>七、实验评估</h2>
+
+  <h3>7.1 实验设置</h3>
+  <h4 class="sub">评测基准</h4>
+  <p>
+    评测在一个精心构建的长音视频生成基准上进行：<strong>100 个故事，共 3,000 个镜头</strong>。
+    每个故事含 <strong>30 个连续镜头</strong>，每镜头固定为 <strong>241 帧 @ 25 fps</strong>。
+    基准沿两条正交轴组织：
+  </p>
+  <ul>
+    <li><strong>角色来源</strong>：50 个故事（1,500 镜头）使用<strong>指定 IP 角色</strong>，
+    50 个故事（1,500 镜头）使用<strong>原创角色</strong></li>
+    <li><strong>视觉风格</strong>：30 个故事（900 镜头）为<strong>动画风格</strong>，
+    70 个故事（2,100 镜头）为<strong>真人实拍风格</strong></li>
+  </ul>
+  <p>
+    镜头级提示提供详细多模态条件：角色身份、对话、动作、情绪、相机运动、音效、背景音乐，
+    从而可同时评估长视频生成中的<strong>视觉连续性</strong>与<strong>音视频一致性</strong>。
+  </p>
+
+  <h4 class="sub">五个维度的评测指标</h4>
+  <table>
+    <tr><th>维度</th><th>指标</th><th>测量方式</th></tr>
+    <tr class="group"><td colspan="3">(i) 跨镜头一致性</td></tr>
+    <tr><td>视觉语义连贯</td><td><strong>ViCLIP Similarity</strong></td><td>所有镜头对之间 ViCLIP 视频嵌入的成对余弦相似度</td></tr>
+    <tr><td>角色身份一致</td><td><strong>Self-CIDS</strong></td><td>逐角色跨镜头评估：GroundingDINO 做角色检测，Torchreid 做身体嵌入，FaceNet 做人脸嵌入</td></tr>
+    <tr><td>说话人一致</td><td><strong>Voice Consistency</strong></td><td>用 3DSpeaker 说话人验证嵌入的余弦相似度衡量同角色跨镜头一致性</td></tr>
+    <tr class="group"><td colspan="3">(ii) 视频质量</td></tr>
+    <tr><td>美学 / 成像质量</td><td><strong>Aesthetic / Imaging</strong></td><td>采用 VBench-Long 的 slow-fast 评测协议：拼接视频切成 2 秒片段后评估</td></tr>
+    <tr class="group"><td colspan="3">(iii) 文本一致性</td></tr>
+    <tr><td>文本—视频对齐</td><td><strong>CLIP score</strong></td><td>生成内容与输入故事脚本之间的一致性</td></tr>
+    <tr class="group"><td colspan="3">(iv) 语音内容准确性</td></tr>
+    <tr><td>语音语义保真</td><td><strong>speech_accuracy</strong></td><td>Whisper ASR 转写生成音频，与脚本真值对话计算 WER，取 <code>max(0, 1−WER)</code> 并在所有对话镜头上平均</td></tr>
+  </table>
+  <div class="highlight">
+    <strong>语音准确性这个指标为何重要：</strong>它专门用来区分
+    「产出<strong>语义有意义</strong>语音的联合音视频生成模型」与
+    「产出<strong>时间上同步但语义无意义</strong>音频的 video-to-audio 级联方法」。
+    后文的结果显示，这正是级联方法的致命弱点。
+  </div>
+
+  <h4 class="sub">对比基线（三类）</h4>
+  <ul>
+    <li><strong>(i) 联合音视频生成</strong>：JavisDiT++（层次时空先验同步 + 模态特定 MoE）、
+    LTX-2（DiT 音视频生成，含 Gemma 提示增强）、LTX-2.3（LTX-2 的音频质量与提示遵循改进版）。
+    这些基线每个镜头从其结构化文本提示<strong>独立生成</strong>（约 10 秒/镜头），再拼接为长视频；
+    LTX 系列从第二个镜头起<strong>以前一镜头最后一帧为条件</strong>，以传播局部视觉连续性。</li>
+    <li><strong>(ii) 级联生成（视频生成 + 音频后处理）</strong>：
+    ShotStream + MMAudio、StoryMem + MMAudio。
+    同为 30 镜头设定：先按视觉提示生成 10 秒静音视频，再用 MMAudio 合成音频（可用时使用镜头级音频描述）。</li>
+    <li><strong>(iii) 原生长音视频生成</strong>：<strong>Happy Oyster</strong>（Directing 模式）——
+    基于原生多模态架构的流式生成世界模型，统一框架同步生成视觉与听觉信号。
+    由于 Happy Oyster 有 <strong>3 分钟</strong>最大连续生成限制，
+    对该基线的评测协议调整为：提供每个故事<strong>前 18 个镜头</strong>对应的文本脚本。</li>
+  </ul>
+
+  <h3>7.2 原生 JoyAI-Echo 模型的评测</h3>
+
+  <h4 class="sub">用户偏好研究（GSB 盲测）</h4>
+  <p>
+    用户研究采用<strong>盲测成对比较</strong>协议，即 <strong>Good–Similar–Bad (GSB)</strong>。
+    两个视频的顺序在每对中随机化，每对由多位标注者评估；
+    每个评测维度上，标注者选择 Good、Similar 或 Bad，最终结果以所有标注对上的平均百分比报告。
+  </p>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th rowspan="2">评测维度</th>
+      <th colspan="3" style="text-align:center">长视频（vs Happy Oyster Directing）</th>
+      <th colspan="3" style="text-align:center">短视频 · 人物中心（vs Wan 2.6）</th>
+    </tr>
+    <tr>
+      <th class="num">JoyAI-Echo</th><th class="num">Tie</th><th class="num">Happy Oyster</th>
+      <th class="num">JoyAI-Echo</th><th class="num">Tie</th><th class="num">Wan 2.6</th>
+    </tr>
+    <tr>
+      <td>视觉美学</td>
+      <td class="num best">63.6%</td><td class="num">8.8%</td><td class="num">27.6%</td>
+      <td class="num best">58.8%</td><td class="num">14.7%</td><td class="num">26.5%</td>
+    </tr>
+    <tr>
+      <td>音频质量</td>
+      <td class="num best">81.7%</td><td class="num">6.5%</td><td class="num">11.8%</td>
+      <td class="num">32.3%</td><td class="num">30.9%</td><td class="num">36.8%</td>
+    </tr>
+    <tr>
+      <td>提示遵循</td>
+      <td class="num best">80.6%</td><td class="num">13.5%</td><td class="num">5.9%</td>
+      <td class="num">33.8%</td><td class="num">36.8%</td><td class="num">29.4%</td>
+    </tr>
+    <tr>
+      <td>IP 一致性</td>
+      <td class="num best">59.4%</td><td class="num">12.9%</td><td class="num">27.7%</td>
+      <td class="num">—</td><td class="num">—</td><td class="num">—</td>
+    </tr>
+  </table>
+  </div>
+  <div class="caption" style="font-size:0.88em;color:#666;font-style:italic;text-align:center;margin-top:-6px;">表 1：基于 GSB 成对比较的用户研究，数字为用户偏好百分比</div>
+  <p>
+    长视频侧的优势非常明显，尤其是<strong>音频质量（81.7% vs 11.8%）</strong>与
+    <strong>提示遵循（80.6% vs 5.9%）</strong>。
+    短视频人物中心任务上，JoyAI-Echo 在<strong>视觉美学</strong>上明显胜出（58.8% vs 26.5%），
+    音频质量与提示遵循则与 Wan 2.6 大致相当（Tie 比例较高，音频质量上 Wan 2.6 略占优）。
+  </p>
+
+  <h4 class="sub">定量对比</h4>
+  <div class="table-wrap">
+  <table>
+    <tr>
+      <th rowspan="2">方法</th>
+      <th colspan="3" style="text-align:center">跨镜头一致性</th>
+      <th colspan="2" style="text-align:center">视频质量</th>
+      <th style="text-align:center">文本一致性</th>
+      <th style="text-align:center">语音</th>
+    </tr>
+    <tr>
+      <th class="num">ViCLIP</th><th class="num">Self-CIDS</th><th class="num">Voice</th>
+      <th class="num">Aesthetic</th><th class="num">Imaging</th>
+      <th class="num">CLIP</th><th class="num">Acc</th>
+    </tr>
+    <tr>
+      <td>JavisDiT++</td>
+      <td class="num">0.6955</td><td class="num">0.5621</td><td class="num">0.7933</td>
+      <td class="num">0.5019</td><td class="num">0.6084</td>
+      <td class="num">0.2522</td><td class="num">0.0073</td>
+    </tr>
+    <tr>
+      <td>LTX-2</td>
+      <td class="num">0.6718</td><td class="num">0.5918</td><td class="num">0.7339</td>
+      <td class="num">0.5510</td><td class="num">0.5242</td>
+      <td class="num">0.2537</td><td class="num second">0.8564</td>
+    </tr>
+    <tr>
+      <td>LTX-2.3</td>
+      <td class="num">0.7047</td><td class="num">0.6135</td><td class="num">0.6847</td>
+      <td class="num">0.5436</td><td class="num">0.4751</td>
+      <td class="num second">0.2559</td><td class="num">0.8466</td>
+    </tr>
+    <tr>
+      <td>ShotStream + MMAudio</td>
+      <td class="num second">0.7988</td><td class="num">0.7308</td><td class="num second">0.7945</td>
+      <td class="num">0.5255</td><td class="num">0.6044</td>
+      <td class="num">0.1998</td><td class="num">0.0059</td>
+    </tr>
+    <tr>
+      <td>StoryMem + MMAudio</td>
+      <td class="num">0.7897</td><td class="num second">0.7491</td><td class="num">0.7643</td>
+      <td class="num">0.5265</td><td class="num">0.6320</td>
+      <td class="num">0.2368</td><td class="num">0.0066</td>
+    </tr>
+    <tr>
+      <td>Happy Oyster (Directing)</td>
+      <td class="num">0.7535</td><td class="num">0.6940</td><td class="num">0.7705</td>
+      <td class="num second">0.5606</td><td class="num second">0.6701</td>
+      <td class="num">0.2544</td><td class="num">0.0626</td>
+    </tr>
+    <tr class="ours">
+      <td>JoyAI-Echo</td>
+      <td class="num best">0.8026</td><td class="num best">0.7793</td><td class="num best">0.8129</td>
+      <td class="num best">0.5679</td><td class="num best">0.7058</td>
+      <td class="num best">0.2658</td><td class="num best">0.8646</td>
+    </tr>
+  </table>
+  </div>
+  <div class="caption" style="font-size:0.88em;color:#666;font-style:italic;text-align:center;margin-top:-6px;">表 2：基线方法定量对比。<span class="best">加粗</span>为最优，<span class="second">下划线</span>为次优</div>
+
+  <p>JoyAI-Echo 在<strong>全部评测维度上取得最佳</strong>。逐项来看：</p>
+  <ul>
+    <li><strong>跨镜头一致性：</strong>ViCLIP 0.8026、Self-CIDS 0.7793、Voice 0.8129 全部第一。
+    与各指标上最强的基线相比，<strong>Self-CIDS 提升 0.0302</strong>，
+    <strong>voice consistency 提升 0.0184</strong>，
+    说明在长时程多镜头生成中对<strong>角色身份与说话人身份</strong>的保持更好。</li>
+    <li><strong>语音准确性揭示的级联方法硬伤：</strong>
+    尽管 ShotStream+MMAudio 与 StoryMem+MMAudio 取得了有竞争力的视觉一致性
+    （ViCLIP 0.7988 / 0.7897，Self-CIDS 0.7308 / 0.7491），
+    它们的语音准确性<strong>极低（0.0059 / 0.0066）</strong>——
+    因为<strong>事后音频生成阶段无法可靠复现脚本对话</strong>。
+    Happy Oyster 的 0.0626 同样很低。</li>
+    <li><strong>视频质量：</strong>美学 0.5679、成像 0.7058 均最佳，
+    说明所提的长视频生成与精炼管线在<strong>保持全局时间连贯的同时提升了局部视觉保真</strong>。</li>
+    <li><strong>文本一致性：</strong>CLIP 0.2658 最高，超过 LTX-2.3、Happy Oyster 等基线。</li>
+    <li><strong>语音内容准确性：</strong>0.8646，<strong>略胜 LTX-2（0.8564）</strong>，
+    而<strong>大幅超越</strong>级联 video-to-audio 基线与 Happy Oyster。
+    这表明 JoyAI-Echo 不只是生成时间同步的音频，
+    还能<strong>保留脚本对话的语义内容</strong>。</li>
+  </ul>
+
+  <h4 class="sub">定性对比</h4>
+  <div class="figure">
+    <img src="echo_figures/fig4_qualitative.jpg" alt="Figure 4: Qualitative comparison with Happy Oyster">
+    <div class="caption">图 4：JoyAI-Echo 与 Happy Oyster 的定性对比。展示同一长故事中若干时间上分离镜头的生成帧。红色文字标出提示中的关键指令——基线常常无法保持被要求的物体、动作、空间关系或场景细节，而 JoyAI-Echo 更忠实地遵循这些指令。</div>
+  </div>
+  <p>
+    图 4 覆盖多种场景：厨房场景、仓库对峙、巫师探索城堡、蝙蝠侠巡逻序列。
+    JoyAI-Echo 在长时程推演中更好地保持了<strong>角色外观、场景布局、背景细节与动作连续性</strong>。
+    相比之下，Happy Oyster 表现出更明显的<strong>时间漂移</strong>：
+    角色身份改变、重要物体丢失或被替换、远距镜头之间场景构成一致性更弱。具体例子：
+  </p>
+  <ul>
+    <li><strong>第一个故事</strong>：当要求女性角色出现在男性角色身旁时，JoyAI-Echo 正确保持了该女性角色</li>
+    <li><strong>第二个故事</strong>：更好地匹配指定角色动作，如女性把枪向前推</li>
+    <li><strong>第三个故事</strong>：维持了要求的城堡走廊场景设定</li>
+    <li><strong>第四个故事</strong>：更好地遵循了蝙蝠侠追逐行进货车的动作叙事</li>
+  </ul>
+
+  <h3>7.3 Director Agent 与超分扩展</h3>
+  <p>
+    基于所提 Director Agent 与超分框架的实验表明，两者在<strong>语义连贯性与生成质量</strong>上均有提升：
+  </p>
+  <ul>
+    <li><strong>Director Agent</strong> 有效弥合了<strong>模糊用户提示</strong>与<strong>结构化生成器输入</strong>之间的差距，
+    减少跨镜头误差累积，同时通过其记忆与 critic 机制支持灵活的局部修订。</li>
+    <li><strong>一步蒸馏超分模块</strong>实现了高效的联合音视频精炼：
+    相比多步基线，在<strong>保持有竞争力的保真度与时间一致性</strong>前提下，
+    实现 <strong>1.5× 更高的空间分辨率</strong>。</li>
+  </ul>
+  <p>
+    两者共同使 JoyAI-Echo 能生成<strong>长时程、高分辨率</strong>视频，
+    具备稳定的角色一致性、自然的镜头转场与实时推理能力，
+    验证了这条<strong>层次化「规划—精炼」管线</strong>的有效性。
+  </p>
+</div>
+
+<!-- ===== 8. 核心创新总结 ===== -->
+<div class="section">
+  <h2>八、核心创新点总结</h2>
+  <div class="innovations">
+    <div class="card">
+      <span class="num">1</span>
+      <h4>槽位配对的跨模态音视频记忆库</h4>
+      <p>在<strong>事件层面</strong>把视觉外观与说话人音色绑定为配对槽位，
+      配合「前 3 镜头锚定 + 最近 4 镜头上下文」的混合保留策略，
+      让身份与音色在跨越五分钟的视频中保持一致。记忆 token 只作条件、不作预测目标，
+      并使用独立位置编码避免被误读为时间前缀。</p>
+    </div>
+    <div class="card">
+      <span class="num">2</span>
+      <h4>两种掩码约束的记忆注入方式</h4>
+      <p><strong>层特定音频记忆掩码</strong>：前 70% 层隔离记忆，让当前语音内容与发音先形成，
+      后 30% 层才引入音色。<strong>槽位感知跨模态掩码</strong>：第 i 个视觉槽位只与第 i 个音频槽位交互，
+      显式禁止跨事件槽位交互，从机制上防止人脸—声音错配；目标视频 token 只关注目标音频 token，
+      确保当前嘴型由当前语音驱动。</p>
+    </div>
+    <div class="card">
+      <span class="num">3</span>
+      <h4>基于记忆的三段式后训练管线</h4>
+      <p>记忆式 SFT（480p→720p 渐进，把单镜头视为零记忆特例统一训练）→
+      跨模态 RLHF（OmniNFT 的模态级优势路由、层级梯度手术、区域级损失重加权）→
+      记忆式 DMD（8 步学生，教师/学生/critic 共享同一记忆条件，<strong>7.5× 加速</strong>）。
+      DMD 训练期对记忆输入施加退化以模拟推理漂移。</p>
+    </div>
+    <div class="card">
+      <span class="num">4</span>
+      <h4>Director Agent：把对话变成生成接口</h4>
+      <p>通过「工具改状态、技能给指导」的抽象把用户模糊意图编译为训练对齐的镜头条件；
+      记忆库分为兼容生成器原生格式的<strong>固定条目</strong>与按语义相关性用 KOK 策略选取的<strong>动态条目</strong>，
+      实现语义级记忆选择与模型级记忆使用的分离；修订时<strong>只重生成受影响镜头</strong>并更新后续动态记忆。</p>
+    </div>
+    <div class="card">
+      <span class="num">5</span>
+      <h4>一步联合音视频超分</h4>
+      <p>把上采样视作条件生成：CondSRPatchifyProj 解决 LR/HR 空间网格不匹配问题
+      （空间投影初始化为最近邻、通道投影初始化近零以稳定 warm-up）；
+      四项损失（rec + dmd + lpips + reg）组合把完整去噪轨迹压缩为单步生成器；
+      LoRA + 适配器切换 + FSDP 解决 1K 分辨率下 token 数增加 2.25× 带来的内存瓶颈。</p>
+    </div>
+    <div class="card">
+      <span class="num">6</span>
+      <h4>百万身份级的身份中心数据语料</h4>
+      <p>基本单位从「孤立片段」改为「同一反复出现角色的一组视觉多样单镜头片段」，
+      超过 100 万个角色身份。全局 DBSCAN 身份发现 + 自适应接受阈值 + 场景分组多样性筛选 +
+      严格共识比例的局部 tracklet 分配，配合四轴质量过滤（KVQ / 拉普拉斯方差 / OCR / 光流），
+      并在<strong>身份层面</strong>联动过滤。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 9. 结论 ===== -->
+<div class="section">
+  <h2>九、结论</h2>
+  <p>
+    JoyAI-Echo 通过一个跨模态音视频记忆库解决了长视频生成的身份一致性问题，
+    并用「SFT + RLHF + DMD」的后训练管线同时改进生成质量与推理效率，
+    使其在长视频生成上超越 Happy Oyster、在人物中心任务上超过 Wan 2.6。
+    交互式智能体与轻量超分模块进一步提供了实时对话式编辑与高清流式输出。
+  </p>
+  <div class="highlight">
+    <strong>论文的核心贡献定位：</strong>据作者所知，JoyAI-Echo 是<strong>首个同时</strong>做到
+    长程跨模态一致性、分钟级实时生成、对话式交互、高分辨率输出而<strong>不在任一项上妥协</strong>的框架。
+    它同时保留并进一步增强了短视频音视频生成的能力。
+  </div>
+  <p>
+    从技术路线上看，这份工作值得注意的地方在于它把「一致性」问题拆成了两个不同层次分别处理：
+    <strong>模型层</strong>用槽位配对记忆与两种注意力掩码保证低层的身份与音色一致，
+    <strong>智能体层</strong>用固定/动态记忆条目与 KOK 选择保证高层的叙事与语义一致。
+    这种分层让记忆检索既能被语义驱动，又不必改变生成器的原生记忆格式。
+  </p>
+  <p>
+    另一处工程上的诚实记录：直接把标准 DMD 用于音频分支<strong>不稳定并会引入可听噪声伪影</strong>，
+    需要对优化器动量做 EMA 平滑才能收敛；
+    以及 DMD 训练期对记忆输入<strong>主动施加退化</strong>来匹配推理时的记忆漂移——
+    这类细节通常只有真正跑通长视频推演才会遇到。
+  </p>
+</div>
+
+<div class="footer">
+  本报告基于论文自动生成：JoyAI-Echo: Pushing the Frontier of Long Audio-Visual Generation (Li et al., 2026)<br>
+  代码：https://github.com/jd-opensource/JoyAI-Echo&nbsp;&nbsp;|&nbsp;&nbsp;项目页：https://echo-team-joy-future-academy-jd.github.io/Echo-LongVideo-Page/
+</div>
+
+</div>
+</body>
+</html>

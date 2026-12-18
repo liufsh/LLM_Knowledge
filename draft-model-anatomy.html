@@ -1,0 +1,1196 @@
+<title>草稿模型解剖</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&family=Noto+Sans+SC:wght@400;500&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* 布局: 单列阅读栏(≈66ch)居中, 图表与宽表格脱出到容器满宽, 各自独立横向滚动 */
+:root{
+  --bg:#F6F7F9;
+  --surface:#FFFFFF;
+  --surface-2:#EBEEF3;
+  --ink:#14171C;
+  --muted:#5C6675;
+  --line:#D6DBE3;
+  --target:#2B41C4;   /* 目标模型 · 已确定的 token */
+  --draft:#A9680A;    /* 草稿器 · 待验证的 token */
+  --ok:#0C7159;       /* 接受 */
+  --no:#B8382A;       /* 拒绝 */
+
+  --f-display:"Noto Serif SC","Songti SC",SimSun,Georgia,serif;
+  --f-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1116; --surface:#161A21; --surface-2:#1F242D;
+    --ink:#E4E8EF; --muted:#96A1B3; --line:#2B323D;
+    --target:#8699FF; --draft:#E2A542; --ok:#3EC4A2; --no:#FF8575;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1116; --surface:#161A21; --surface-2:#1F242D;
+  --ink:#E4E8EF; --muted:#96A1B3; --line:#2B323D;
+  --target:#8699FF; --draft:#E2A542; --ok:#3EC4A2; --no:#FF8575;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:var(--f-body); font-size:15.5px; line-height:1.78;
+  margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 72px;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1000px;margin:0 auto}
+.col{max-width:40rem}
+
+/* ---- 头部 ---- */
+header.top{padding-block:44px 30px;border-bottom:1px solid var(--line)}
+.kicker{
+  font-family:var(--f-mono); font-size:11px; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--draft); margin:0 0 14px;
+}
+h1{
+  font-family:var(--f-display); font-weight:700; font-size:clamp(30px,6.4vw,46px);
+  line-height:1.18; letter-spacing:-.01em; margin:0 0 16px; text-wrap:balance;
+}
+.lede{font-size:17px;color:var(--muted);margin:0;max-width:38rem;text-wrap:pretty}
+.lede b{color:var(--ink);font-weight:500}
+
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:3px;
+  margin-block:30px 0;overflow:hidden}
+.fact{background:var(--surface);padding:14px 16px;min-width:0}
+.fact .n{font-family:var(--f-mono);font-size:22px;font-weight:500;color:var(--ink);
+  font-variant-numeric:tabular-nums;line-height:1.25}
+.fact .k{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5}
+
+/* ---- 章节 ---- */
+section{padding-block:40px 6px}
+section + section{border-top:1px solid var(--line)}
+h2{
+  font-family:var(--f-display); font-weight:700; font-size:clamp(21px,3.6vw,27px);
+  line-height:1.32; margin:0 0 6px; text-wrap:balance;
+}
+h2 .num{font-family:var(--f-mono);font-size:13px;color:var(--draft);
+  display:block;font-weight:500;letter-spacing:.1em;margin-bottom:7px}
+h3{font-family:var(--f-body);font-weight:500;font-size:16px;margin:30px 0 6px;color:var(--ink)}
+.sub{color:var(--muted);font-size:14.5px;margin:0 0 20px;max-width:38rem}
+p{margin:0 0 15px;max-width:40rem;text-wrap:pretty}
+ul,ol{margin:0 0 15px;padding-left:1.2em;max-width:40rem}
+li{margin-bottom:7px}
+li::marker{color:var(--muted)}
+strong{font-weight:500;color:var(--ink)}
+code{font-family:var(--f-mono);font-size:.845em;background:var(--surface-2);
+  padding:.1em .38em;border-radius:3px;color:var(--ink);word-break:break-word}
+a{color:var(--target);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--target) 35%,transparent)}
+a:hover{border-bottom-color:var(--target)}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--draft);outline-offset:3px;border-radius:2px}
+
+/* 语义着色 */
+.c-t{color:var(--target);font-weight:500}
+.c-d{color:var(--draft);font-weight:500}
+.c-o{color:var(--ok);font-weight:500}
+.c-n{color:var(--no);font-weight:500}
+
+/* ---- 图 ---- */
+figure{margin:26px 0 30px}
+.scroll{overflow-x:auto;overflow-y:hidden;background:var(--surface);
+  border:1px solid var(--line);border-radius:4px}
+.scroll svg{display:block;width:100%;height:auto;min-width:660px}
+figcaption{font-size:12.8px;color:var(--muted);margin-top:9px;line-height:1.65;max-width:40rem}
+figcaption b{color:var(--ink);font-weight:500}
+svg text{font-family:var(--f-body);font-size:11.5px}
+svg text.m{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+svg text.lbl{font-size:10.5px}
+svg text.hd{font-size:12.5px;font-weight:500}
+.t-ink{fill:var(--ink)} .t-mut{fill:var(--muted)} .t-tgt{fill:var(--target)}
+.t-drf{fill:var(--draft)} .t-ok{fill:var(--ok)} .t-no{fill:var(--no)} .t-inv{fill:var(--surface)}
+.f-tgt{fill:var(--target)} .f-drf{fill:var(--draft)} .f-ok{fill:var(--ok)} .f-no{fill:var(--no)}
+.f-s{fill:var(--surface)} .f-s2{fill:var(--surface-2)} .f-n{fill:none} .f-bg{fill:var(--bg)}
+.st-ln{stroke:var(--line)} .st-tgt{stroke:var(--target)} .st-drf{stroke:var(--draft)}
+.st-mut{stroke:var(--muted)} .st-ok{stroke:var(--ok)} .st-no{stroke:var(--no)} .st-ink{stroke:var(--ink)}
+
+/* ---- 表 ---- */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:4px;margin:24px 0 10px}
+table{border-collapse:collapse;width:100%;font-size:13.2px;background:var(--surface)}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{font-size:11px;letter-spacing:.07em;color:var(--muted);font-weight:500;
+  text-transform:uppercase;background:var(--surface-2)}
+tbody tr:last-child td{border-bottom:none}
+td.n,th.n{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+td.k{font-family:var(--f-mono);font-size:12px;color:var(--muted);white-space:normal;min-width:11rem}
+td.w{white-space:normal;min-width:14rem}
+.best{color:var(--ok);font-weight:500}
+.bad{color:var(--no);font-weight:500}
+
+/* ---- 公式 / 提示 ---- */
+.eq{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--target);
+  border-radius:3px;padding:16px 18px;margin:22px 0;max-width:40rem}
+.eq .f{font-family:var(--f-mono);font-size:15px;color:var(--ink);line-height:1.7}
+.eq .w{font-size:13px;color:var(--muted);margin-top:9px;line-height:1.6}
+.note{border-left:3px solid var(--draft);background:var(--surface);border:1px solid var(--line);
+  border-left-width:3px;border-radius:3px;padding:14px 17px;margin:22px 0;max-width:40rem;
+  font-size:14px;color:var(--muted);line-height:1.7}
+.note .h{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--draft);
+  font-family:var(--f-mono);display:block;margin-bottom:6px}
+.note b{color:var(--ink);font-weight:500}
+
+/* ---- 两列并排 ---- */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:4px;margin:24px 0;overflow:hidden}
+.two > div{background:var(--surface);padding:17px 19px;min-width:0}
+.two h4{margin:0 0 5px;font-size:15px;font-weight:500;font-family:var(--f-body)}
+.two .tag{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.09em;color:var(--muted);
+  text-transform:uppercase;margin:0 0 9px}
+.two p{font-size:13.6px;margin:0 0 9px;color:var(--muted);line-height:1.68;max-width:none}
+.two p:last-child{margin-bottom:0}
+.two p b{color:var(--ink)}
+
+/* ---- 图例 ---- */
+.legend{display:flex;flex-wrap:wrap;gap:7px 18px;margin:0 0 4px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:2px;display:inline-block;flex:none}
+
+/* ---- 结尾 ---- */
+details{border:1px solid var(--line);border-radius:4px;background:var(--surface);
+  padding:13px 17px;margin:20px 0;max-width:40rem}
+summary{cursor:pointer;font-size:14px;font-weight:500;color:var(--ink)}
+details[open] summary{margin-bottom:11px}
+details p,details li{font-size:13.4px;color:var(--muted);line-height:1.7}
+footer{padding-block:34px 0;border-top:1px solid var(--line);margin-top:40px;
+  font-size:12.6px;color:var(--muted);max-width:40rem;line-height:1.75}
+footer p{font-size:12.6px;max-width:none}
+.ngram-code{max-width:100%;overflow-x:auto;background:var(--surface);border:1px solid var(--line);
+  border-radius:4px;padding:16px 18px;font-family:var(--f-mono);font-size:12px;line-height:1.8;margin:22px 0}
+.ngram-code code{padding:0;background:none;font-size:inherit;word-break:normal}
+.ngram-links{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;margin:18px 0 0}
+#ngram-gpu{scroll-margin-top:24px}
+#ngram-gpu .eq .f{overflow-wrap:anywhere}
+
+@media (max-width:560px){
+  body{font-size:15px}
+  .scroll svg{min-width:620px}
+  th,td{padding:8px 10px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <p class="kicker">投机解码 · 草稿模型</p>
+  <h1>草稿模型解剖</h1>
+  <p class="lede">一个 27B 的模型每吐一个 token，都要把 54 GB 权重从显存搬一遍。
+  <b>草稿模型</b>就是为了摊薄这次搬运而存在的：它先猜一整串，让大模型一次性验证。
+  下面以 Qwen3.8-27B 的两个真实草稿器 <b>DFlash 2</b> 与 <b>DSpine</b> 为例，
+  讲清它怎么工作、两条并行起草的思路有什么不同，以及那些加速倍数该怎么读。
+  另外补充 <a href="#ngram-gpu"><b>ngram_gpu</b></a>：一条不训练神经网络、直接从历史 token 中查找续写的草稿路线。</p>
+
+  <div class="facts">
+    <div class="fact"><div class="n">5 层</div><div class="k">两个草稿器的网络深度，对比目标模型的 64 层</div></div>
+    <div class="fact"><div class="n">3.43×</div><div class="k">DFlash 2 在单请求 GSM8K 上的吞吐加速</div></div>
+    <div class="fact"><div class="n">1.01×</div><div class="k">同一个草稿器，并发 32 的 MT-Bench 上</div></div>
+    <div class="fact"><div class="n">无损</div><div class="k">贪心输出与目标模型逐 token 相同</div></div>
+  </div>
+</header>
+
+<section>
+  <h2><span class="num">问题</span>慢在搬权重，不在算</h2>
+  <p class="sub">这是理解草稿模型的唯一前提：自回归解码浪费的不是算力，而是把算力空置着等内存。</p>
+
+  <p>一次前向传播要读完模型的全部权重。按 27B 参数、BF16 精度粗算是 54 GB；
+  H200 的显存带宽约 4.8 TB/s，光搬这一趟就要 <strong>11.3 ms</strong>。
+  而模型卡实测的自回归吞吐是 68.9 tok/s，也就是每个 token 14.5 ms ——
+  <strong>搬权重吃掉了其中约八成</strong>。剩下的时间里，GPU 的乘加单元基本在发呆。</p>
+
+  <p>关键的推论在这里：既然时间花在搬运上，那么<strong>这一趟搬运顺手算 1 个位置还是 16 个位置，几乎同价</strong>。
+  自回归解码每次只用掉其中 1 个位置的容量，白白浪费了另外 15 个。</p>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 760 212" role="img" aria-label="单次前向的时间构成：搬运权重占 11.3 毫秒，其余约 3.2 毫秒；同一次前向算 1 个位置与算 16 个位置耗时相同">
+        <rect x="0" y="0" width="760" height="212" class="f-s"/>
+        <text x="16" y="24" class="hd t-ink">单次前向 ≈ 14.5 ms（实测 68.9 tok/s）</text>
+        <rect x="16" y="36" width="553" height="38" class="f-tgt"/>
+        <rect x="569" y="36" width="151" height="38" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="30" y="60" class="t-inv m">搬 54 GB 权重 ≈ 11.3 ms</text>
+        <text x="583" y="54" class="lbl t-mut">其余 ≈ 3.2 ms</text>
+        <text x="583" y="68" class="lbl t-mut">（算 + 调度 + 采样）</text>
+        <text x="16" y="92" class="lbl t-mut">带宽决定的下限 ——— 约 78% 的时间与「算多少」无关</text>
+
+        <line x1="16" y1="106" x2="744" y2="106" class="st-ln" stroke-width="1"/>
+
+        <text x="16" y="132" class="lbl t-mut">一次前向算 1 个位置</text>
+        <rect x="196" y="120" width="34" height="24" class="f-tgt"/>
+        <rect x="232" y="120" width="488" height="24" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="476" y="136" text-anchor="middle" class="lbl t-mut">这 15 个位置的容量被浪费了</text>
+
+        <text x="16" y="178" class="lbl t-mut">一次前向算 16 个位置</text>
+        <rect x="196" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="232" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="268" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="304" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="340" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="376" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="412" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="448" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="484" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="520" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="556" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="592" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="628" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="664" y="166" width="34" height="24" class="f-tgt"/>
+        <rect x="700" y="166" width="20" height="24" class="f-tgt"/>
+        <text x="16" y="204" class="lbl t-drf">两行的墙上时间几乎一样 —— 这就是投机解码能换来的东西</text>
+      </svg>
+    </div>
+    <figcaption><b>图 1 · 带宽受限的单步解码。</b>
+    54 GB／4.8 TB/s 的除法是粗算，用来说明量级；它与卡片上实测的 14.5 ms 对得上，
+    说明这一步确实被权重搬运主导。前提是把 Qwen3.8-27B 当成 27B 稠密、BF16 部署。</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2><span class="num">机制</span>起草、验证、接受</h2>
+  <p class="sub">草稿模型不负责正确，它只负责猜得快又猜得准；判对错的永远是目标模型。</p>
+
+  <p>一个周期分三步：</p>
+  <ol>
+    <li><strong>起草。</strong>草稿器看着当前前缀，便宜地产出 <code>B-1</code> 个候选 token。
+      DFlash 2 的块大小是 8（起草 7 个），DSpine 是 16（起草 15 个）。</li>
+    <li><strong>验证。</strong>目标模型把这些候选<strong>一次前向</strong>全部算过
+      —— 和训练、预填充时处理一整段序列是同一件事，所以这一步的代价接近它原本生成 1 个 token 的代价。</li>
+    <li><strong>接受。</strong>从头比对，取<strong>最长的正确前缀</strong>。
+      第一个错的位置被目标模型自己的输出替换掉，它后面的草稿全部丢弃。</li>
+  </ol>
+
+  <p>第 3 步有个容易被忽略的红利：即使 7 个草稿全错，验证这一趟也会产出 1 个正确 token。
+  所以<strong>每个周期至少前进 1 个 token</strong>，投机不会把生成卡死，最坏情况只是白花了草稿器那点开销。</p>
+
+  <figure>
+    <div class="legend">
+      <span><i style="background:var(--target)"></i>目标模型前向</span>
+      <span><i style="background:var(--draft)"></i>草稿器前向</span>
+      <span><i style="background:var(--ok)"></i>被接受</span>
+      <span><i style="background:var(--no)"></i>被拒绝</span>
+    </div>
+    <div class="scroll">
+      <svg viewBox="0 0 760 300" role="img" aria-label="自回归需要 8 次目标前向才产出 8 个 token；投机解码用 2 个周期完成，每周期包含一次草稿前向和一次验证前向">
+        <rect x="0" y="0" width="760" height="300" class="f-s"/>
+
+        <text x="16" y="24" class="hd t-ink">同样产出 8 个 token，墙上时间的差别</text>
+
+        <text x="16" y="60" class="lbl t-mut">自回归</text>
+        <rect x="90" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="166" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="242" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="318" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="394" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="470" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="546" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="622" y="46" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <text x="128" y="66" text-anchor="middle" class="t-inv lbl">t1</text>
+        <text x="204" y="66" text-anchor="middle" class="t-inv lbl">t2</text>
+        <text x="280" y="66" text-anchor="middle" class="t-inv lbl">t3</text>
+        <text x="356" y="66" text-anchor="middle" class="t-inv lbl">t4</text>
+        <text x="432" y="66" text-anchor="middle" class="t-inv lbl">t5</text>
+        <text x="508" y="66" text-anchor="middle" class="t-inv lbl">t6</text>
+        <text x="584" y="66" text-anchor="middle" class="t-inv lbl">t7</text>
+        <text x="660" y="66" text-anchor="middle" class="t-inv lbl">t8</text>
+        <text x="90" y="92" class="lbl t-mut">8 次前向，每次只收 1 个 token</text>
+
+        <text x="16" y="130" class="lbl t-mut">投机解码</text>
+        <rect x="90" y="116" width="26" height="30" class="f-drf"/>
+        <rect x="116" y="116" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <rect x="192" y="116" width="26" height="30" class="f-drf"/>
+        <rect x="218" y="116" width="76" height="30" class="f-tgt st-ln" stroke-width="1"/>
+        <text x="154" y="136" text-anchor="middle" class="t-inv lbl">验证</text>
+        <text x="256" y="136" text-anchor="middle" class="t-inv lbl">验证</text>
+        <line x1="294" y1="108" x2="294" y2="156" class="st-drf" stroke-width="1.5" stroke-dasharray="3 3"/>
+        <text x="304" y="130" class="lbl t-drf">到这里已经产出 8 个</text>
+        <text x="304" y="144" class="lbl t-mut">省下的时间 ——————————————————————→</text>
+        <line x1="698" y1="108" x2="698" y2="156" class="st-mut" stroke-width="1.5" stroke-dasharray="3 3"/>
+        <text x="90" y="166" class="lbl t-mut">2 个周期 = 2 次草稿 + 2 次验证</text>
+
+        <line x1="16" y1="188" x2="744" y2="188" class="st-ln" stroke-width="1"/>
+        <text x="16" y="212" class="hd t-ink">把第 1 个周期的验证放大</text>
+
+        <rect x="16" y="226" width="68" height="28" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="50" y="245" text-anchor="middle" class="lbl t-mut">前缀</text>
+        <rect x="92" y="226" width="60" height="28" class="f-ok"/>
+        <rect x="154" y="226" width="60" height="28" class="f-ok"/>
+        <rect x="216" y="226" width="60" height="28" class="f-ok"/>
+        <rect x="278" y="226" width="60" height="28" class="f-ok"/>
+        <rect x="340" y="226" width="60" height="28" class="f-no"/>
+        <rect x="402" y="226" width="60" height="28" class="f-s2 st-ln" stroke-width="1" stroke-dasharray="3 2"/>
+        <rect x="464" y="226" width="60" height="28" class="f-s2 st-ln" stroke-width="1" stroke-dasharray="3 2"/>
+        <text x="122" y="245" text-anchor="middle" class="t-inv lbl">✓ 草稿1</text>
+        <text x="184" y="245" text-anchor="middle" class="t-inv lbl">✓ 草稿2</text>
+        <text x="246" y="245" text-anchor="middle" class="t-inv lbl">✓ 草稿3</text>
+        <text x="308" y="245" text-anchor="middle" class="t-inv lbl">✓ 草稿4</text>
+        <text x="370" y="245" text-anchor="middle" class="t-inv lbl">✗ 草稿5</text>
+        <text x="432" y="245" text-anchor="middle" class="lbl t-mut">丢弃</text>
+        <text x="494" y="245" text-anchor="middle" class="lbl t-mut">丢弃</text>
+        <rect x="540" y="226" width="86" height="28" class="f-tgt"/>
+        <text x="583" y="245" text-anchor="middle" class="t-inv lbl">验证白送 1 个</text>
+        <text x="16" y="276" class="lbl t-mut">起草 7 个 → 接受 4 个 → 第 5 位由目标模型纠正 →</text>
+        <text x="330" y="276" class="lbl t-ok">这一步前进 4 + 1 = 5 个 token</text>
+        <text x="530" y="276" class="lbl t-drf">即「接受长度 τ = 5」</text>
+        <text x="16" y="292" class="lbl t-mut">τ 的上界就是块大小 B：全中时 (B-1) + 1 = B；全错时仍有 1。</text>
+      </svg>
+    </div>
+    <figcaption><b>图 2 · 一个投机周期。</b>
+    被拒绝的草稿不是「错误」，只是没用上；它们的代价已经在验证那一趟里付掉了。
+    真正决定加速的量叫<b>接受长度 τ</b>：平均每次验证前进多少个 token。</figcaption>
+  </figure>
+
+  <h3>为什么这是免费的</h3>
+  <p>接受/拒绝不是「差不多就行」。采样时用的是拒绝采样，
+  数学上可以证明最终 token 的分布与目标模型单独解码时<strong>完全相同</strong>；
+  贪心解码下更直接 —— 输出逐 token 等于目标模型自己的输出。
+  两份模型卡都把这一点写成了硬承诺（DFlash 2 的原话是 lossless）。
+  所以投机解码不是质量换速度的权衡，它换的是<strong>显存带宽的利用率</strong>。</p>
+
+  <div class="eq">
+    <div class="f">加速 ≈ τ / (1 + c)</div>
+    <div class="w">τ = 接受长度；c = 草稿一次前向 ÷ 目标一次前向。
+    2B 草稿器对 27B 目标，c 大致在 0.1 量级。
+    代入 DFlash 2 的 GSM8K（τ=5.46）得到约 5×，而实测是 <b>3.43×</b>。
+    这个缺口是真实存在的开销：草稿器自身、验证 B 个位置比验证 1 个位置多出的那部分、采样与调度。
+    <b>所以 τ 是加速的天花板指标，不是加速本身。</b></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">难点</span>因果链和并行，只能要一个</h2>
+  <p class="sub">草稿器的全部设计张力都在这一句上：token <code>i+1</code> 依赖 token <code>i</code>，
+  而依赖就意味着串行。</p>
+
+  <p>草稿器的形态大致经历了三代，分界线正是它怎么处理这条依赖：</p>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 760 256" role="img" aria-label="三代草稿器对比：独立小模型需要 7 次串行前向，自回归草稿头同样串行但每次更便宜，并行块草稿只需 1 次前向">
+        <rect x="0" y="0" width="760" height="256" class="f-s"/>
+
+        <text x="16" y="24" class="lbl t-mut">① 独立小草稿模型</text>
+        <rect x="16" y="36" width="220" height="1" class="f-s2"/>
+        <rect x="16" y="52" width="24" height="22" class="f-drf"/>
+        <rect x="46" y="52" width="24" height="22" class="f-drf"/>
+        <rect x="76" y="52" width="24" height="22" class="f-drf"/>
+        <rect x="106" y="52" width="24" height="22" class="f-drf"/>
+        <rect x="136" y="52" width="24" height="22" class="f-drf"/>
+        <rect x="166" y="52" width="24" height="22" class="f-drf"/>
+        <rect x="196" y="52" width="24" height="22" class="f-drf"/>
+        <path d="M40 63 L46 63 M70 63 L76 63 M100 63 L106 63 M130 63 L136 63 M160 63 L166 63 M190 63 L196 63" class="st-ink" stroke-width="1.2"/>
+        <text x="16" y="94" class="lbl t-mut">7 次串行前向</text>
+        <text x="16" y="110" class="lbl t-mut">词表必须和目标完全一致</text>
+
+        <text x="268" y="24" class="lbl t-mut">② 自回归草稿头（EAGLE / MTP）</text>
+        <rect x="268" y="32" width="220" height="14" class="f-tgt"/>
+        <text x="378" y="43" text-anchor="middle" class="t-inv lbl">目标模型隐状态</text>
+        <path d="M300 46 L300 52 M340 46 L340 52 M380 46 L380 52 M420 46 L420 52 M460 46 L460 52" class="st-tgt" stroke-width="1.2" stroke-dasharray="2 2"/>
+        <rect x="268" y="56" width="24" height="22" class="f-drf"/>
+        <rect x="298" y="56" width="24" height="22" class="f-drf"/>
+        <rect x="328" y="56" width="24" height="22" class="f-drf"/>
+        <rect x="358" y="56" width="24" height="22" class="f-drf"/>
+        <rect x="388" y="56" width="24" height="22" class="f-drf"/>
+        <rect x="418" y="56" width="24" height="22" class="f-drf"/>
+        <rect x="448" y="56" width="24" height="22" class="f-drf"/>
+        <path d="M292 67 L298 67 M322 67 L328 67 M352 67 L358 67 M382 67 L388 67 M412 67 L412 67 M412 67 L418 67 M442 67 L448 67" class="st-ink" stroke-width="1.2"/>
+        <text x="268" y="98" class="lbl t-mut">仍是 7 次串行，但每次很便宜</text>
+        <text x="268" y="114" class="lbl t-mut">复用目标模型的特征，猜得更准</text>
+
+        <text x="520" y="24" class="lbl t-mut">③ 并行块草稿（本文两例）</text>
+        <rect x="520" y="32" width="224" height="14" class="f-tgt"/>
+        <text x="632" y="43" text-anchor="middle" class="t-inv lbl">目标模型中间层特征</text>
+        <path d="M560 46 L560 54 M600 46 L600 54 M640 46 L640 54 M680 46 L680 54" class="st-tgt" stroke-width="1.2" stroke-dasharray="2 2"/>
+        <rect x="520" y="54" width="224" height="24" class="f-drf"/>
+        <text x="632" y="70" text-anchor="middle" class="t-inv lbl">1 次前向</text>
+        <rect x="520" y="84" width="29" height="18" class="f-s2 st-drf" stroke-width="1"/>
+        <rect x="552" y="84" width="29" height="18" class="f-s2 st-drf" stroke-width="1"/>
+        <rect x="584" y="84" width="29" height="18" class="f-s2 st-drf" stroke-width="1"/>
+        <rect x="616" y="84" width="29" height="18" class="f-s2 st-drf" stroke-width="1"/>
+        <rect x="648" y="84" width="29" height="18" class="f-s2 st-drf" stroke-width="1"/>
+        <rect x="680" y="84" width="29" height="18" class="f-s2 st-drf" stroke-width="1"/>
+        <rect x="712" y="84" width="29" height="18" class="f-s2 st-drf" stroke-width="1"/>
+        <text x="520" y="118" class="lbl t-ok">7 个位置同时出</text>
+
+        <line x1="16" y1="140" x2="744" y2="140" class="st-ln" stroke-width="1"/>
+        <text x="16" y="164" class="lbl t-mut">草稿阶段的相对耗时（示意，以目标模型一次前向为 1.0）</text>
+        <rect x="16" y="174" width="220" height="18" class="f-no"/>
+        <text x="244" y="187" class="lbl m t-mut">≈ 0.39</text>
+        <rect x="16" y="198" width="148" height="18" class="f-drf"/>
+        <text x="244" y="211" class="lbl m t-mut">≈ 0.26</text>
+        <rect x="16" y="222" width="42" height="18" class="f-ok"/>
+        <text x="244" y="235" class="lbl m t-mut">≈ 0.07</text>
+        <text x="310" y="187" class="lbl t-mut">① 7 次 × 一个 1.5B 小模型</text>
+        <text x="310" y="211" class="lbl t-mut">② 7 次 × 一个很薄的草稿头</text>
+        <text x="310" y="235" class="lbl t-mut">③ 1 次 × 一个 5 层草稿器</text>
+      </svg>
+    </div>
+    <figcaption><b>图 3 · 三代草稿器。</b>
+    底部的耗时条按参数比例估算，只用来表达量级关系，不是实测数据。
+    第 ③ 代把延迟压到了最低，但代价是<b>块内的因果链断了</b> —— 位置 7 在生成时并不知道位置 6 猜了什么。
+    补回这条链，就是 DFlash 2 和 DSpine 各自要解决的问题。</figcaption>
+  </figure>
+
+  <p>如果什么都不做，纯并行起草的质量会<strong>沿着块往后急剧衰减</strong>：
+  前一两个位置还能靠前缀猜对，第 6、7 个位置基本是在盲猜。
+  而 τ 取的是<em>最长正确前缀</em>，一个位置错了后面全部作废 —— 所以块尾的质量直接决定了 τ。</p>
+</section>
+
+<section>
+  <h2><span class="num">思路一</span>DFlash 2：把一整块当作去噪问题</h2>
+  <p class="sub">块扩散（block diffusion）。一次前向填满整块，再用一个轻量选择器挑出一条自洽的路径。</p>
+
+  <p>做法是从一整块 <code>[MASK]</code> 开始（配置里 <code>mask_token_id: 248070</code>），
+  草稿器一次前向就给出<strong>每个位置的分布</strong>。块内注意力是<strong>双向</strong>的
+  —— 配置里那个很显眼的 <code>is_causal: false</code> 就是这件事，
+  它和普通语言模型的因果掩码正好相反。</p>
+
+  <p>但双向带来的问题是：每个位置各自挑最可能的 token，拼起来不一定是一句通顺的话。
+  所以它不急着定稿，而是<strong>每个位置保留 top-16 个候选</strong>（<code>selector_top_k: 16</code>），
+  再让一个低秩的轻量选择器（<code>selector_rank: 256</code>）在这张候选网格里<strong>走出一条连贯的路径</strong>。
+  一致性是在选择阶段恢复的，不是靠串行解码恢复的。</p>
+
+  <p>块尾衰减则交给 <strong>two-tap 动态卷积</strong>处理
+  （<code>conv_kernel_size: 2</code>，<code>conv_group_size: 16</code>）：
+  一个跨越相邻两个位置的卷积核，把局部信息沿着块传下去。模型卡的说法是它「让草稿不至于在块尾衰减」。</p>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 760 326" role="img" aria-label="DFlash 2 流程：输入一块掩码，草稿器一次前向后每个位置保留 16 个候选，选择器在候选网格中走出一条路径">
+        <rect x="0" y="0" width="760" height="326" class="f-s"/>
+
+        <rect x="150" y="14" width="420" height="18" class="f-tgt"/>
+        <text x="360" y="27" text-anchor="middle" class="t-inv lbl">目标模型第 5 / 19 / 33 / 47 / 61 层的特征（共 64 层）</text>
+        <path d="M200 32 L200 44 M280 32 L280 44 M360 32 L360 44 M440 32 L440 44 M520 32 L520 44" class="st-tgt" stroke-width="1.3" stroke-dasharray="3 2"/>
+
+        <text x="16" y="58" class="lbl t-mut">输入</text>
+        <text x="150" y="58" class="lbl t-mut">草稿器 · 5 层 · 块内双向</text>
+        <text x="420" y="58" class="lbl t-mut">每位置 top-16 候选（示意画 4 个）</text>
+        <text x="668" y="58" class="lbl t-mut">定稿</text>
+
+        <rect x="150" y="66" width="230" height="238" class="f-s2 st-drf" stroke-width="1.5" rx="3"/>
+        <text x="265" y="190" text-anchor="middle" class="t-drf lbl">is_causal = false</text>
+        <text x="265" y="206" text-anchor="middle" class="t-mut lbl">块内双向注意力</text>
+
+        <rect x="16" y="68" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="84" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+        <rect x="16" y="98" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="114" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+        <rect x="16" y="128" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="144" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+        <rect x="16" y="158" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="174" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+        <rect x="16" y="188" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="204" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+        <rect x="16" y="218" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="234" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+        <rect x="16" y="248" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="264" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+        <rect x="16" y="278" width="112" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <text x="72" y="294" text-anchor="middle" class="lbl m t-mut">[MASK]</text>
+
+        <rect x="420" y="68" width="46" height="22" class="f-ok"/>
+        <rect x="470" y="68" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="520" y="68" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="570" y="68" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="420" y="98" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="470" y="98" width="46" height="22" class="f-ok"/>
+        <rect x="520" y="98" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="570" y="98" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="420" y="128" width="46" height="22" class="f-ok"/>
+        <rect x="470" y="128" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="520" y="128" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="570" y="128" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="420" y="158" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="470" y="158" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="520" y="158" width="46" height="22" class="f-ok"/>
+        <rect x="570" y="158" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="420" y="188" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="470" y="188" width="46" height="22" class="f-ok"/>
+        <rect x="520" y="188" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="570" y="188" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="420" y="218" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="470" y="218" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="520" y="218" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="570" y="218" width="46" height="22" class="f-ok"/>
+        <rect x="420" y="248" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="470" y="248" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="520" y="248" width="46" height="22" class="f-ok"/>
+        <rect x="570" y="248" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="420" y="278" width="46" height="22" class="f-ok"/>
+        <rect x="470" y="278" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="520" y="278" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+        <rect x="570" y="278" width="46" height="22" class="f-s2 st-ln" stroke-width="1"/>
+
+        <polyline points="443,79 493,109 443,139 543,169 493,199 593,229 543,259 443,289" class="f-n st-ok" stroke-width="2.2"/>
+        <circle cx="443" cy="79" r="3.4" class="f-ok"/>
+        <circle cx="493" cy="109" r="3.4" class="f-ok"/>
+        <circle cx="443" cy="139" r="3.4" class="f-ok"/>
+        <circle cx="543" cy="169" r="3.4" class="f-ok"/>
+        <circle cx="493" cy="199" r="3.4" class="f-ok"/>
+        <circle cx="593" cy="229" r="3.4" class="f-ok"/>
+        <circle cx="543" cy="259" r="3.4" class="f-ok"/>
+        <circle cx="443" cy="289" r="3.4" class="f-ok"/>
+
+        <path d="M400 79 Q412 94 400 109 M400 109 Q412 124 400 139 M400 139 Q412 154 400 169 M400 169 Q412 184 400 199 M400 199 Q412 214 400 229 M400 229 Q412 244 400 259 M400 259 Q412 274 400 289" class="f-n st-drf" stroke-width="1.3"/>
+        <text x="392" y="316" text-anchor="end" class="lbl t-drf">two-tap 卷积把信息沿块传递</text>
+
+        <rect x="652" y="68" width="92" height="232" class="f-n st-ok" stroke-width="1.5" stroke-dasharray="4 3" rx="3"/>
+        <text x="698" y="176" text-anchor="middle" class="lbl t-ok">7 个草稿</text>
+        <text x="698" y="192" text-anchor="middle" class="lbl t-ok">token</text>
+        <text x="698" y="214" text-anchor="middle" class="lbl t-mut">交给目标</text>
+        <text x="698" y="228" text-anchor="middle" class="lbl t-mut">模型验证</text>
+      </svg>
+    </div>
+    <figcaption><b>图 4 · DFlash 2 的一次起草。</b>
+    绿色折线是选择器挑出的那条路径；每行的 16 个候选里它只取一个。
+    草稿器同时读取目标模型第 5/19/33/47/61 层的中间特征 ——
+    这意味着它不是「从 token 猜 token」，而是<b>条件在目标模型的内部状态上</b>猜，这是它比独立小模型准得多的原因。</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2><span class="num">思路二</span>DSpine：用网络深度换串行步数</h2>
+  <p class="sub">相邻因果注入（adjacent causal injection）。既然串行是为了传递因果，
+  那就让因果沿着<em>层</em>传递 —— 层本来就要一路走完。</p>
+
+  <p>DSpine 的模型卡只用一句话描述机制，但那句话就是全部：
+  「每一层把预测出的前驱特征传给相邻位置，让因果依赖穿过网络深度。」</p>
+
+  <p>展开看：第 1 层算完，位置 <code>i</code> 拿到位置 <code>i-1</code> 的预测特征；
+  第 2 层，它拿到的那份已经含有 <code>i-2</code> 的信息；
+  五层之后，位置 <code>i</code> 已经条件于它前面的五个位置。
+  <strong>串行解码用 k 次前向换这条因果链，DSpine 用 k 层深度换它</strong> ——
+  而深度是一次前向里本来就要走完的，所以这条链是免费的。</p>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 760 310" role="img" aria-label="DSpine 的相邻因果注入：五层网络中每层把前驱位置的特征送往下一个位置，形成一个向前展开的锥形感受野">
+        <rect x="0" y="0" width="760" height="310" class="f-s"/>
+        <text x="16" y="24" class="hd t-ink">每层把预测出的前驱特征送到相邻的下一个位置</text>
+        <text x="16" y="42" class="lbl t-mut">于是「位置 i 知道 i-1 猜了什么」这件事，由层数而不是由时间步来完成</text>
+
+        <polygon points="672,66 672,246 492,246" class="f-ok" opacity="0.13"/>
+
+        <path d="M136 246 L672 246 M136 201 L672 201 M136 156 L672 156 M136 111 L672 111 M136 66 L672 66" class="st-ln" stroke-width="1"/>
+
+        <path d="M196 240 L250 207 M256 240 L310 207 M316 240 L370 207 M376 240 L430 207 M436 240 L490 207 M496 240 L550 207 M556 240 L610 207 M616 240 L670 207" class="st-drf" stroke-width="1.1" opacity="0.5"/>
+        <path d="M196 195 L250 162 M256 195 L310 162 M316 195 L370 162 M376 195 L430 162 M436 195 L490 162 M496 195 L550 162 M556 195 L610 162 M616 195 L670 162" class="st-drf" stroke-width="1.1" opacity="0.5"/>
+        <path d="M196 150 L250 117 M256 150 L310 117 M316 150 L370 117 M376 150 L430 117 M436 150 L490 117 M496 150 L550 117 M556 150 L610 117 M616 150 L670 117" class="st-drf" stroke-width="1.1" opacity="0.5"/>
+        <path d="M196 105 L250 72 M256 105 L310 72 M316 105 L370 72 M376 105 L430 72 M436 105 L490 72 M496 105 L550 72 M556 105 L610 72 M616 105 L670 72" class="st-drf" stroke-width="1.1" opacity="0.5"/>
+
+        <path d="M496 240 L550 207 M556 195 L610 162 M616 150 L670 117" class="st-ok" stroke-width="2.4"/>
+        <path d="M550 201 L550 168" class="st-ok" stroke-width="2.4"/>
+        <path d="M610 156 L610 123" class="st-ok" stroke-width="2.4"/>
+        <path d="M670 111 L670 72" class="st-ok" stroke-width="2.4"/>
+
+        <circle cx="196" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="256" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="316" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="376" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="436" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="496" cy="246" r="5.5" class="f-ok"/>
+        <circle cx="556" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="616" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="672" cy="246" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="196" cy="201" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="376" cy="201" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="556" cy="201" r="5.5" class="f-ok"/>
+        <circle cx="672" cy="201" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="196" cy="156" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="376" cy="156" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="616" cy="156" r="5.5" class="f-ok"/>
+        <circle cx="672" cy="156" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="196" cy="111" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="376" cy="111" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="672" cy="111" r="5.5" class="f-ok"/>
+        <circle cx="196" cy="66" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="376" cy="66" r="5.5" class="f-s st-mut" stroke-width="1.2"/>
+        <circle cx="672" cy="66" r="7" class="f-ok"/>
+
+        <text x="128" y="250" text-anchor="end" class="lbl t-mut">第 1 层</text>
+        <text x="128" y="205" text-anchor="end" class="lbl t-mut">第 2 层</text>
+        <text x="128" y="160" text-anchor="end" class="lbl t-mut">第 3 层</text>
+        <text x="128" y="115" text-anchor="end" class="lbl t-mut">第 4 层</text>
+        <text x="128" y="70" text-anchor="end" class="lbl t-mut">第 5 层</text>
+
+        <text x="196" y="272" text-anchor="middle" class="lbl m t-mut">1</text>
+        <text x="256" y="272" text-anchor="middle" class="lbl m t-mut">2</text>
+        <text x="316" y="272" text-anchor="middle" class="lbl m t-mut">3</text>
+        <text x="376" y="272" text-anchor="middle" class="lbl m t-mut">4</text>
+        <text x="436" y="272" text-anchor="middle" class="lbl m t-mut">5</text>
+        <text x="496" y="272" text-anchor="middle" class="lbl m t-ok">6</text>
+        <text x="556" y="272" text-anchor="middle" class="lbl m t-mut">7</text>
+        <text x="616" y="272" text-anchor="middle" class="lbl m t-mut">8</text>
+        <text x="672" y="272" text-anchor="middle" class="lbl m t-ok">9</text>
+        <text x="376" y="290" text-anchor="middle" class="lbl t-mut">块内位置 →</text>
+
+        <text x="688" y="70" class="lbl t-ok">位置 9 在第 5 层</text>
+        <text x="688" y="84" class="lbl t-ok">已条件于 5…8</text>
+        <text x="492" y="238" text-anchor="end" class="lbl t-ok">感受野</text>
+      </svg>
+    </div>
+    <figcaption><b>图 5 · 相邻因果注入。</b>
+    淡绿的三角是位置 9 在走完五层后的块内感受野 —— 它覆盖了前面五个位置。
+    这条「脊」（spine）就是论文标题里 <i>condition through depth</i> 的意思。
+    依赖链能伸得更远，也是 DSpine 敢把块大小开到 <b>16</b> 的原因（DFlash 2 是 8）。</figcaption>
+  </figure>
+
+  <h3>训练时的一个关键细节</h3>
+  <p>并行起草有个经典陷阱：训练时如果总是喂给它<em>真实的</em>前驱特征，
+  推理时它拿到的却是<em>自己预测的</em>前驱特征，两者分布不一致，块尾就会崩。
+  DSpine 的配置里能看到对策 —— <code>selected_prefix_feature_teacher_schedule</code>
+  是一个 <code>block_bernoulli</code> 调度，<code>peak_probability: 0.5</code>：
+  训练中按概率在「给真值」和「用它自己的预测」之间切换，并且这个概率是随训练进度变化的。
+  这就是序列生成里的 scheduled sampling，用来消掉训练与推理的落差。</p>
+
+  <div class="note">
+    <span class="h">读配置得到的推测</span>
+    DSpine 的 <code>config.json</code> 里还有一组我只能从字段名读出轮廓的东西：
+    <code>selected_prefix_code_bridge</code>（<code>code_size: 1024</code>、<code>rank: 512</code>）
+    看上去是把前驱特征压缩成低秩码再传递，
+    而 <code>code_bridge_second_pass</code>（<code>mode: "serial_table"</code>、<code>first_exact: 4</code>）
+    像是对块首 4 个位置再做一次更精确的串行修正 —— 块首最值钱，因为 τ 取的是最长正确前缀。
+    <b>这两条是我的读法，不是卡片上的说法</b>；权威描述在它的论文 arXiv:2609.36173 里。
+  </div>
+
+  <p>还有一件事值得注意：DSpine 的 <code>architectures</code> 字段写的是
+  <code>DFlashDraftModel</code>，它的致谢里也列着 DFlash 和 SpecForge。
+  这两个草稿器不是各自从零长出来的对手，<strong>后者站在前者的代码库上</strong>。</p>
+</section>
+
+<section id="ngram-gpu">
+  <h2><span class="num">另一条路线</span>ngram_gpu：不预测新模式，先找历史续写</h2>
+  <p class="sub">它名字里没有“小模型”：不加载额外草稿权重，不训练，不做草稿 Transformer 前向；在 GPU 上扫描当前请求的 token 历史，把匹配片段后面的 token 当作候选，再交给目标模型验证。</p>
+
+  <div class="note">
+    <span class="h">先限定版本，再讲实现</span>
+    本节核对 vLLM 源码快照 <a href="#ngram-source">81a8cb063e62</a>，检索日期 2026-11-18。
+    其中 GPU worker 的 <code>NgramGPUSpeculator</code> 使用两个 Triton kernel 完成查找与取数。
+    <b>匹配优先级、无命中填充值和方法名映射都是实现细节</b>；不同版本不能仅凭名字推断行为。
+  </div>
+
+  <h3>1．不是统计语言模型，而是精确 token 查找</h3>
+  <p>传统统计 n-gram 语言模型从语料估计条件概率；这里的 <code>ngram_gpu</code> 并不维护一张训练得到的概率表。
+  它拿<strong>当前请求已经确定的 token 序列末尾 n 个 token</strong>作查询，在同一请求更早的位置寻找完全一致的 token ID 片段。
+  找到后，把该片段之后已经出现过的 token 复制出来，作为接下来可能输出的草稿。<a href="#ngram-source">[N1]</a></p>
+  <p>搜索对象是请求的有效 token 历史，通常包含 <strong>prompt 与已经生成的 token</strong>，不是只搜原始 prompt；
+  也不是向量检索、语义相似搜索，或跨用户扫描别人的输出。相同词面不保证 token ID 相同，空格、大小写和分词边界都可能影响匹配。</p>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 960 390" role="img" aria-labelledby="ngram-match-title ngram-match-desc">
+        <title id="ngram-match-title">GPU n-gram 查找：优先最长匹配，同长度选最近出现处</title>
+        <desc id="ngram-match-desc">历史 token 为 11、22、33、44、11、22、55、66、11、22。末尾三元组没有更早匹配；末尾二元组 11、22 在位置 0 和 4 出现，选更近的位置 4，复制其后的 55、66、11 作为三个候选。</desc>
+        <text x="28" y="32" class="hd t-ink">同一请求的有效历史 · token ID，不是词语</text>
+        <text x="28" y="58" class="lbl t-mut">n ∈ [2, 3]，最多起草 K = 3 个 token；位置从 0 开始</text>
+        <g text-anchor="middle">
+          <text x="76" y="85" class="m t-mut">0</text><text x="162" y="85" class="m t-mut">1</text>
+          <text x="248" y="85" class="m t-mut">2</text><text x="334" y="85" class="m t-mut">3</text>
+          <text x="420" y="85" class="m t-mut">4</text><text x="506" y="85" class="m t-mut">5</text>
+          <text x="592" y="85" class="m t-mut">6</text><text x="678" y="85" class="m t-mut">7</text>
+          <text x="764" y="85" class="m t-mut">8</text><text x="850" y="85" class="m t-mut">9</text>
+          <rect x="39" y="97" width="74" height="44" rx="4" class="f-s2 st-ln"/><text x="76" y="125" class="m t-ink">11</text>
+          <rect x="125" y="97" width="74" height="44" rx="4" class="f-s2 st-ln"/><text x="162" y="125" class="m t-ink">22</text>
+          <rect x="211" y="97" width="74" height="44" rx="4" class="f-s st-ln"/><text x="248" y="125" class="m t-ink">33</text>
+          <rect x="297" y="97" width="74" height="44" rx="4" class="f-s st-ln"/><text x="334" y="125" class="m t-ink">44</text>
+          <rect x="383" y="97" width="74" height="44" rx="4" class="f-s st-ok" stroke-width="2"/><text x="420" y="125" class="m t-ok">11</text>
+          <rect x="469" y="97" width="74" height="44" rx="4" class="f-s st-ok" stroke-width="2"/><text x="506" y="125" class="m t-ok">22</text>
+          <rect x="555" y="97" width="74" height="44" rx="4" class="f-s st-drf"/><text x="592" y="125" class="m t-drf">55</text>
+          <rect x="641" y="97" width="74" height="44" rx="4" class="f-s st-drf"/><text x="678" y="125" class="m t-drf">66</text>
+          <rect x="727" y="97" width="74" height="44" rx="4" class="f-s st-tgt" stroke-width="2"/><text x="764" y="125" class="m t-tgt">11</text>
+          <rect x="813" y="97" width="74" height="44" rx="4" class="f-s st-tgt" stroke-width="2"/><text x="850" y="125" class="m t-tgt">22</text>
+          <path d="M39 151V159H199V151" class="f-n st-mut"/><text x="119" y="180" class="t-mut">较早匹配 · 不选</text>
+          <path d="M383 151V159H543V151" class="f-n st-ok"/><text x="463" y="180" class="t-ok">最近匹配 · 选中</text>
+          <path d="M727 151V159H887V151" class="f-n st-tgt"/><text x="807" y="180" class="t-tgt">当前后缀 · 查询</text>
+        </g>
+        <text x="28" y="216" class="t-mut">① n = 3：末尾 [66, 11, 22] 没有更早匹配　→　② n = 2：选位置 4 的 [11, 22]</text>
+        <path d="M592 146V239H258V262" class="f-n st-drf" stroke-width="2"/>
+        <path d="M252 255L258 263L264 255" class="f-n st-drf" stroke-width="2"/>
+        <text x="28" y="291" class="hd t-ink">从位置 6 起复制</text>
+        <g text-anchor="middle"><rect x="211" y="270" width="94" height="44" rx="4" class="f-s st-drf"/><text x="258" y="298" class="m t-drf">55</text>
+          <rect x="319" y="270" width="94" height="44" rx="4" class="f-s st-drf"/><text x="366" y="298" class="m t-drf">66</text>
+          <rect x="427" y="270" width="94" height="44" rx="4" class="f-s st-drf"/><text x="474" y="298" class="m t-drf">11</text></g>
+        <text x="550" y="289" class="hd t-drf">草稿 [55, 66, 11]</text><text x="550" y="310" class="t-mut">一次取出；不是递归生成 3 次</text>
+        <text x="28" y="350" class="t-mut">n 控制匹配条件的长度；K 控制候选数量。匹配长度 2，也可以复制 3 个后续 token。</text>
+        <text x="28" y="374" class="t-mut">示意数据是人工构造的；匹配历史不等于目标模型已经接受这些候选。</text>
+      </svg>
+    </div>
+    <figcaption><b>图 N1 · 查找 → 复制。</b>第三个候选 11 来自现有历史的位置 8，并不是刚才生成的新内容。
+    同长度取最近匹配与“优先更长 n”的规则，来自本节所标注的 GPU 内核和单元测试。<a href="#ngram-tests">[N2]</a></figcaption>
+  </figure>
+
+  <h3>2．n、K、匹配位置，是三个不同的量</h3>
+  <p>记有效历史为 x，长度为 T；候选匹配起点为 p。该实现要求匹配片段后面<strong>至少还有一个已知 token</strong>，
+  所以不把当前后缀自己当作一段可续写的命中。匹配位置可以与当前后缀有重叠，条件不是“必须完全处在后缀之前”。</p>
+  <div class="eq">
+    <div class="f">x[p : p+n] = x[T−n : T]<br>0 ≤ p ≤ T−n−1<br>先最大化 n，再最大化 p<br>candidate[j] = x[p+n+j]</div>
+    <div class="w">只从已确定历史取数：j &lt; K 且 p+n+j &lt; T。较长匹配优先于较短但更近的匹配；同 n 下才选择最右边的 p。</div>
+  </div>
+  <p><code>prompt_lookup_min</code> 与 <code>prompt_lookup_max</code> 控制尝试匹配的 n 范围，
+  <code>num_speculative_tokens</code> 控制 K。<strong>n = 3 并不意味着起草 3 个 token</strong>；这两个维度需要分别调节。</p>
+
+  <h3>3．“GPU”加速的是查找，不是多了一个神经网络</h3>
+  <p>所核对实现的输入来自 GPU 上的 <code>RequestState.all_token_ids</code>、有效长度、批次到请求的映射，以及最近采样 token。
+  草稿器虽使用与神经草稿器类似的调用接口，但查找本身不读取其隐藏状态做神经网络预测。<a href="#ngram-source">[N1]</a></p>
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 960 260" role="img" aria-labelledby="ngram-gpu-title ngram-gpu-desc">
+        <title id="ngram-gpu-title">GPU n-gram 的两个 kernel 与目标模型验证</title>
+        <desc id="ngram-gpu-desc">先按请求和历史位置分块并行扫描，再归约选出最长且最近的匹配并收集后续 token，最后由目标模型批量验证并接受有效前缀。</desc>
+        <text x="26" y="32" class="hd t-ink">草稿生成留在 GPU；目标模型仍负责最后裁决</text>
+        <rect x="26" y="61" width="193" height="129" rx="5" class="f-s2 st-ln"/>
+        <text x="42" y="88" class="hd t-ink">GPU token 历史</text><text x="42" y="112" class="t-mut">每请求有效长度 T</text><text x="42" y="135" class="t-mut">batch → request 映射</text><text x="42" y="158" class="t-mut">只查本请求的 token ID</text>
+        <path d="M220 126H245M239 120L245 126L239 132" class="f-n st-mut" stroke-width="2"/>
+        <rect x="251" y="61" width="207" height="129" rx="5" class="f-s st-drf"/>
+        <text x="267" y="88" class="hd t-drf">Kernel 1 · scan</text><text x="267" y="112" class="t-mut">请求 × 历史位置分块</text><text x="267" y="135" class="t-mut">比较不同 n 的后缀</text><text x="267" y="158" class="t-mut">写每块最佳匹配分数</text>
+        <path d="M459 126H484M478 120L484 126L478 132" class="f-n st-mut" stroke-width="2"/>
+        <rect x="490" y="61" width="207" height="129" rx="5" class="f-s st-drf"/>
+        <text x="506" y="88" class="hd t-drf">Kernel 2 · finalize</text><text x="506" y="112" class="t-mut">跨扫描块取最大分数</text><text x="506" y="135" class="t-mut">解出 n、p；收集续写</text><text x="506" y="158" class="t-mut">输出 [batch, K] 候选</text>
+        <path d="M698 126H723M717 120L723 126L717 132" class="f-n st-mut" stroke-width="2"/>
+        <rect x="729" y="61" width="205" height="129" rx="5" class="f-s st-tgt"/>
+        <text x="745" y="88" class="hd t-tgt">目标模型 · verify</text><text x="745" y="112" class="t-mut">并行计算候选位置</text><text x="745" y="135" class="t-mut">接受正确前缀</text><text x="745" y="158" class="t-mut">拒绝时修正并丢弃后缀</text>
+        <text x="26" y="222" class="t-mut">收益机会：避免为了 CPU 查找而取回整段 GPU token 历史，减少相关同步与数据传输。</text>
+        <text x="26" y="245" class="t-mut">不等于整条推理链没有 CPU 工作，也不等于草稿查找、显存访问和验证成本为零。</text>
+      </svg>
+    </div>
+    <figcaption><b>图 N2 · 查找与验证分工。</b>并行的是不同请求及历史候选位置的比较，并不是让同一请求未来 token 的自回归依赖消失。</figcaption>
+  </figure>
+  <p>为了用一次 max 归约选出“最长、再最近”的匹配，内核把两者编码成整数：</p>
+  <div class="eq"><div class="f">score = n × (L + 1) + p + 1</div><div class="w">L 是配置的最大模型长度。有效位置 p 小于 L，因此更大的 n 一定胜过更小的 n；相同 n 时更大的 p 胜出。0 留给未命中。它是排序编码，不是概率或置信度。</div></div>
+  <p>朴素上界可按每个请求 <code>O(T × Σ n)</code> 次 token 比较理解，其中求和遍历配置的 n 范围；
+  真实内核会分块并行、缓存后缀并屏蔽不匹配的位置，因此不能直接把这个上界当作墙钟时间。
+  长上下文、更宽的 n 范围、更多并发请求仍可能增加扫描与归约成本；工作区、token 历史与候选缓冲也占显存。</p>
+
+  <h3>4．没有匹配，不一定返回“零个候选”</h3>
+  <p>这一点尤其容易被泛化介绍省略。在本节核对的实现中，输出是固定的 <code>[batch, K]</code> 张量：
+  <strong>如果没有命中，或者可复制的续写不足 K 个，未得到有效历史续写的位置会填最近采样的 token</strong>。
+  这些填充值仍是普通的、可被拒绝的候选，不是“已通过验证”的内容。<a href="#ngram-source">[N1]</a><a href="#ngram-tests">[N2]</a></p>
+  <p>例如历史 <code>[1, 2, 3, 4, 5]</code>、n = 2、K = 2 且最近采样 token 为 5 时，没有更早的 <code>[4, 5]</code>，
+  该路径给出候选 <code>[5, 5]</code>，而不是据此证明目标模型接下来应该重复 5。
+  <strong>实际提案长度、无匹配策略和动态裁剪还要看安装版本及执行路径</strong>，不能把所有 n-gram proposer 的行为混在一起。</p>
+
+  <h3>5．查到历史，只是起草成功，不等于接受成功</h3>
+  <p>在图 N1 的贪心示例里，草稿为 <code>[55, 66, 11]</code>。假设目标模型确认第一个位置应是 55，
+  但在已接受 55 的条件下第二个位置应是 77，那么只接受 55，改用目标模型的 77，并丢弃后面的草稿 11。
+  后续位置是在错误的 66 条件下算出的，不能跳过这个拒绝点继续接受。</p>
+  <p>随机采样时不能简单“对比两个 argmax”；必须走引擎正确的投机验证 / 采样算法。
+  确定性复制提案可以视为集中在候选 token 上的点分布，仍能纳入保持目标分布的验证机制。
+  <strong>保证来自验证算法，不来自 n-gram 的准确率</strong>；保持分布也不等于同一个随机种子必然产生逐字相同的输出。</p>
+  <div class="note" style="border-left-color:var(--target)"><span class="h" style="color:var(--target)">两个不同的“命中率”</span>
+    查找命中率：能否在历史里找到相同后缀。接受率 / 平均接受长度：目标模型是否认可复制出的续写。
+    前者高不保证后者高；上下文虽然重复，下一步也可能需要新的数字、变量名或决策。</div>
+
+  <h3>6．怎样启用，哪些参数需要分开理解？</h3>
+  <p>下面是与所引配置字段对应的启动示例；<code>/path/to/target-model</code> 需替换为真实目标模型。
+  <strong>不需要提供额外 draft checkpoint</strong>。它是配置示例，不是已在本机启动或测速的服务；实际兼容性以安装版本、目标模型和后端为准。<a href="#ngram-config">[N3]</a></p>
+  <pre class="ngram-code"><code>vllm serve /path/to/target-model \
+  --speculative-config '{"method":"ngram_gpu","num_speculative_tokens":3,"prompt_lookup_min":2,"prompt_lookup_max":4}'</code></pre>
+  <div class="tbl"><table>
+    <thead><tr><th>字段</th><th>含义</th><th>调节时的取舍</th></tr></thead>
+    <tbody>
+      <tr><td class="k">method: "ngram_gpu"</td><td class="w">使用 GPU n-gram 草稿方法</td><td class="w">不是 Hugging Face 模型名，也不是 KV Cache 的格式开关</td></tr>
+      <tr><td class="k">prompt_lookup_min / max</td><td class="w">尝试匹配的最短 / 最长 token 后缀</td><td class="w">更长 n 的条件更严格，可能减少偶然匹配，也可能更少命中；范围变宽会增加查找工作</td></tr>
+      <tr><td class="k">num_speculative_tokens</td><td class="w">每次最多起草的候选槽位数 K</td><td class="w">更大 K 增加潜在接受长度，但也会增加验证工作；远端续写未必仍然可靠</td></tr>
+    </tbody>
+  </table></div>
+  <p>所引配置里，min 和 max 都未设置时均为 5；只设置一个时，另一个取相同值。
+  因而只写 <code>prompt_lookup_max: 4</code> <strong>不代表自动尝试 1 到 4</strong>；要明确尝试区间，应同时配置 min 和 max。</p>
+  <div class="note"><span class="h">不要固定理解为 ngram = CPU，ngram_gpu = GPU</span>
+    在本节所核对的 GPU worker 路径中，<code>NgramSpeculatorConfig</code> 已指向 <code>NgramGPUSpeculator</code>，
+    <code>NgramGPUSpeculatorConfig</code> 继承它；因此 <code>ngram</code> 和 <code>ngram_gpu</code> 在该路径共享 GPU 实现。
+    旧版本、不同 runner 或后端未必如此。比较二者性能前，先确认实际走的是哪一个 proposer，不能用方法名替代实现核对。<a href="#ngram-config">[N3]</a></div>
+
+  <h3>7．它为什么可能快，又为什么也可能更慢？</h3>
+  <p>与神经草稿器相比，它省去了额外权重加载、草稿 Transformer 前向和训练适配；
+  与需要 CPU token 查找的路径相比，GPU 扫描有机会减少设备传输与同步。
+  如果复制的连续前缀较常被接受，目标模型就能一次验证后前进多个 token。</p>
+  <div class="eq"><div class="f">S ≈ E[A] × t_AR / (t_lookup + t_verify(K) + t_extra)</div>
+    <div class="w">E[A] 是每轮实际提交的输出 token 数，包含接受的草稿，以及适用时的目标模型修正 / bonus token。
+    t_AR 是相同负载下普通解码每输出 token 的时间；分母是未重叠的本轮耗时。固定配置、忽略停止截断时才用这个简化比较，不能把它当作实测。</div>
+  </div>
+  <div class="two">
+    <div><p class="tag">更值得测试</p><h4>同一请求内的精确重复</h4><p>文档问答中复述原文、局部代码修改、模板化输出、重复日志或结构片段。
+    关键不是任务被叫作“代码”还是“Agent”，而是<b>即将输出的 token 是否确实出现在本请求历史里，并具有可匹配的前缀</b>。</p></div>
+    <div><p class="tag">可能无收益甚至变慢</p><h4>新内容多，或验证已经很贵</h4><p>开放式创作、需要不断生成新值、相同后缀对应不同续写、超长历史扫描、高并发下计算或 KV 带宽已饱和。
+    <b>低成本提案仍可能带来高成本拒绝</b>，尤其在 K 过大或经常填充候选时。</p></div>
+  </div>
+  <p>评测时至少记录：请求内重复程度、查找命中率、实际接受长度、每轮 lookup / verify 时间、TPOT / ITL、吞吐、并发和上下文长度。
+  不要把上文 DFlash 2 / DSpine 的卡片倍数搬到 <code>ngram_gpu</code>；本页没有它的真实 benchmark。</p>
+
+  <h3>8．和神经草稿器、前缀缓存有什么不同？</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>维度</th><th>ngram_gpu</th><th>DFlash 2 / DSpine</th></tr></thead>
+    <tbody>
+      <tr><td class="k">候选来源</td><td class="w">当前请求 token 历史的精确匹配及后续拷贝</td><td class="w">学习目标模型的表征，预测候选 token</td></tr>
+      <tr><td class="k">额外训练与权重</td><td class="w">无额外神经草稿权重；仍需历史与工作区</td><td class="w">需兼容的草稿模型及其权重与执行状态</td></tr>
+      <tr><td class="k">能否猜全新续写</td><td class="w">不能靠查找发明新续写；只能取历史或填充候选</td><td class="w">可预测历史中未出现的组合，但也会错</td></tr>
+      <tr><td class="k">目标模型绑定</td><td class="w">没有一对一训练的 checkpoint；仍依赖目标 token ID 和引擎支持</td><td class="w">本页两种草稿器需适配对应目标模型</td></tr>
+      <tr><td class="k">最终正确性</td><td class="w" colspan="2">都由目标模型验证 / 采样机制控制；提案器本身不是最终答案来源</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>它也不是 Automatic Prefix Caching。</strong>前缀缓存复用已经计算过、条件兼容的前缀 KV，减少重复 Prefill；
+  n-gram 起草是拿历史 <em>token ID</em> 猜接下来输出，仍要在当前位置重新交给目标模型验证。
+  它不会把旧片段的 KV 直接搬到新位置来跳过验证，二者可以作为不同层面的优化分别评估。</p>
+  <p class="ngram-links"><a href="#ngram-source">实现源码与版本范围 ↓</a><a href="PagedAttention.html">KV 管理与前缀复用 →</a><a href="vLLM_Continuous_Batching.html">并发调度与吞吐边界 →</a></p>
+</section>
+
+<section>
+  <h2><span class="num">对照</span>两份配置，同一副骨架</h2>
+  <p class="sub">5 层、5120 宽、32 个查询头配 8 个 KV 头 —— 骨架完全一样，分歧全在块内怎么建立依赖。</p>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>配置项</th><th>DFlash 2</th><th>DSpine b16</th></tr></thead>
+      <tbody>
+        <tr><td class="k">num_hidden_layers</td><td class="n">5</td><td class="n">5</td></tr>
+        <tr><td class="k">hidden_size / intermediate</td><td class="n">5120 / 17408</td><td class="n">5120 / 17408</td></tr>
+        <tr><td class="k">attention heads (Q / KV)</td><td class="n">32 / 8</td><td class="n">32 / 8</td></tr>
+        <tr><td class="k">block_size</td><td class="n">8</td><td class="n best">16</td></tr>
+        <tr><td class="k">sliding_window</td><td class="n">2048</td><td class="n">8192</td></tr>
+        <tr><td class="k">块内因果性</td><td class="w"><code>is_causal: false</code><br>双向，靠选择器恢复一致</td><td class="w"><code>is_causal: true</code><br><code>draft_block_causal: true</code><br>靠逐层相邻注入</td></tr>
+        <tr><td class="k">target_layer_ids（共 64 层）</td><td class="n">5, 19, 33, 47, 61</td><td class="n">1, 16, 31, 46, 61</td></tr>
+        <tr><td class="k">候选与挑选</td><td class="w"><code>selector_top_k: 16</code><br><code>selector_rank: 256</code></td><td class="w"><code>code_size: 1024</code><br><code>rank: 512</code>, <code>head_topk: 16</code></td></tr>
+        <tr><td class="k">块尾对策</td><td class="w">two-tap 动态卷积<br><code>conv_kernel_size: 2</code></td><td class="w">逐层注入 + 特征级蒸馏<br><code>block_bernoulli</code> 调度</td></tr>
+        <tr><td class="k">词表 / 精度</td><td class="n">248320 / bf16</td><td class="n">248320 / bf16</td></tr>
+        <tr><td class="k">architectures</td><td class="k">DFlash2DraftModel</td><td class="k">DFlashDraftModel</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figcaption style="margin-top:9px">数据取自两个仓库的 <code>config.json</code>。两者的 <code>mask_token_id</code> 都是 248070。</figcaption>
+
+  <div class="note" style="border-left-color:var(--target)">
+    <span class="h" style="color:var(--target)">草稿器的「大」不在层数上</span>
+    DFlash 2 的卡片标注约 2B 参数，但它只有 5 层。粗算一下：
+    248320 × 5120 的词嵌入和输出投影各自就是 1.3B 量级，<b>参数量主要被词表占去了</b>。
+    每步真正的计算是 5 层 transformer 加一次输出投影，而且这一次前向就覆盖了整块的所有位置 ——
+    这才是它便宜的原因。看草稿器不要只看参数量。
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">读数</span>这些加速倍数怎么读</h2>
+  <p class="sub">四个陷阱。前两个会让你高估草稿器，后两个会让你在生产环境里看不到卡片上的数字。</p>
+
+  <h3>陷阱一：接受长度不能跨块大小比</h3>
+  <p>DSpine 的卡片上，贪心解码的 GSM8K 接受长度是 <strong>7.20</strong>，DFlash 2 是 <strong>5.69</strong>。
+  但 DSpine 的块是 16，DFlash 2 的块是 8 —— <strong>前者的预算是后者的两倍</strong>。
+  换成「用掉了多少预算」，排名就反过来了。</p>
+
+  <figure>
+    <div class="legend">
+      <span><i style="background:var(--target)"></i>DFlash 2（块 8）</span>
+      <span><i style="background:var(--draft)"></i>DSpine（块 16）</span>
+    </div>
+    <div class="scroll">
+      <svg viewBox="0 0 760 300" role="img" aria-label="左图：DSpine 的接受长度在五个任务上都高于 DFlash 2。右图：按块大小折算的预算利用率，DFlash 2 反而更高">
+        <rect x="0" y="0" width="760" height="300" class="f-s"/>
+
+        <text x="20" y="24" class="hd t-ink">接受长度 τ（贪心）</text>
+        <text x="20" y="40" class="lbl t-mut">绝对值：越高越好</text>
+        <line x1="56" y1="240" x2="366" y2="240" class="st-mut" stroke-width="1.2"/>
+        <line x1="56" y1="193" x2="366" y2="193" class="st-ln" stroke-width="1"/>
+        <line x1="56" y1="145" x2="366" y2="145" class="st-ln" stroke-width="1"/>
+        <line x1="56" y1="98" x2="366" y2="98" class="st-ln" stroke-width="1"/>
+        <line x1="56" y1="50" x2="366" y2="50" class="st-ln" stroke-width="1" stroke-dasharray="3 3"/>
+        <text x="50" y="244" text-anchor="end" class="lbl m t-mut">0</text>
+        <text x="50" y="197" text-anchor="end" class="lbl m t-mut">2</text>
+        <text x="50" y="149" text-anchor="end" class="lbl m t-mut">4</text>
+        <text x="50" y="102" text-anchor="end" class="lbl m t-mut">6</text>
+        <text x="50" y="54" text-anchor="end" class="lbl m t-mut">8</text>
+
+        <rect x="66" y="105" width="22" height="135" class="f-tgt"/>
+        <rect x="90" y="69" width="22" height="171" class="f-drf"/>
+        <rect x="122" y="110" width="22" height="130" class="f-tgt"/>
+        <rect x="146" y="86" width="22" height="154" class="f-drf"/>
+        <rect x="178" y="124" width="22" height="116" class="f-tgt"/>
+        <rect x="202" y="104" width="22" height="136" class="f-drf"/>
+        <rect x="234" y="120" width="22" height="120" class="f-tgt"/>
+        <rect x="258" y="94" width="22" height="146" class="f-drf"/>
+        <rect x="290" y="142" width="22" height="98" class="f-tgt"/>
+        <rect x="314" y="134" width="22" height="106" class="f-drf"/>
+
+        <text x="77" y="100" text-anchor="middle" class="lbl m t-mut">5.69</text>
+        <text x="101" y="64" text-anchor="middle" class="lbl m t-drf">7.20</text>
+        <text x="133" y="105" text-anchor="middle" class="lbl m t-mut">5.49</text>
+        <text x="157" y="81" text-anchor="middle" class="lbl m t-drf">6.49</text>
+        <text x="189" y="119" text-anchor="middle" class="lbl m t-mut">4.87</text>
+        <text x="213" y="99" text-anchor="middle" class="lbl m t-drf">5.71</text>
+        <text x="245" y="115" text-anchor="middle" class="lbl m t-mut">5.04</text>
+        <text x="269" y="89" text-anchor="middle" class="lbl m t-drf">6.14</text>
+        <text x="301" y="137" text-anchor="middle" class="lbl m t-mut">4.11</text>
+        <text x="325" y="129" text-anchor="middle" class="lbl m t-drf">4.48</text>
+
+        <text x="89" y="256" text-anchor="middle" class="lbl t-mut">GSM8K</text>
+        <text x="145" y="256" text-anchor="middle" class="lbl t-mut">MATH-500</text>
+        <text x="201" y="256" text-anchor="middle" class="lbl t-mut">HumanEval</text>
+        <text x="257" y="256" text-anchor="middle" class="lbl t-mut">MBPP</text>
+        <text x="313" y="256" text-anchor="middle" class="lbl t-mut">MT-Bench</text>
+        <text x="20" y="282" class="lbl t-drf">DSpine 五项全胜</text>
+
+        <line x1="386" y1="14" x2="386" y2="286" class="st-ln" stroke-width="1"/>
+
+        <text x="404" y="24" class="hd t-ink">预算利用率 τ ÷ 块大小</text>
+        <text x="404" y="40" class="lbl t-mut">同一组数据，换一个分母</text>
+        <line x1="440" y1="240" x2="744" y2="240" class="st-mut" stroke-width="1.2"/>
+        <line x1="440" y1="192" x2="744" y2="192" class="st-ln" stroke-width="1"/>
+        <line x1="440" y1="145" x2="744" y2="145" class="st-ln" stroke-width="1"/>
+        <line x1="440" y1="97" x2="744" y2="97" class="st-ln" stroke-width="1"/>
+        <line x1="440" y1="50" x2="744" y2="50" class="st-ln" stroke-width="1" stroke-dasharray="3 3"/>
+        <text x="434" y="244" text-anchor="end" class="lbl m t-mut">0</text>
+        <text x="434" y="196" text-anchor="end" class="lbl m t-mut">20%</text>
+        <text x="434" y="149" text-anchor="end" class="lbl m t-mut">40%</text>
+        <text x="434" y="101" text-anchor="end" class="lbl m t-mut">60%</text>
+        <text x="434" y="54" text-anchor="end" class="lbl m t-mut">80%</text>
+
+        <rect x="450" y="71" width="22" height="169" class="f-tgt"/>
+        <rect x="474" y="133" width="22" height="107" class="f-drf"/>
+        <rect x="506" y="76" width="22" height="164" class="f-tgt"/>
+        <rect x="530" y="143" width="22" height="97" class="f-drf"/>
+        <rect x="562" y="95" width="22" height="145" class="f-tgt"/>
+        <rect x="586" y="154" width="22" height="86" class="f-drf"/>
+        <rect x="618" y="90" width="22" height="150" class="f-tgt"/>
+        <rect x="642" y="150" width="22" height="90" class="f-drf"/>
+        <rect x="674" y="119" width="22" height="121" class="f-tgt"/>
+        <rect x="698" y="173" width="22" height="67" class="f-drf"/>
+
+        <text x="461" y="66" text-anchor="middle" class="lbl m t-tgt">71%</text>
+        <text x="485" y="128" text-anchor="middle" class="lbl m t-mut">45%</text>
+        <text x="517" y="71" text-anchor="middle" class="lbl m t-tgt">69%</text>
+        <text x="541" y="138" text-anchor="middle" class="lbl m t-mut">41%</text>
+        <text x="573" y="90" text-anchor="middle" class="lbl m t-tgt">61%</text>
+        <text x="597" y="149" text-anchor="middle" class="lbl m t-mut">36%</text>
+        <text x="629" y="85" text-anchor="middle" class="lbl m t-tgt">63%</text>
+        <text x="653" y="145" text-anchor="middle" class="lbl m t-mut">38%</text>
+        <text x="685" y="114" text-anchor="middle" class="lbl m t-tgt">51%</text>
+        <text x="709" y="168" text-anchor="middle" class="lbl m t-mut">28%</text>
+
+        <text x="473" y="256" text-anchor="middle" class="lbl t-mut">GSM8K</text>
+        <text x="529" y="256" text-anchor="middle" class="lbl t-mut">MATH-500</text>
+        <text x="585" y="256" text-anchor="middle" class="lbl t-mut">HumanEval</text>
+        <text x="641" y="256" text-anchor="middle" class="lbl t-mut">MBPP</text>
+        <text x="697" y="256" text-anchor="middle" class="lbl t-mut">MT-Bench</text>
+        <text x="404" y="282" class="lbl t-tgt">换个分母，DFlash 2 五项全胜</text>
+      </svg>
+    </div>
+    <figcaption><b>图 6 · 同一组数字的两种读法。</b>
+    两边都对，但回答的是不同问题。左边问「一次验证能前进多远」—— 它决定吞吐；
+    右边问「每个草稿名额的命中效率」—— 它说明块开大之后边际收益在递减。
+    块开大不是白拿：草稿器要为 16 个位置算分布，验证也要处理 16 个位置，<b>c 变大了</b>。
+    τ 涨了 27% 而加速只涨了十几个百分点，差额就在这里。</figcaption>
+  </figure>
+
+  <h3>陷阱二：两张卡不是同一场测试</h3>
+  <p>DSpine 卡片上那一栏 DFlash 2 的数字是<strong>它自己跑出来的</strong>，不是从对方卡片抄的。
+  有一个很好的交叉验证：温度采样下 DSpine 测到的 DFlash 2 的 GSM8K 接受长度是 5.45，
+  而 DFlash 2 自己卡片上的同一项是 5.46 —— 两个实验室相差 0.01，说明这套测量是可复现的。</p>
+  <p>但也有不可比的地方：DSpine 的评测开着
+  <strong>动态验证</strong>（参考 DSpark）和 <strong>ReplaySSM</strong>，
+  还用了 <code>mamba</code> 相关的一串缓存参数。
+  这些是推理栈的能力，不是草稿器本身的。
+  所以 DSpine 那一栏的优势里，有一部分来自它的服务端实现。</p>
+
+  <h3>陷阱三：并发度会把加速吃掉</h3>
+  <p>这是最该先算清的一条。投机解码的全部红利来自「算力闲着」——
+  而批处理做的恰恰是同一件事：<strong>用并发把闲置的算力填满</strong>。两者在抢同一块资源。</p>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 760 300" role="img" aria-label="DFlash 2 的加速倍数随并发度下降：单请求约 2.7 到 3.4 倍，并发 8 约 2.3 到 2.8 倍，并发 32 降到 1.0 到 1.45 倍；同一并发下 MTP 与 DSpark 跌破持平线">
+        <rect x="0" y="0" width="760" height="300" class="f-s"/>
+        <text x="16" y="24" class="hd t-ink">加速倍数随并发度的变化</text>
+        <text x="16" y="40" class="lbl t-mut">阴影带 = DFlash 2 在五个任务上的最好与最差之间</text>
+
+        <line x1="96" y1="258" x2="730" y2="258" class="st-mut" stroke-width="1.2"/>
+        <line x1="96" y1="258" x2="96" y2="56" class="st-mut" stroke-width="1.2"/>
+        <line x1="96" y1="218" x2="730" y2="218" class="st-no" stroke-width="1.4" stroke-dasharray="5 4"/>
+        <text x="736" y="222" class="lbl t-no">1.0×</text>
+        <text x="736" y="236" class="lbl t-no">持平</text>
+
+        <line x1="96" y1="61" x2="730" y2="61" class="st-ln" stroke-width="1"/>
+        <line x1="96" y1="125" x2="730" y2="125" class="st-ln" stroke-width="1"/>
+        <line x1="96" y1="190" x2="730" y2="190" class="st-ln" stroke-width="1"/>
+        <text x="88" y="65" text-anchor="end" class="lbl m t-mut">3.5×</text>
+        <text x="88" y="129" text-anchor="end" class="lbl m t-mut">2.5×</text>
+        <text x="88" y="194" text-anchor="end" class="lbl m t-mut">1.5×</text>
+        <text x="88" y="262" text-anchor="end" class="lbl m t-mut">0.5×</text>
+
+        <polygon points="150,61 400,99 650,189 650,217 400,136 150,110" class="f-tgt" opacity="0.16"/>
+        <polyline points="150,61 400,99 650,189" class="f-n st-tgt" stroke-width="2.4"/>
+        <polyline points="150,110 400,136 650,217" class="f-n st-tgt" stroke-width="2.4" stroke-dasharray="5 3"/>
+        <circle cx="150" cy="61" r="4" class="f-tgt"/>
+        <circle cx="400" cy="99" r="4" class="f-tgt"/>
+        <circle cx="650" cy="189" r="4" class="f-tgt"/>
+        <circle cx="150" cy="110" r="4" class="f-tgt"/>
+        <circle cx="400" cy="136" r="4" class="f-tgt"/>
+        <circle cx="650" cy="217" r="4" class="f-tgt"/>
+
+        <text x="150" y="52" text-anchor="middle" class="lbl m t-tgt">3.43×</text>
+        <text x="400" y="90" text-anchor="middle" class="lbl m t-tgt">2.84×</text>
+        <text x="612" y="186" text-anchor="end" class="lbl m t-tgt">1.45×</text>
+        <text x="150" y="126" text-anchor="middle" class="lbl m t-mut">2.67×</text>
+        <text x="400" y="152" text-anchor="middle" class="lbl m t-mut">2.27×</text>
+        <text x="612" y="228" text-anchor="end" class="lbl m t-mut">1.01×</text>
+        <text x="166" y="76" class="lbl t-tgt">GSM8K（最好）</text>
+        <text x="166" y="100" class="lbl t-mut">MT-Bench（最差）</text>
+
+        <circle cx="676" cy="214" r="4" class="f-n st-no" stroke-width="1.6"/>
+        <circle cx="676" cy="208" r="4" class="f-n st-no" stroke-width="1.6"/>
+        <circle cx="690" cy="231" r="4" class="f-n st-no" stroke-width="1.6"/>
+        <circle cx="690" cy="233" r="4" class="f-n st-no" stroke-width="1.6"/>
+        <circle cx="683" cy="226" r="4" class="f-n st-no" stroke-width="1.6"/>
+        <circle cx="683" cy="224" r="4" class="f-n st-no" stroke-width="1.6"/>
+        <text x="700" y="252" text-anchor="end" class="lbl t-no">MTP / DSpark 落到这里</text>
+        <text x="700" y="266" text-anchor="end" class="lbl t-no">最低 0.74×，比不投机更慢</text>
+
+        <text x="150" y="278" text-anchor="middle" class="lbl t-ink">并发 1</text>
+        <text x="400" y="278" text-anchor="middle" class="lbl t-ink">并发 8</text>
+        <text x="650" y="278" text-anchor="middle" class="lbl t-ink">并发 32</text>
+        <text x="150" y="292" text-anchor="middle" class="lbl t-mut">草稿几乎免费</text>
+        <text x="400" y="292" text-anchor="middle" class="lbl t-mut">开始互相挤占</text>
+        <text x="650" y="292" text-anchor="middle" class="lbl t-mut">被拒绝的草稿变成真实浪费</text>
+      </svg>
+    </div>
+    <figcaption><b>图 7 · 并发度是最重要的那个部署变量。</b>
+    并发 1 时草稿几乎免费，加速 3.43×；并发 32 时同一个草稿器只剩 1.01×（MT-Bench）。
+    而同场的 MTP 和 DSpark 跌到 <b>0.74×–0.95×</b> —— 开了投机反而更慢。
+    原因是算力已经被 batch 填满，这时多算 16 个位置不再免费，被拒绝的那些草稿成了实打实的算力损失。</figcaption>
+  </figure>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>任务</th><th class="n">自回归</th><th class="n">MTP</th><th class="n">DSpark</th><th class="n">DFlash 2</th></tr></thead>
+      <tbody>
+        <tr><td colspan="5" style="background:var(--surface-2);font-size:11px;letter-spacing:.07em;color:var(--muted)">并发 1 · 输出 tok/s（括号为相对自回归的加速）</td></tr>
+        <tr><td>GSM8K</td><td class="n">68.9</td><td class="n">178.5 (2.59×)</td><td class="n">185.3 (2.69×)</td><td class="n best">236.1 (3.43×)</td></tr>
+        <tr><td>MATH-500</td><td class="n">69.0</td><td class="n">172.8 (2.51×)</td><td class="n">174.5 (2.53×)</td><td class="n best">230.7 (3.34×)</td></tr>
+        <tr><td>HumanEval</td><td class="n">69.0</td><td class="n">151.9 (2.20×)</td><td class="n">159.9 (2.32×)</td><td class="n best">214.6 (3.11×)</td></tr>
+        <tr><td>MBPP</td><td class="n">69.0</td><td class="n">153.1 (2.22×)</td><td class="n">163.3 (2.37×)</td><td class="n best">226.9 (3.29×)</td></tr>
+        <tr><td colspan="5" style="background:var(--surface-2);font-size:11px;letter-spacing:.07em;color:var(--muted)">并发 32 · 同一套测量</td></tr>
+        <tr><td>GSM8K</td><td class="n">1329.8</td><td class="n">1381.1 (1.04×)</td><td class="n">1506.5 (1.13×)</td><td class="n best">1922.5 (1.45×)</td></tr>
+        <tr><td>MATH-500</td><td class="n">1505.8</td><td class="n bad">1415.6 (0.94×)</td><td class="n bad">1429.0 (0.95×)</td><td class="n best">1951.8 (1.30×)</td></tr>
+        <tr><td>HumanEval</td><td class="n">1546.5</td><td class="n bad">1296.8 (0.84×)</td><td class="n bad">1330.1 (0.86×)</td><td class="n best">1799.0 (1.16×)</td></tr>
+        <tr><td>MBPP</td><td class="n">1507.7</td><td class="n bad">1314.9 (0.87×)</td><td class="n bad">1361.3 (0.90×)</td><td class="n best">1886.8 (1.25×)</td></tr>
+        <tr><td>MT-Bench</td><td class="n">1507.4</td><td class="n bad">1159.7 (0.77×)</td><td class="n bad">1115.5 (0.74×)</td><td class="n">1525.3 (1.01×)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figcaption style="margin-top:9px">
+  DFlash 2 卡片数据。单台 H200，SGLang，FlashAttention 3，温度 1.0 / top-p 0.95 / top-k 20，
+  <code>xhigh</code> 推理强度，最多 4096 新 token。四种方法每步都提出 7 个草稿 token。
+  <span class="bad">红色</span>是跌破持平线的格子。</figcaption>
+
+  <h3>陷阱四：你的负载不是 GSM8K</h3>
+  <p>接受长度取决于「下一段文本有多好猜」，而这随任务变化很大：
+  数学推理里格式化的推导步骤最好猜（GSM8K 最高），开放对话最难猜（MT-Bench 最低）。
+  差距能到 1.4 倍。</p>
+  <p>DSpine 的卡片在这一点上提供了更接近生产的样本 —— 它额外测了 <strong>agent 负载</strong>：
+  CodeBuddy 沙盒轨迹、按顺序重放全部工具调用前缀、开前缀缓存、单请求最多 32768 新 token。
+  这类负载里重复的结构多（工具调用格式、代码骨架），所以草稿器反而更吃得开：</p>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Agent 负载</th><th class="n">自回归</th><th class="n">DFlash 2</th><th class="n">DSpine</th><th class="n">接受长度</th></tr></thead>
+      <tbody>
+        <tr><td>WorkBuddy Code</td><td class="n">193.0</td><td class="n">550.4 (2.85×)</td><td class="n best">613.6 (3.18×)</td><td class="n">4.06 → 4.92</td></tr>
+        <tr><td>WorkBuddy Web</td><td class="n">252.3</td><td class="n">734.0 (2.91×)</td><td class="n best">840.1 (3.33×)</td><td class="n">3.95 → 5.01</td></tr>
+        <tr><td>WorkBuddy Office</td><td class="n">215.1</td><td class="n">662.3 (3.08×)</td><td class="n best">763.8 (3.55×)</td><td class="n">4.20 → 5.49</td></tr>
+        <tr><td>SWE-bench Pro</td><td class="n">248.2</td><td class="n">711.6 (2.87×)</td><td class="n best">791.3 (3.19×)</td><td class="n">4.00 → 4.77</td></tr>
+        <tr><td>τ²-bench</td><td class="n">340.4</td><td class="n">872.0 (2.56×)</td><td class="n best">978.4 (2.87×)</td><td class="n">4.29 → 4.95</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figcaption style="margin-top:9px">
+  DSpine 卡片数据，<code>xhigh</code> 推理强度、并发 8、端到端重放墙上时间。
+  最后一列是 DFlash 2 → DSpine 的接受长度。
+  注意这里是<b>并发 8</b> 下还能保持 3× 以上 —— agent 负载的长输出和强结构性对投机解码是友好的。</figcaption>
+</section>
+
+<section>
+  <h2><span class="num">小结</span>一张判断清单</h2>
+
+  <div class="two">
+    <div>
+      <p class="tag">机制</p>
+      <h4>草稿模型是带宽套利</h4>
+      <p>它不让模型变聪明，也不让模型变小。它只是把一次本来只产出 1 个 token 的权重搬运，
+      摊到 <b>τ 个 token</b> 上。所以判断一个草稿器只看两个量：
+      <b>τ 有多高</b>，以及<b>它自己有多便宜</b>（公式里那个 c）。</p>
+    </div>
+    <div>
+      <p class="tag">两条路线</p>
+      <h4>都在补同一条断链</h4>
+      <p>并行起草必然打断块内因果。
+      <b>DFlash 2</b> 放弃块内因果（双向 + 掩码去噪），再用一个选择器从 top-16 候选里挑出自洽路径。
+      <b>DSpine</b> 保留因果，但让它<b>沿层传递</b>而不是沿时间步 —— 5 层换 5 个位置的依赖深度，
+      因此敢把块开到 16。</p>
+    </div>
+    <div>
+      <p class="tag">先算这一步</p>
+      <h4>并发度决定一切</h4>
+      <p>并发 1 → 3.4×；并发 32 → 1.0×，而两个较弱的草稿器会跌到 <b>0.74×</b>。
+      上线前先定你的实际并发，再看对应那一列的数字。
+      拿单请求的倍数去预估一个高并发服务，会差出三倍。</p>
+    </div>
+    <div>
+      <p class="tag">没有代价的那一面</p>
+      <h4>正确性来自验证</h4>
+      <p>正确实现的精确验证机制，在对应假设下保证贪心一致或采样分布一致，
+      <b>并不靠草稿器永远猜对</b>。随机种子、数值误差、采样约束和实现兼容性仍需检查；
+      部署时既验证输出正确性，也测自己的<b>吞吐与时延</b>。</p>
+    </div>
+  </div>
+
+  <p>如果要给一个默认选择：<strong>单请求或低并发、追求首字后的吐字速度</strong>，
+  这两个都给到 3× 以上，选哪个取决于你的推理栈支持哪个。
+  <strong>高并发批处理服务</strong>，先用自己的负载量一遍并发 32 的数字，
+  不要假设卡片上的倍数会出现。
+  <strong>Agent 类长输出负载</strong>是目前投机解码性价比最高的场景 ——
+  输出长、结构重复，τ 自然高。</p>
+  <p>如果不想引入额外草稿权重，而且负载具有<strong>请求内精确重复</strong>，还可以把
+  <a href="#ngram-gpu"><code>ngram_gpu</code></a> 作为低部署成本的候选方案。
+  它靠历史查找而不是学习泛化，是否更快必须单独测量，不能沿用两个神经草稿器的加速数字。</p>
+</section>
+
+<footer>
+  <p><strong style="color:var(--ink)">本文依据。</strong>
+  两个仓库的模型卡与 <code>config.json</code>：
+  <a href="https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2">z-lab/Qwen3.8-27B-DFlash2</a>
+  与 <a href="https://modelscope.cn/models/tencent-community/Qwen3.8-27B-DSpine-b16">tencent-community/Qwen3.8-27B-DSpine-b16</a>。
+  原有神经草稿器的性能表格数字照抄卡片，未做换算；图 6 右半的百分比是我用 τ ÷ 块大小算的。
+  新增 n-gram 章节中的 token 序列、图 N1 / N2 与性能公式是教学示例，不是实测。</p>
+  <p><strong style="color:var(--ink)">哪些是我的推断。</strong>
+  图 1 的 54 GB／4.8 TB/s 是粗算，前提是 27B 稠密 BF16；
+  图 3 底部的耗时条按参数比例估算，不是实测；
+  公式里 c ≈ 0.1 是量级估计；
+  DSpine 的 <code>code_bridge</code> 与 <code>second_pass</code> 两处解释是我从配置字段名读出的轮廓，
+  卡片上没有对应描述。机制的权威说法在
+  <a href="https://arxiv.org/abs/2609.36173">arXiv:2609.36173</a>（DSpine）
+  和 ICML 2026 的 DFlash 论文里。</p>
+  <p>两个草稿器都需要配套的推理引擎：DFlash 2 走 SGLang 的 <code>--speculative-algorithm DFLASH</code>
+  或 vLLM 的 <code>"method": "dflash"</code>；DSpine 走 <code>DSPINE</code> 并依赖 ReplaySSM 等一组开关。
+  这里的两个神经草稿器需要适配对应目标模型；这一点不应泛化到无需训练权重的 <code>ngram_gpu</code>。</p>
+  <p id="ngram-source"><strong style="color:var(--ink)">[N1] ngram_gpu 实现依据。</strong>
+  <a href="https://github.com/vllm-project/vllm/blob/81a8cb063e6247fe254d7caf7e98a6691d71022a/vllm/v1/worker/gpu/spec_decode/ngram/speculator.py">vLLM · NgramGPUSpeculator 与两个 Triton kernel</a>。
+  固定到提交 <code>81a8cb063e6247fe254d7caf7e98a6691d71022a</code>；检索日期 2026-11-18。
+  本文说明的是该源码快照的 GPU worker 路径，不声称所有发行版或后端都具有相同能力。</p>
+  <p id="ngram-tests"><strong style="color:var(--ink)">[N2] 匹配与回退的测试依据。</strong>
+  <a href="https://github.com/vllm-project/vllm/blob/81a8cb063e6247fe254d7caf7e98a6691d71022a/tests/v1/spec_decode/test_ngram_gpu.py">test_ngram_gpu.py</a>：
+  覆盖较长匹配优先、同长度最右匹配、无匹配填充、可复制 token 不足及不同请求槽位等情况。</p>
+  <p id="ngram-config"><strong style="color:var(--ink)">[N3] 配置与方法映射。</strong>
+  <a href="https://github.com/vllm-project/vllm/blob/81a8cb063e6247fe254d7caf7e98a6691d71022a/vllm/v1/worker/gpu/spec_decode/ngram/config.py">NgramSpeculatorConfig / NgramGPUSpeculatorConfig</a>，
+  <a href="https://github.com/vllm-project/vllm/blob/81a8cb063e6247fe254d7caf7e98a6691d71022a/vllm/config/speculative.py">SpeculativeConfig</a>。
+  启动命令仅核对字段与语义，未在本机运行 vLLM 或测量 GPU 加速。</p>
+</footer>
+
+</div>

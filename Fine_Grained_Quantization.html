@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="细粒度量化详解：量化信息存储与GPU计算，GPTQ、AWQ、SmoothQuant、OmniQuant等PTQ方法原理，group-wise与block-wise适配，以及多种方法组合的条件、流程和验证。">
+<title>细粒度量化：从存储的比特到 GPU 的矩阵乘加</title>
+<style>
+:root{--bg:#f5f6fa;--paper:#fff;--ink:#1d2940;--muted:#59677c;--line:#d9dfeb;--soft:#eef1f8;--accent:#414dc1;--tint:#eeefff;--green:#157458;--green-bg:#eaf7f1;--amber:#865512;--warn:#fff6e7;--red:#b23a3a;--code:#162035;--code-ink:#e6ecfa;color-scheme:light}
+:root[data-theme="dark"]{--bg:#101520;--paper:#182132;--ink:#e3eaf9;--muted:#abb9ce;--line:#34425b;--soft:#243148;--accent:#abb4ff;--tint:#2b3155;--green:#80dcba;--green-bg:#193c34;--amber:#f0c783;--warn:#3a3021;--red:#ffa6a0;--code:#0d1422;--code-ink:#e6ecfa;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:86px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 system-ui,-apple-system,"Noto Sans SC","Microsoft YaHei",sans-serif}a{color:var(--accent);text-underline-offset:3px}button,input,select{font:inherit}button{cursor:pointer;padding:7px 12px;background:var(--paper);border:1px solid var(--line);border-radius:7px;color:var(--ink)}button:hover{background:var(--soft)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}.skip{position:fixed;top:-90px;left:14px;z-index:30;background:var(--paper);padding:8px 14px}.skip:focus{top:8px}.topbar{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line)}.top-inner{max-width:1480px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 28px}.brand{font-size:13px;font-weight:750;letter-spacing:.02em;line-height:1.5}.brand span{color:var(--accent)}.actions{display:flex;gap:7px}.actions button{font-size:13px}.progress{height:3px;background:var(--soft)}.progress span{display:block;height:100%;width:0;background:var(--accent)}.layout{max-width:1460px;margin:auto;padding:32px 28px 70px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:42px}.sidebar{position:sticky;top:88px;max-height:calc(100vh - 106px);overflow:auto;align-self:start;padding-right:12px;scrollbar-width:thin}.nav-title{font-size:12px;letter-spacing:.12em;color:var(--muted);font-weight:750;margin:0 0 10px}.search-label{font-size:12px;color:var(--muted)}#nav-search{width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;margin:5px 0 14px}.toc{display:grid;gap:3px}.toc a{display:flex;align-items:baseline;gap:8px;text-decoration:none;color:var(--muted);font-size:13px;line-height:1.55;padding:7px 8px;border-left:2px solid transparent;border-radius:0 6px 6px 0}.toc a span{min-width:18px;font:11px/1.6 ui-monospace,monospace}.toc a:hover,.toc a[aria-current="location"]{color:var(--accent);background:var(--tint);border-left-color:var(--accent)}.sidebar-note{border-top:1px solid var(--line);padding-top:15px;margin-top:18px;color:var(--muted);font-size:12px}main{min-width:0;max-width:1080px}.hero{padding:25px 0 32px;border-bottom:1px solid var(--line);margin-bottom:28px}.eyebrow{font:12px/1.7 ui-monospace,monospace;letter-spacing:.14em;color:var(--accent)}h1{font-size:clamp(33px,4.3vw,54px);line-height:1.25;letter-spacing:-.04em;margin:18px 0 20px}h1 span{color:var(--accent)}.lead{font-size:19px;color:var(--muted);max-width:820px;line-height:1.8}.meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--muted);margin:20px 0}.badge{border:1px solid var(--line);padding:1px 8px;border-radius:5px}.chapter{border:1px solid var(--line);border-radius:11px;background:var(--paper);padding:30px 33px;margin-bottom:24px}.chapter-head{display:flex;align-items:baseline;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:20px}.number{font:13px/1.5 ui-monospace,monospace;color:var(--accent);flex:none}h2{font-size:25px;line-height:1.45;margin:0;letter-spacing:-.02em}h3{font-size:19px;line-height:1.5;margin:26px 0 10px}h4{font-size:16px;margin:20px 0 8px}p{margin:12px 0}ul,ol{padding-left:23px;margin:12px 0}li{margin:7px 0}strong{font-weight:720}.caption,.muted{font-size:13px;color:var(--muted)}.ref{font-size:12px;white-space:nowrap;text-decoration:none;font-weight:650}.callout{border-left:3px solid var(--accent);background:var(--tint);border-radius:0 7px 7px 0;padding:16px 20px;margin:19px 0}.callout p:first-child{margin-top:0}.callout p:last-child{margin-bottom:0}.warning{background:var(--warn);border-color:var(--amber)}.success{background:var(--green-bg);border-color:var(--green)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:18px 0}.card{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:18px 20px;min-width:0}.card h3{margin-top:0}.card p:last-child{margin-bottom:0}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:7px;margin:18px 0}table{border-collapse:collapse;width:100%;min-width:650px;font-size:14px}th,td{padding:12px 13px;vertical-align:top;text-align:left;border-bottom:1px solid var(--line)}th{background:var(--soft);font-weight:700}td:first-child{font-weight:600}tr:last-child td{border-bottom:0}.compact{min-width:500px}.formula{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:17px 20px;margin:18px 0;overflow:auto;white-space:nowrap;font:16px/1.95 "Cambria Math",Georgia,serif}.formula .caption{white-space:normal;font:13px/1.75 system-ui,sans-serif;margin-top:8px}code{font:.85em/1.65 ui-monospace,"SFMono-Regular",Consolas,monospace;padding:2px 5px;background:var(--soft);border-radius:4px;overflow-wrap:anywhere}pre{padding:20px;background:var(--code);color:var(--code-ink);border-radius:8px;overflow:auto;font:12.5px/1.75 ui-monospace,Consolas,monospace;tab-size:4}pre code{padding:0;font-size:inherit;background:none;color:inherit;overflow-wrap:normal}.code-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px}.code-head h3{margin:0;min-width:0;overflow-wrap:anywhere}.copy{font-size:12px;flex:none}.code-note{border:1px dashed var(--line);padding:12px 16px;color:var(--muted);font-size:13px;margin:12px 0}.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:20px 0}.flow div{padding:14px;border:1px solid var(--line);background:var(--soft);border-radius:7px;min-width:0}.flow b{display:block;color:var(--accent);font:11px/1.5 ui-monospace,monospace}.flow strong{display:block;font-size:15px;margin:5px 0}.flow small{display:block;font-size:12px;line-height:1.6;color:var(--muted)}.storage-map{display:grid;grid-template-columns:4fr 1.4fr 1.5fr;gap:8px;margin:20px 0}.storage-map div{padding:17px;border:1px solid var(--line);border-radius:7px;min-width:0}.storage-map .payload{background:var(--tint);border-color:var(--accent)}.storage-map .scales{background:var(--green-bg);border-color:var(--green)}.storage-map strong{display:block;font-size:15px}.storage-map small{display:block;color:var(--muted);font-size:12px}.bit-row{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0}.byte{background:var(--tint);border:1px solid var(--accent);border-radius:5px;padding:9px 13px;text-align:center;font:15px/1.6 ui-monospace,monospace;color:var(--accent)}.byte small{display:block;font:11px/1.5 system-ui,sans-serif;color:var(--muted)}.bit-diagram{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:14px 0}.bit{padding:13px 3px;background:var(--tint);border:1px solid var(--accent);border-radius:5px;text-align:center;font:18px/1.5 ui-monospace,monospace}.bit.high{background:var(--green-bg);border-color:var(--green);color:var(--green)}.bit.low{color:var(--accent)}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}.legend span:before{content:"";display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:5px}.legend .second:before{background:var(--green)}.lab{border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:22px;margin:22px 0}.lab h3{margin:0 0 9px}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}.field{min-width:0}.field label{display:block;font-size:13px;margin-bottom:5px}.field input,.field select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--paper)}.field input[type="range"]{padding:0;accent-color:var(--accent);margin-top:10px}.field output{font-weight:700;color:var(--accent)}.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:16px 0}.stat{border:1px solid var(--line);background:var(--paper);border-radius:7px;padding:14px;min-width:0}.stat b{display:block;color:var(--accent);font-size:25px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.stat small{font-size:12px;color:var(--muted)}.result{padding:12px 15px;background:var(--paper);border-left:3px solid var(--accent);font-size:14px}.error{color:var(--red);font-size:13px}.group-strips{display:grid;gap:10px;margin:16px 0}.group-strip{background:var(--paper);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:5px;padding:10px 13px;overflow-wrap:anywhere}.group-strip:nth-child(even){border-left-color:var(--green)}.group-strip strong{font-size:12px;display:block}.group-strip code{font-size:12px;background:none;padding:0}.split{display:grid;grid-template-columns:1fr 1fr;gap:15px}.checklist{padding-left:0;list-style:none}.checklist li{padding-left:24px;position:relative}.checklist li:before{content:"□";position:absolute;left:0;color:var(--accent)}details{border-top:1px solid var(--line);padding:14px 0}summary{font-weight:650;cursor:pointer}.sources{font-size:14px;overflow-wrap:anywhere}.sources li{margin:14px 0}.sources small{display:block;color:var(--muted)}footer{color:var(--muted);text-align:center;font-size:13px;padding:18px 0}.mobile{display:none}.noscript{background:var(--warn);font-size:13px;padding:12px}
+@media(max-width:1180px){.layout{grid-template-columns:205px minmax(0,1fr);gap:25px;padding-left:20px;padding-right:20px}.chapter{padding:25px}.flow{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.layout{display:block;max-width:850px;padding:20px}.sidebar{position:static;max-height:none;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);margin-bottom:20px}.sidebar.collapsed{display:none}.toc{grid-template-columns:1fr 1fr}.sidebar-note{display:none}.mobile{display:inline-block}.top-inner{padding:10px 20px}.hero{padding-top:12px}}
+@media(max-width:600px){body{font-size:15px}.layout{padding:14px 12px 50px}.top-inner{padding:10px 12px;gap:7px}.brand{font-size:11px;max-width:135px}.actions{gap:5px}.actions button{font-size:12px;padding:5px 8px}.hero{padding:16px 6px 23px}h1{font-size:33px}.lead{font-size:16px}.chapter{padding:22px 18px}.chapter-head{gap:8px}h2{font-size:21px}h3{font-size:18px}.grid,.fields,.stat-grid,.split,.storage-map{grid-template-columns:1fr}.toc{grid-template-columns:1fr}.lab{padding:16px}.stat{display:flex;justify-content:space-between;align-items:center;gap:10px}.stat b{font-size:22px}.stat small{text-align:right}.bit-diagram{gap:3px}.bit{padding:10px 0;font-size:16px}.formula{padding:14px;font-size:15px}pre{padding:15px;font-size:12px}.code-head{align-items:flex-start}.flow div{padding:12px}.callout{padding:14px 16px}.meta{gap:6px 12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{:root,:root[data-theme="dark"]{--bg:#fff;--paper:#fff;--ink:#111;--muted:#444;--line:#bbb;--soft:#f4f4f4;--accent:#34457e;--tint:#f0f2f9;--green:#276447;--green-bg:#f0f7f2;--amber:#765215;--warn:#faf6ee;--red:#933;--code:#f3f3f3;--code-ink:#111}.topbar,.sidebar,.skip,.copy,.no-print{display:none!important}.layout{display:block;max-width:none;padding:0}main{max-width:none}body{font-size:10pt;line-height:1.65}h1{font-size:30pt}.hero{padding:10px 0}.chapter{padding:16px 0;border:0;border-top:1px solid #999;border-radius:0;margin-bottom:12px}h2,h3,h4,.chapter-head{break-after:avoid}.card,.flow div,.formula,.lab,.storage-map,tr{break-inside:avoid}a{color:inherit;text-decoration:none}pre{white-space:pre-wrap;overflow:visible;font-size:8pt}.formula{white-space:normal}.table-wrap{overflow:visible}table{min-width:0;font-size:8.7pt}th,td{padding:7px}.caption{font-size:9pt}.sources{font-size:9pt}.stat b{font-size:20px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳至正文</a>
+<header class="topbar"><div class="top-inner"><div class="brand">LLM KNOWLEDGE <span>/ QUANTIZATION</span></div><div class="actions"><button class="mobile" id="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="true">目录</button><button id="theme-toggle" type="button" aria-pressed="false">深色阅读</button><button id="print-button" type="button">打印 / PDF</button></div></div><div class="progress" aria-hidden="true"><span id="progress-bar"></span></div></header>
+<noscript><div class="noscript">正文、代码、公式和参考资料可离线阅读；交互计算、主题切换及复制按钮需要 JavaScript。浏览器菜单仍可打印。</div></noscript>
+<div class="layout"><aside class="sidebar" id="sidebar" aria-label="文档目录"><p class="nav-title">CONTENTS / 阅读导航</p><label class="search-label" for="nav-search">筛选章节或关键词</label><input id="nav-search" type="search" placeholder="例如：INT4、scale、Tensor Core" autocomplete="off"><nav class="toc" id="toc">
+<a href="#overview" data-keywords="入门 总览 量化 信息"><span>01</span>量化不是只把 FP16 改成 INT4</a>
+<a href="#math" data-keywords="公式 scale zero point 对称 非对称"><span>02</span>数值映射：q、s、z</a>
+<a href="#granularity" data-keywords="per tensor channel token group block 粒度"><span>03</span>细粒度到底细在哪里</a>
+<a href="#formats" data-keywords="INT4 FP4 FP8 NF4 MXFP8 NVFP4"><span>04</span>数据格式与粒度分开看</a>
+<a href="#storage" data-keywords="存储 checkpoint safetensors qweight scales metadata"><span>05</span>一份量化权重有哪些文件与张量</a>
+<a href="#packing" data-keywords="打包 nibble byte INT4 二进制"><span>06</span>INT4 如何装进字节</a>
+<a href="#scale-layout" data-keywords="scale swizzle 布局 转置 tile"><span>07</span>Scale 的逻辑形状与物理布局</a>
+<a href="#size" data-keywords="容量 显存 bits per weight 计算器"><span>08</span>真实存储成本怎么算</a>
+<a href="#gpu-map" data-keywords="GPU HBM shared memory 寄存器 CUDA"><span>09</span>GPU 实际运算的四条路径</a>
+<a href="#int8" data-keywords="W8A8 INT32 累加 zero point"><span>10</span>路径 A：整数乘加与缩放</a>
+<a href="#w4a16" data-keywords="W4A16 FP16 解量化 Marlin"><span>11</span>路径 B：INT4 存储，浮点计算</a>
+<a href="#fp8" data-keywords="FP8 block DeepSeek 128 scale K"><span>12</span>路径 C：细粒度 FP8</a>
+<a href="#block-scaled" data-keywords="MXFP8 MXFP4 NVFP4 Blackwell Tensor Core"><span>13</span>路径 D：硬件块缩放 FP8 / FP4</a>
+<a href="#walkthrough" data-keywords="手算 字节 推理 示例"><span>14</span>从四个字节算出一次输出</a>
+<a href="#code" data-keywords="Python 脚本 quantize pack 示例"><span>15</span>可运行的存储与计算示例</a>
+<a href="#activation-kv" data-keywords="动态 激活 KV cache token"><span>16</span>激活与 KV Cache 怎么处理</a>
+<a href="#performance" data-keywords="速度 roofline prefill decode 精度 部署"><span>17</span>加速边界与落地流程</a>
+<a href="#ptq-methods" data-keywords="PTQ 后训练 RTN GPTQ AWQ SmoothQuant OmniQuant AdaRound BRECQ AutoRound HQQ QuaRot SpinQuant Hessian 校准"><span>18</span>主流 PTQ 方法与核心原理</a>
+<a href="#ptq-granularity" data-keywords="PTQ 细粒度 精细量化 group block G128 scale 校准 存储 GPU 元数据"><span>19</span>PTQ 如何接入细粒度量化</a>
+<a href="#ptq-combinations" data-keywords="PTQ GPTQ AWQ SmoothQuant QuaRot SpinQuant 组合 兼容 流程 W4A16 W8A8 FP8 NVFP4 消融"><span>20</span>方法能否组合：边界与配方</a>
+<a href="#faq" data-keywords="排障 FAQ 误解 对齐 PTQ QAT"><span>21</span>常见误解与核查清单</a>
+<a href="#references" data-keywords="论文 来源 官方 文档"><span>22</span>原始论文与官方资料</a>
+</nav><p class="caption" id="search-empty" hidden>没有匹配章节，可试试“存储”或“缩放”。</p><p class="sidebar-note">贯穿全文的一条主线：<br>数值格式 → 分组规则 → payload 与 scale → 内核布局 → MMA 与累加。<br><br>静态单文件 · 无外部脚本依赖</p></aside>
+<main id="main"><header class="hero"><div class="eyebrow">FINE-GRAINED QUANTIZATION · BYTES TO TENSOR CORES</div><h1>细粒度量化<br><span>从存储的比特到 GPU 乘加</span></h1><p class="lead">一份“4-bit 模型”到底存了什么？每组 scale 放在哪里？显卡如何实际计算？进一步理解 GPTQ、AWQ 等 PTQ 方法如何决定这些数值，以及多种方法能否在同一流程中组合。</p><div class="meta"><span>资料核对：2026-12-01</span><span>面向：模型 / 推理 / CUDA 工程</span><span class="badge">22 个章节</span><span class="badge">3 个交互演示</span><span class="badge">标准库 Python 实验</span><span class="badge">PTQ 原理与组合指南</span></div><div class="callout"><p><strong>核心结论：</strong>量化张量是一份“低位宽数值 + 重建信息 + 布局约定”。存储位宽不直接决定计算位宽；scale 的粒度和方向，又决定它必须在矩阵乘加的哪个阶段参与运算。PTQ 决定怎样获得更好的量化表示，部署后端决定这份表示怎样执行。</p></div><p class="caption">主要以 NVIDIA GPU 为例，同时解释与硬件无关的数学。格式、架构与库能力分别说明；不将数学等价式当作硬件内部逐周期实现。示例为教学计算，未声称获得任何 GPU 实测加速比。</p></header>
+
+<section class="chapter" id="overview"><div class="chapter-head"><span class="number">01</span><h2>量化不是只把 FP16 改成 INT4</h2></div>
+<p>量化用有限的数值集合近似原始实数张量。细粒度量化让更小的元素集合分别使用自己的重建参数，以减轻异常值或局部分布差异带来的误差；代价是更多参数、更复杂的布局和缩放运算。ONNX 的量化语义、分组权重量化和块缩放浮点格式，都是这个问题的不同实例。<a class="ref" href="#r-onnx-q">[1]</a> <a class="ref" href="#r-cublas">[5]</a></p>
+<div class="grid"><div class="card"><h3>数值问题：用什么近似？</h3><p>INT4、INT8、FP8、FP4、NF4 对应不同编码集合；scale、zero-point 或查表定义如何从编码恢复近似值。</p></div><div class="card"><h3>工程问题：怎样存、怎样算？</h3><p>低位宽数值需要打包；参数需要配套保存；内核可能解包转换，也可能使用原生低精度或块缩放 MMA。</p></div></div>
+<h3>先拆开五个概念</h3><ol><li><strong>payload dtype：</strong>实际保存的元素编码，如带符号 INT4 或 FP4 E2M1。</li><li><strong>量化粒度：</strong>多少个元素共享一组参数，沿哪个轴分组。</li><li><strong>参数 dtype：</strong>scale 是 FP16、FP32、FP8 还是 E8M0，zero-point 如何表示。</li><li><strong>计算与累加 dtype：</strong>送入乘法器的类型、累加器的类型、最终输出类型。</li><li><strong>物理布局：</strong>文件中的顺序、GPU 中的打包与 swizzle、tile 与对齐。</li></ol>
+<div class="callout warning"><p><strong>同叫“4-bit”也可能完全不同。</strong>W4A16 可以是 INT4 权重先在内核中恢复为 FP16，再做浮点乘加；NVFP4 则可使用硬件支持的 FP4 块缩放乘法。两者编码、scale 和运算路径不能互换。<a class="ref" href="#r-marlin">[11]</a> <a class="ref" href="#r-nvfp4">[8]</a></p></div>
+<p>全文固定使用 <code>Y = A Wᵀ</code>：A 为 <code>[M,K]</code> 激活，W 为 <code>[N,K]</code> 权重，Y 为 <code>[M,N]</code> 输出。M 可表示本次 GEMM 的 token 行数，K 是归约维，N 是输出通道数。</p>
+</section>
+
+<section class="chapter" id="math"><div class="chapter-head"><span class="number">02</span><h2>数值映射：量化值 q、步长 s 与零点 z</h2></div>
+<h3>2.1 仿射整数量化</h3><div class="formula">q = clamp(round(x / s) + z, q<sub>min</sub>, q<sub>max</sub>)<br>x̂ = s · (q − z)，&nbsp; s &gt; 0<div class="caption">本文把 s 统一定义为<strong>重建 scale</strong>，即反量化时乘的量。有些实现保存乘在量化输入上的 1/s，或将其称作 scale / scale_inv；不能只看字段名推断方向。ONNX 的 QuantizeLinear / DequantizeLinear 可用作语义参照。<a class="ref" href="#r-onnx-q">[1]</a> <a class="ref" href="#r-onnx-dq">[2]</a></div></div>
+<div class="table-wrap"><table class="compact"><thead><tr><th>信息</th><th>含义</th><th>典型注意点</th></tr></thead><tbody><tr><td>q</td><td>真正保存的小整数编码</td><td>有符号、无符号和偏置编码不是同一回事</td></tr><tr><td>s</td><td>一个整数单位对应多大的实数步长</td><td>scale 本身也会舍入；量化时最好使用最终保存后的 scale</td></tr><tr><td>z</td><td>实数 0 对应的整数编码</td><td>非对称量化中，字节 / nibble 的 0 不一定代表实数 0</td></tr><tr><td>round / clamp</td><td>舍入与饱和规则</td><td>ties-to-even、截断、随机舍入或饱和边界会影响复现</td></tr></tbody></table></div>
+<h3>2.2 对称 INT4 与非对称 UINT4</h3><p>教学中常用对称 INT4：z=0，q 取 <code>[-7,7]</code>，s=max|x|/7；这主动不使用补码可表示的 −8，使正负量程对称。INT4 编码本身的完整范围仍是 <code>[-8,7]</code>。非对称 UINT4 可取 <code>[0,15]</code>，并保存整数零点；实数范围的选择通常还需包含 0，或使用后端明确约定的偏置形式。<a class="ref" href="#r-int4">[3]</a> <a class="ref" href="#r-onnx-q">[1]</a></p>
+<div class="formula">非对称示例：s=0.2，z=5<br>q=5 → x̂=0；q=0 → x̂=−1.0；q=15 → x̂=2.0<div class="caption">这是人为指定量程的算例。部分 group-wise 权重格式存放的是浮点 offset，采用 x̂=sq+b，而不是整数 z；只有 b=−sz 时才能直接按这一仿射零点写法解释。</div></div>
+<h3>2.3 浮点量化不是“整数乘一个 scale”的同义词</h3><div class="formula">q<sub>FP</sub> = cast<sub>low-float</sub>(x / s)<br>x̂ = s · decode<sub>float</sub>(q<sub>FP</sub>)<div class="caption">decode_float 按符号、指数、尾数解释编码。浮点格点通常非均匀，不能用“把 FP4 nibble 当作 0…15 的整数”进行反量化。块缩放格式还会把 s 拆成局部和全局两个层级。<a class="ref" href="#r-nvfp4">[8]</a></div></div>
+<div class="callout"><p><strong>量化不是无损压缩。</strong>两个原始值可能映射到同一个 q。反量化恢复的是近似值 x̂，不是原始 x；“量化模型与反量化模型输出一致”并不证明原模型精度没有下降。</p></div>
+</section>
+
+<section class="chapter" id="granularity"><div class="chapter-head"><span class="number">03</span><h2>细粒度到底细在哪里？</h2></div>
+<div class="table-wrap"><table><thead><tr><th>粒度</th><th>以 W[N,K] / A[M,K] 为例</th><th>Scale 逻辑形状</th><th>取舍</th></tr></thead><tbody><tr><td>Per-tensor</td><td>整个张量共用一个参数</td><td>[1]</td><td>元数据少；一个异常值可能影响整个张量</td></tr><tr><td>Per-output-channel</td><td>W 的每一行一个 scale</td><td>[N] 或 [N,1]</td><td>保留输出通道差异；单行内部仍共享范围</td></tr><tr><td>Per-token</td><td>A 的每一个 token 行一个 scale</td><td>[M] 或 [M,1]</td><td>不同 token 独立；仍可能受到行内异常通道影响</td></tr><tr><td>Group-wise / 1D block</td><td>沿每行 K 每 G 个元素分组</td><td>[N,ceil(K/G)] 或 [M,ceil(K/G)]</td><td>局部分辨率更高，但 scale 随 K 改变</td></tr><tr><td>2D block-wise</td><td>如 W 上每 B<sub>N</sub>×B<sub>K</sub> 共用参数</td><td>[ceil(N/B<sub>N</sub>),ceil(K/B<sub>K</sub>)]</td><td>贴近 tile；共享更多行会改变误差和内核处理方式</td></tr></tbody></table></div><p class="caption">这些名称没有跨框架完全统一的隐含轴定义。必须同时说明张量 shape、axis、group size 与转置约定。ONNX 的 axis / block_size 和低精度库的 block scaling 描述体现了这种差异。<a class="ref" href="#r-onnx-q">[1]</a> <a class="ref" href="#r-cublas">[5]</a></p>
+<h3>3.1 为什么小组通常更容易处理异常值？</h3><p>以最大绝对值决定 scale 时，异常值会拉大该组的量化步长。把张量拆小，可以把它的影响限制在少数组；但这不是“group 越小，整个模型一定越好”的定理：更多 scale 的舍入、算法、校准分布、硬件布局和任务敏感性都要一起考虑。</p>
+<div class="lab" id="group-lab"><h3>交互：一个异常值会影响多少元素？</h3><p class="caption">固定 16 个实数，采用 q∈[−7,7]、每组 absmax/7、ties-to-even；为隔离粒度影响，此演示 scale 用 JavaScript 数值，不模拟 FP16 scale 舍入。调整最后一个值的幅度。</p><div class="fields"><div class="field"><label for="group-size">Group size</label><select id="group-size"><option value="16">16：整行共用</option><option value="8">8：两个组</option><option value="4" selected>4：四个组</option></select></div><div class="field"><label for="outlier-size">最后一个值：<output id="outlier-value" for="outlier-size">−6.0</output></label><input id="outlier-size" type="range" min="2" max="24" step="0.5" value="6"></div><div class="field"><label for="group-reset">恢复教学数据</label><button id="group-reset" type="button">重置 G=4，异常值 −6</button></div></div><div class="group-strips" id="group-strips"><div class="group-strip"><strong>G=4 的初始示例</strong><code>数据：[0.1, 0.2, -0.3, 0.4, -0.1, 0.35, -0.2, 0.15, 1, -0.8, 0.6, 1.2, -0.5, 0.4, 4.2, -6]</code></div></div><div class="stat-grid" aria-live="polite" aria-atomic="true"><div class="stat"><b id="group-mse">—</b><small>均方误差 MSE</small></div><div class="stat"><b id="group-zero">—</b><small>量化后为零的元素</small></div><div class="stat"><b id="group-scale-count">4</b><small>Scale 数量</small></div></div><p class="caption">量化出 0 不意味着启用稀疏加速；这里没有稀疏压缩或 sparse kernel。</p></div>
+<h3>3.2 “Group size = 128”不能单独描述模型</h3><p>还需要知道：沿输入 K 还是输出 N 分组？是否先做通道重排？是每行独立，还是 128×128 共用？scale 是否 FP16？零点是整数还是 offset？末尾是否 padding？仅凭 group size 无法互读 checkpoint，也无法断定两种模型使用同一个 GPU 内核。</p>
+</section>
+
+<section class="chapter" id="formats"><div class="chapter-head"><span class="number">04</span><h2>数据格式与量化粒度是两个维度</h2></div>
+<div class="table-wrap"><table><thead><tr><th>格式 / 常见称呼</th><th>Payload</th><th>重建信息</th><th>不能误解成</th></tr></thead><tbody><tr><td>Group-wise INT4</td><td>4-bit 整数，可补码或偏置编码</td><td>每组 scale，可能还有 zero-point / offset</td><td>任意 INT4 文件均可直接使用同一个 kernel</td></tr><tr><td>W4A16</td><td>权重 4-bit；激活 16-bit</td><td>权重格式自行决定 scale / codebook</td><td>保证权重和激活直接进行原生 4×16-bit MMA</td></tr><tr><td>FP8 E4M3 / E5M2</td><td>8-bit 浮点</td><td>可 tensor / channel / tile scale，因实现而异</td><td>FP8 这个名称本身就指定了量化粒度</td></tr><tr><td>MXFP8</td><td>FP8 payload</td><td>常见标准定义：每 32 元素共享 E8M0 scale</td><td>任意 group-wise FP8 都等于 MXFP8</td></tr><tr><td>MXFP4</td><td>FP4 E2M1</td><td>每 32 元素共享 E8M0 scale</td><td>等同 INT4 或 NVIDIA 的 NVFP4</td></tr><tr><td>NVFP4</td><td>FP4 E2M1</td><td>常见 1D 配方：每 16 元素 E4M3 scale，另有 FP32 全局 scale</td><td>只有 4-bit 数值，不需要保存局部尺度</td></tr><tr><td>NF4</td><td>4-bit codebook 索引</td><td>非均匀码本 + block scale；可再压缩 scale</td><td>INT4 算术或硬件 FP4 E2M1 编码</td></tr></tbody></table></div><p class="caption">MX / NV 格式依据官方低精度说明；NF4 与 double quantization 依据 QLoRA。某种格式能用于训练或存储，不等于所有推理框架都有高效原生 kernel。<a class="ref" href="#r-mxfp8">[7]</a> <a class="ref" href="#r-nvfp4">[8]</a> <a class="ref" href="#r-triton">[10]</a> <a class="ref" href="#r-qlora">[17]</a></p>
+<h3>NF4 为什么不能直接当 INT4 乘？</h3><p>相同 4-bit pattern 可以表示三种不同的数：补码整数、E2M1 浮点值，或某个固定非均匀码本里的第 j 项。NF4 的反量化形如 <code>x̂ = s × codebook[index]</code>。硬件整数乘法器若直接对 index 做乘法，计算的就不是目标数值。<a class="ref" href="#r-qlora">[17]</a></p>
+<div class="callout"><p><strong>量化方法不是数据类型：</strong>GPTQ、AWQ、SmoothQuant 分别解决误差控制、权重 / 激活处理或分布变换问题；它们的名字不能独自告诉你 checkpoint 的 bit packing、scale layout 或实际内核。部署时要看导出格式和 backend。<a class="ref" href="#r-gptq">[14]</a> <a class="ref" href="#r-awq">[15]</a> <a class="ref" href="#r-smoothquant">[16]</a></p></div>
+</section>
+
+<section class="chapter" id="storage"><div class="chapter-head"><span class="number">05</span><h2>量化信息究竟存在哪里？</h2></div>
+<p>量化 checkpoint 通常不是一个“所有元素都变成 int4 的数组”。你需要同时保存 payload、scale 和足以重建逻辑张量的规则。具体命名依格式而异；下面是<strong>通用逻辑模型</strong>，不是某个框架的固定 schema。</p>
+<div class="storage-map" role="group" aria-label="量化数据由低位宽payload、缩放参数和元数据构成"><div class="payload"><strong>Payload / qweight</strong><small>真正占多数的低位宽编码；INT4 通常两个一字节</small></div><div class="scales"><strong>Scales / zero-points</strong><small>按组保存；有时是单独 tensor，有时嵌入 block record</small></div><div><strong>Metadata</strong><small>原始 shape、axis、布局、格式与版本</small></div></div>
+<div class="table-wrap"><table><thead><tr><th>信息类别</th><th>建议描述内容</th><th>缺失后的后果</th></tr></thead><tbody><tr><td>数值编码</td><td>INT4 signed / unsigned、FP4 类型、NF4 codebook 版本</td><td>相同位串被解释成不同的数</td></tr><tr><td>Scale</td><td>shape、dtype、分组轴、group size、乘法方向</td><td>不同组套错范围；把 s 误当 1/s</td></tr><tr><td>Zero-point / offset</td><td>可省略与否、shape、编码方式</td><td>错误地假设 q=0 对应实数 0</td></tr><tr><td>原始 shape 与 padding</td><td>N、K、补齐后的维度、尾部有效元素</td><td>多读无效槽位、输出 shape 错误</td></tr><tr><td>Packing / permutation</td><td>低高 nibble 顺序、word endianness、是否转置 / 重排</td><td>值虽然都能解码，却被放在了错误位置</td></tr><tr><td>其他可选辅助量</td><td>group index、激活顺序置换、残差 outlier、全局 scale</td><td>模型只有主权重而缺了恢复规则</td></tr></tbody></table></div>
+<h3>5.1 文件容器 ≠ 量化计算规范</h3><p>一个 tensor 容器可以保存名称、dtype、shape、数据偏移等信息；模型配置或 tensor 名称约定再赋予这些数组量化语义。Safetensors 是这种容器与元数据机制的一个例子。即便工具能成功读取 <code>qweight</code> 和 <code>scales</code>，也不代表它知道所需的 group axis 或内核重排规则。<a class="ref" href="#r-safetensors">[13]</a></p>
+<pre><code>logical weight: [N, K]
+payload:        packed 4-bit codes
+scales:         [N, ceil(K / G)]
+zero_points:    optional; shape follows the declared quantizer
+metadata:       dtype, group_axis, G, logical_shape, packing, version
+
+deployment may create a second representation:
+kernel_payload: reordered / tiled packed codes
+kernel_scales:  padded / swizzled scale tensor</code></pre>
+<h3>5.2 文件里是 int32，怎么还能叫 4-bit？</h3><p>容器可能用一个 32-bit word 装八个 4-bit 编码。物理 tensor 的 dtype 只是承载位串，<strong>并不意味着每个模型权重占 32 bit</strong>。反过来，如果每个 INT4 数值仍分别占一个 int8 元素，而且没有真正 packing，物理存储就是 8 bit / 权重；不能只看 q 的取值范围声称压到 4 bit。</p>
+<h3>5.3 Scale 是不是跟在每个权重后面？</h3><p>没有统一答案：有的文件按组交错存 payload 与 scale，有的放在两个独立 buffer；GPU 高性能路径又可能把两者分别重排。在逻辑上是一对，在物理上未必相邻。读 kernel ABI 与格式说明，比猜测“q 后面跟一个 float”可靠。</p>
+</section>
+
+<section class="chapter" id="packing"><div class="chapter-head"><span class="number">06</span><h2>INT4 如何装进字节，又如何解出来？</h2></div>
+<p>本文演示采用 ONNX INT4 的约定：有符号补码，前一个逻辑元素放在低 4 bit，后一个放在高 4 bit。真实后端可以有自己的 word packing 和 tile permutation，因此这是明确约定下的例子，不是所有 checkpoint 的默认。<a class="ref" href="#r-int4">[3]</a></p>
+<div class="formula">u₀ = q₀ &amp; 0xF，&nbsp; u₁ = q₁ &amp; 0xF<br>packed_byte = u₀ | (u₁ &lt;&lt; 4)<br>u = nibble；&nbsp; signed_q = u，若 u &lt; 8；否则 signed_q = u − 16<div class="caption">补码符号扩展是解码的一部分。比如位串 1001 是 INT4 的 −7，不是 +9；如果格式用的是 UINT4，就应读成 +9。</div></div>
+<h3>6.1 完整例子</h3><pre><code>signed codes: [-7, -3,  0,  7,  2, -1,  4, -6]
+nibbles:     [ 9,  D,  0,  7,  2,  F,  4,  A]
+packed bytes:    D9       70       F2       A4</code></pre><div class="bit-row" aria-label="8个INT4值被打包为4个字节"><span class="byte">0xD9<small>低：−7 · 高：−3</small></span><span class="byte">0x70<small>低：0 · 高：7</small></span><span class="byte">0xF2<small>低：2 · 高：−1</small></span><span class="byte">0xA4<small>低：4 · 高：−6</small></span></div>
+<div class="lab" id="pack-lab"><h3>交互：两个 INT4 值，对应哪个字节？</h3><div class="fields"><div class="field"><label for="nibble-first">第一个值 q₀，低 nibble</label><input id="nibble-first" type="number" min="-8" max="7" step="1" value="-7"></div><div class="field"><label for="nibble-second">第二个值 q₁，高 nibble</label><input id="nibble-second" type="number" min="-8" max="7" step="1" value="-3"></div><div class="field"><label for="pack-reset">恢复示例</label><button id="pack-reset" type="button">重置为 [−7, −3]</button></div></div><p class="error" id="pack-error" role="status" hidden>请输入 −8 到 7 范围内的整数。</p><div id="pack-result" aria-live="polite" aria-atomic="true"><div class="stat-grid"><div class="stat"><b id="pack-hex">0xD9</b><small>一个字节</small></div><div class="stat"><b id="pack-decimal">217</b><small>该字节的 uint8 解释</small></div><div class="stat"><b id="pack-roundtrip">−7, −3</b><small>按 INT4 解码</small></div></div><div class="bit-diagram" id="pack-bits" aria-hidden="true"><span class="bit high">1</span><span class="bit high">1</span><span class="bit high">0</span><span class="bit high">1</span><span class="bit low">1</span><span class="bit low">0</span><span class="bit low">0</span><span class="bit low">1</span></div><div class="legend"><span class="second">高 4 bit：第二个元素</span><span>低 4 bit：第一个元素</span></div></div></div>
+<h3>6.2 尾部、字节序与数值转换</h3><ul><li>奇数个 4-bit 元素需要补半字节；保存原始元素数，不能把 padding 当权重。<a class="ref" href="#r-int4">[3]</a></li><li>nibble 的高低顺序，与跨多个字节组成 uint32 时的 endianness 是两个问题。</li><li>类型 reinterpret / bitcast 只改解释，不进行量化；<code>astype(int8)</code> 或 dtype 转换也不等同于带 scale 的 INT4 打包。</li><li>高性能内核通常成向量加载多个 word，并用位运算、查表或转换指令批量恢复片段；不必为每个权重调用一个独立的标量 unpack 函数。<a class="ref" href="#r-marlin">[11]</a></li></ul>
+</section>
+
+<section class="chapter" id="scale-layout"><div class="chapter-head"><span class="number">07</span><h2>Scale 的逻辑形状与物理布局</h2></div>
+<h3>7.1 逻辑查找：一个元素应当使用哪一个 scale？</h3><div class="formula">Ŵ[n,k] = S<sub>W</sub>[n, floor(k/G)] · (Q<sub>W</sub>[n,k] − Z<sub>W</sub>[n,floor(k/G)])<div class="caption">这是按 W[N,K] 的 K 轴分组定义。若采用 N×K 二维 block，scale 的两个下标应改为 floor(n/B_N)、floor(k/B_K)。</div></div>
+<p>假设 W 为 <code>[4096,4096]</code>，G=128，则逻辑 scale tensor 是 <code>[4096,32]</code>。用 FP16 存储需要 262,144 字节，即 256 KiB。这个形状说明数值对应关系，还没有说明 GPU 如何连续访问它。</p>
+<h3>7.2 物理布局：为什么 scale 也要 swizzle？</h3><p>Tensor Core 以 tile 和线程组协作读取数据。简单 row-major 的 scale 数组，可能不符合指令要求或不能得到高效的批量访问。部署时可将 payload 与 scale 分别离线重排，使每个计算片段对应的参数更容易加载。这种重排不改变逻辑量化值；它不同于重新选择数值 scale。<a class="ref" href="#r-marlin">[11]</a> <a class="ref" href="#r-scale-layout">[9]</a></p>
+<p>NVIDIA 文档给出了特定 cuDNN Blackwell block-scale 路径的 <strong>128×4 scale tile</strong>：tile 内行按 0、32、64、96，然后 1、33、65、97……交错。以下仅是这个布局的 tile 内公式，不能拿来推断所有后端。</p>
+<pre><code>within one 128 × 4 scale tile:
+offset = (row % 32) * 16 + (row // 32) * 4 + scale_col
+
+(row=0,  scale_col=0)  -> offset 0
+(row=32, scale_col=0)  -> offset 4
+(row=1,  scale_col=0)  -> offset 16</code></pre><p class="caption">公式、padding 和对齐均属于该特定 ABI 的一部分。scale tensor 小也不能忽略尾部 padding；完整 buffer 还要定义 tile 之间的排列。<a class="ref" href="#r-scale-layout">[9]</a></p>
+<h3>7.3 “转置量化矩阵”有两种不同的含义</h3><div class="grid"><div class="card"><h3>只转置已重建的逻辑值</h3><p>对既有量化近似矩阵作转置，仍可追踪每个值原本对应的 scale；这只是布局 / 运算视图问题，但目标 kernel 未必接受这个 scale 方向。</p></div><div class="card"><h3>改成沿另一轴分组量化</h3><p>行内 1×32 与列内 32×1 共享的元素不同。一般不能把原来的 q 和 scale 简单转置，就得到另一方向独立量化的结果。</p></div></div><p class="caption">MXFP8 官方说明明确区分 rowwise / columnwise 量化；需要两种表示时，应从高精度输入分别生成目标方向的数据，而不是把量化后的张量当作转置不变的格式。<a class="ref" href="#r-mxfp8">[7]</a></p>
+<div class="callout warning"><p><strong>Shape 对了，仍可能算错。</strong>最危险的错误是 scale 内容与数量看起来都对，但转置、TP 分片或 kernel swizzle 使它配到了错误的权重组；输出会产生系统性偏差，而不是一定抛出异常。</p></div>
+</section>
+
+<section class="chapter" id="size"><div class="chapter-head"><span class="number">08</span><h2>真实存储成本：4-bit 模型通常不只 4 bit / 权重</h2></div>
+<div class="formula">bytes<sub>payload</sub> = ceil(NK · b / 8)<br>groups = N · ceil(K/G)<br>bytes<sub>total</sub> ≈ bytes<sub>payload</sub> + groups · bytes<sub>scale</sub> + bytes<sub>zero</sub> + bytes<sub>metadata / padding</sub><br>有效位宽 ≈ b + (b<sub>scale</sub> + b<sub>zero</sub>)/G<div class="caption">有效位宽的简式假设 K 可整除 G，忽略固定头部、对齐和特殊布局。实际格式如果每组单独 byte-align 或保留转置副本，必须另外加上。</div></div>
+<h3>8.1 INT4 + FP16 scale 的算例</h3><p>W 为 4096×4096，G=128，无 zero-point：payload 为 8 MiB，scale 为 0.25 MiB，总计 <strong>8.25 MiB</strong>；原 FP16 权重为 32 MiB，逻辑数据压缩比约 <strong>3.88×</strong>，不是整 4×。若 G=32，则 scale 变为 1 MiB，总计 9 MiB，约 3.56×。</p>
+<div class="lab" id="storage-lab"><h3>交互：group size 与元数据开销</h3><p class="caption">固定 N=K=4096、INT4 payload；所有候选 G 均整除 K。Scale 的选项只模拟存储成本，不表示任意量化格式都支持这种组合。Zero-point 若开启，按每组一个 8-bit 元素存储。</p><div class="fields"><div class="field"><label for="storage-group">每组元素 G</label><select id="storage-group"><option>16</option><option>32</option><option>64</option><option selected>128</option><option>256</option></select></div><div class="field"><label for="storage-scale">Scale 位宽</label><select id="storage-scale"><option value="8">8 bit</option><option value="16" selected>16 bit</option><option value="32">32 bit</option></select></div><div class="field"><label for="storage-zero">Zero-point</label><select id="storage-zero"><option value="0">不单独保存</option><option value="8">每组保存 int8</option></select></div></div><div class="stat-grid" aria-live="polite" aria-atomic="true"><div class="stat"><b id="storage-total">8.25 MiB</b><small>Payload + 分组参数</small></div><div class="stat"><b id="storage-bits">4.125 bit</b><small>有效 bit / 权重</small></div><div class="stat"><b id="storage-ratio">3.88×</b><small>相对 FP16 的逻辑压缩</small></div></div><p class="result" id="storage-breakdown">Payload 8.00 MiB；scale 0.25 MiB；zero-point 0.00 MiB。</p></div>
+<h3>8.2 不同格式的理想化位宽</h3><div class="table-wrap"><table class="compact"><thead><tr><th>格式假设</th><th>Payload + local scale</th><th>额外项</th></tr></thead><tbody><tr><td>INT4，G=128，FP16 scale</td><td>4 + 16/128 = 4.125 bit / 元素</td><td>zero-point 可选，另有布局和头部</td></tr><tr><td>MXFP8，G=32，8-bit scale</td><td>8 + 8/32 = 8.25 bit / 元素</td><td>按硬件要求 padding / swizzle</td></tr><tr><td>MXFP4，G=32，8-bit scale</td><td>4 + 8/32 = 4.25 bit / 元素</td><td>目标后端支持与物理布局</td></tr><tr><td>NVFP4 1D，G=16，8-bit scale</td><td>4 + 8/16 = 4.5 bit / 元素</td><td>另加每 tensor FP32 scale、对齐和可选配方开销</td></tr></tbody></table></div><p class="caption">数值是根据格式定义推导的理想化存储账；不是 GPU 实测显存。MX / NV 的参数类型依据官方说明。<a class="ref" href="#r-mxfp8">[7]</a> <a class="ref" href="#r-nvfp4">[8]</a> <a class="ref" href="#r-triton">[10]</a></p>
+<div class="callout warning"><p><strong>模型文件小，不等于峰值显存同样缩小。</strong>加载时可能同时保留原始与重排权重；推理还需要激活、KV cache、workspace 和输出。用一张卡上整体显存的变化反推“量化位宽”通常不可靠。</p></div>
+</section>
+
+<section class="chapter" id="gpu-map"><div class="chapter-head"><span class="number">09</span><h2>GPU 实际运算：四条路径不要混为一谈</h2></div>
+<div class="table-wrap"><table><thead><tr><th>路径</th><th>HBM 中保存什么</th><th>进入乘法器的是什么</th><th>Scale 通常在哪参与</th></tr></thead><tbody><tr><td>A · W8A8 整数</td><td>INT8 qA/qW + scales / 可选 z</td><td>支持的 INT8 MMA / dot product</td><td>K 不变尺度可在 epilogue；分组尺度需处理各组部分和</td></tr><tr><td>B · W4A16 weight-only</td><td>打包 4-bit W；FP16/BF16 A</td><td>常见实现解包 / 反量化 W 片段后做浮点 MMA</td><td>加载 / 转换片段时，或按内核的等价组织处理</td></tr><tr><td>C · 常规细粒度 FP8</td><td>FP8 payload + 软件管理的 tile scales</td><td>FP8 Tensor Core MMA</td><td>按 scale 边界处理部分结果；不能盲目整段 K 累加后统一乘</td></tr><tr><td>D · 硬件 block-scaled</td><td>低精度 FP8/FP4 payload + 原生 scale layout</td><td>支持块缩放的 Tensor Core 指令</td><td>scale 作为运算所需的额外输入，参与块级计算语义</td></tr></tbody></table></div><p class="caption">整数 / 块缩放指令依据 PTX、cuBLAS；W4A16 的典型融合实现可参考 Marlin；细粒度 FP8 软件组织可参考 DeepSeek-V3。具体支持矩阵需针对 GPU 与库版本验证。<a class="ref" href="#r-ptx">[6]</a> <a class="ref" href="#r-cublas">[5]</a> <a class="ref" href="#r-marlin">[11]</a> <a class="ref" href="#r-deepseek">[12]</a></p>
+<h3>共同的数据通路</h3><div class="flow" role="group" aria-label="量化矩阵乘的概念数据通路"><div><b>01 / GLOBAL</b><strong>HBM → Cache</strong><small>读取 payload、scale、激活；静态权重通常已提前重排</small></div><div><b>02 / STAGING</b><strong>Shared / Registers</strong><small>加载 tile，必要时解包、转换；具体路径依内核</small></div><div><b>03 / MMA</b><strong>乘法与累加</strong><small>执行目标 dtype 的 MMA；处理组边界和累加精度</small></div><div><b>04 / EPILOGUE</b><strong>输出阶段</strong><small>剩余缩放、bias、激活、cast 或重新量化</small></div></div>
+<p>这里是可观测的<strong>软件执行概念</strong>：并非所有数据都必须依次经过同样的 register / shared-memory 中间态，新架构也可能使用专门的数据搬运与 Tensor Memory 机制。应从生成的 kernel、指令和官方 ABI 判断实际实现，而不是把这张流程图当微架构线路图。<a class="ref" href="#r-ptx">[6]</a> <a class="ref" href="#r-cutlass">[20]</a></p>
+<h3>“使用 CUDA”与“使用低精度 Tensor Core”不是同一句话</h3><p>CUDA Core / SIMT 指令可做位运算、类型转换、缩放、归约和控制；Tensor Core 负责支持形状与数据类型的矩阵乘加。一个高效量化 kernel 往往两者配合。文件能存某种 dtype，不代表硬件有对应乘法；即使有指令，框架也可能因为 shape 或布局回退。<a class="ref" href="#r-ptx">[6]</a></p>
+</section>
+
+<section class="chapter" id="int8"><div class="chapter-head"><span class="number">10</span><h2>路径 A：整数乘加、INT32 累加与缩放</h2></div>
+<h3>10.1 Scale 沿 K 不变时，可以提出归约</h3><p>设激活每行一个 scale，权重每输出通道一个 scale，且为对称量化。对单个输出，二者在整个 K 上保持不变：</p><div class="formula">Y[m,n] ≈ s<sub>A</sub>[m] · s<sub>W</sub>[n] · ∑<sub>k</sub> Q<sub>A</sub>[m,k] Q<sub>W</sub>[n,k]<div class="caption">整数点积可用支持的 INT8 乘法与 INT32 累加，再转换到浮点乘尺度、加 bias，并输出 FP16/BF16 或重新量化。INT32 是常见指令路径，而非所有低精度算子的统一累加类型。<a class="ref" href="#r-ptx">[6]</a></div></div>
+<h3>10.2 非对称零点需要校正</h3><div class="formula">∑<sub>k</sub>(q<sub>A,k</sub>−z<sub>A</sub>)(q<sub>W,k</sub>−z<sub>W</sub>)<br>= ∑<sub>k</sub>q<sub>A,k</sub>q<sub>W,k</sub> − z<sub>W</sub>∑<sub>k</sub>q<sub>A,k</sub> − z<sub>A</sub>∑<sub>k</sub>q<sub>W,k</sub> + K z<sub>A</sub>z<sub>W</sub><div class="caption">这里假设本次求和范围内 z_A、z_W 均不变；按组变化时需对每组应用。静态权重和可预计算，动态激活和仍可能需要在线处理。也可先解码 / 修正输入，以等价方式实现。</div></div>
+<h3>10.3 Group scale 沿 K 变化，就不能只乘一次</h3><div class="formula">Y[m,n] ≈ ∑<sub>g</sub> s<sub>A</sub>[m,g] s<sub>W</sub>[n,g] · I<sub>m,n,g</sub><br>I<sub>m,n,g</sub> = ∑<sub>k∈group(g)</sub>(Q<sub>A</sub>[m,k]−Z<sub>A</sub>[m,g])(Q<sub>W</sub>[n,k]−Z<sub>W</sub>[n,g])</div>
+<p>教学反例：两组整数点积分别为 10 与 −2，scale 乘积分别为 0.1 与 0.5。正确结果为 <strong>10×0.1 + (−2)×0.5 = 0</strong>。先把整数部分和相加得到 8，再乘某个通用固定 scale，通常不能恢复原结果。细粒度量化增加的不只是 metadata，还改变了归约的组织。</p>
+<div class="callout warning"><p><strong>INT32 也不是无限精度。</strong>长归约、输入范围和中间校正项仍需要溢出分析；输出声明为 FP32 不会追溯修复此前整数累加已经发生的溢出。对不同组，部分和也可能先转换到浮点再累计。</p></div>
+</section>
+
+<section class="chapter" id="w4a16"><div class="chapter-head"><span class="number">11</span><h2>路径 B：INT4 存储，FP16 / BF16 计算</h2></div>
+<p>W4A16 的一个典型高效路径是<strong>融合解量化 + 浮点 GEMM</strong>：权重在 HBM 中保持 packed INT4；kernel 只在加载当前 tile 时恢复数值片段，再与 16-bit 激活进入浮点 Tensor Core。Marlin 展示了这类方法中打包重排、转换和 MMA 调度协作的实现。<a class="ref" href="#r-marlin">[11]</a></p>
+<h3>11.1 一次 tile 的概念处理</h3><ol><li>根据当前 n/k tile 地址，向量化读取 packed weight 和该 tile 所需 scale / zero-point。</li><li>在内核里提取 nibble，按格式执行符号扩展或偏置 / 查表恢复。</li><li>将对应量化值与 scale 组合成 FP16/BF16 权重片段，或采用数学上等价的内部调度。</li><li>加载 A 的高精度片段，执行支持的浮点 MMA，按既定精度累加。</li><li>推进 K 方向，并在 group 边界使用新的 scale；最后执行 epilogue 并写回输出。</li></ol>
+<pre><code>for output_tile in scheduled_tiles:
+    accumulator = fp32_zeros()
+    for k_tile in reduction_tiles:
+        packed = load_packed_weight(k_tile, output_tile)
+        scales = load_corresponding_scales(k_tile, output_tile)
+        codes = unpack_and_decode(packed)
+        weight_fragment = cast_to_compute_type((codes - zero_points) * scales)
+        activation_fragment = load_activation_fragment(k_tile)
+        accumulator = mma(activation_fragment, weight_fragment, accumulator)
+    store(epilogue(accumulator))</code></pre><p class="caption">流程伪代码，不是可直接编译 CUDA；真实 kernel 会做 double buffering、向量化、warp 分工和布局变换，未必严格按这些语句逐条执行。<a class="ref" href="#r-marlin">[11]</a></p>
+<h3>11.2 为什么“需要反量化”仍然可能加速？</h3><ul><li><strong>减少 HBM 权重流量：</strong>从较大 FP16 权重数组读取，变成较小 packed payload 加 scale。</li><li><strong>不必写回完整 FP16 副本：</strong>只恢复当前计算需要的小片段，随后消费，而非先把全模型展开到显存。</li><li><strong>转换与计算可重叠：</strong>内核可以流水处理搬运、解码与 Tensor Core 计算，但收益取决于实际资源平衡。</li></ul>
+<div class="callout warning"><p><strong>这是容易被忽略的分界：</strong>若先单独运行一个 kernel，把所有 INT4 权重反量化成大 FP16 tensor，再调用普通 GEMM，额外写回、再次读入和展开显存可能抵消收益。用于正确性参考是合理的，但不能把它当作融合量化推理的性能代表。</p></div>
+<h3>11.3 这不等于原生 INT4×INT4</h3><p>PTX 中存在某些整数低位宽 MMA 形式，但这不自动提供任意 W4A16 混合乘法，支持也受架构与指令变体限制。必须看生成 kernel 的 operand type 和 accumulator type；“W4”只能告诉你权重精度目标，不能独自证明 Tensor Core 在直接做 INT4 算术。<a class="ref" href="#r-ptx">[6]</a></p>
+</section>
+
+<section class="chapter" id="fp8"><div class="chapter-head"><span class="number">12</span><h2>路径 C：细粒度 FP8 与组间缩放</h2></div>
+<p>常规 FP8 Tensor Core 能处理支持的 FP8 数值乘法，但<strong>任意软件定义的 group scale</strong>不一定自动成为该条 MMA 的输入。若 scale 沿 K 分组变化，内核仍必须安排分组部分和的缩放与累加，或者使用其他等价实现。<a class="ref" href="#r-ptx">[6]</a> <a class="ref" href="#r-cublas">[5]</a></p>
+<h3>12.1 一个典型 tile / block 组合</h3><p>DeepSeek-V3 报告的训练配方中，激活采用 <strong>1×128</strong> tile 量化，权重采用 <strong>128×128</strong> block 量化，并把量化尺度处理与更高精度的累加组织结合。这是具体模型训练系统的方案，不能概括为“所有 FP8 推理都固定 128”。<a class="ref" href="#r-deepseek">[12]</a></p>
+<div class="formula">Â[m,k] = S<sub>A</sub>[m,⌊k/128⌋] · Q<sub>A</sub>[m,k]<br>Ŵ[n,k] = S<sub>W</sub>[⌊n/128⌋,⌊k/128⌋] · Q<sub>W</sub>[n,k]<br>Y[m,n] ≈ ∑<sub>g</sub> S<sub>A</sub>[m,g] S<sub>W</sub>[⌊n/128⌋,g] · P<sub>m,n,g</sub><div class="caption">P 是该 K 分组中的 FP8 编码值点积。公式说明尺度在哪个粒度上起作用，不保证内核逐组单独启动一次 GEMM。</div></div>
+<h3>12.2 部分累加与精度提升</h3><p>低精度输入、高精度输出和高质量的长归约是三个不同命题。报告中使用周期性将部分累加结果纳入更高精度累加的组织，以处理实际硬件累加行为和误差。这提醒我们：不能只看到 API 写着 FP32 output，就默认整条计算路径与理想实数或全 FP32 乘加完全一致。<a class="ref" href="#r-deepseek">[12]</a></p>
+<h3>12.3 Scale 如何获得？</h3><p>静态权重可以离线求分组统计并量化；动态激活则可以在线对每个 tile 求 amax，再计算 scale、转换 payload。amax 归约、scale 写入和低精度转换都需要算力与带宽；高效实现会争取融合或重用上游输出，而不是假定“转换免费”。</p>
+<div class="callout"><p><strong>普通 block-wise FP8 与 MXFP8 不要画等号。</strong>前者可以是软件选定的 1×128 / 128×128 与 FP32 scale；后者具有规定的 microscaling 数值表示和硬件 / 库输入布局。相同 8-bit payload 位宽不意味着两份数据能互换。<a class="ref" href="#r-deepseek">[12]</a> <a class="ref" href="#r-mxfp8">[7]</a></p></div>
+</section>
+
+<section class="chapter" id="block-scaled"><div class="chapter-head"><span class="number">13</span><h2>路径 D：硬件块缩放 FP8 / FP4</h2></div>
+<h3>13.1 MXFP8：低精度值 + 共享指数尺度</h3><p>MXFP8 使用 32 个连续元素共享 E8M0 scale 的表示。有效有限 scale 以 2 的幂为基础；它不是普通 FP8 E4M3 的尾数刻度，也不能直接把 E8M0 原始 byte 当成“指数值就是 byte”。编码含偏置及特殊码，需要按格式解码。<a class="ref" href="#r-mxfp8">[7]</a></p>
+<div class="formula">x̂<sub>i</sub> = decode<sub>FP8</sub>(q<sub>i</sub>) · s<sub>block</sub><br>dot(x̂,ŷ) = ∑<sub>g</sub> s<sup>x</sup><sub>g</sub> s<sup>y</sup><sub>g</sub> · ∑<sub>i∈g</sub> decode(q<sup>x</sup><sub>i</sub>) decode(q<sup>y</sup><sub>i</sub>)</div>
+<h3>13.2 NVFP4：更小组 + 两级尺度</h3><p>常见 NVFP4 1D 表示使用 E2M1 的 4-bit 数值、每 16 元素一个 E4M3 local scale，再配一个 tensor 级 FP32 scale。E2M1 表示的幅值上限为 6；局部尺度让这组有限格点适配局部范围，全局尺度又帮助局部尺度自身适配其编码范围。某些训练配方还包含二维 weight scaling 等变体，应明确具体版本与 recipe。<a class="ref" href="#r-nvfp4">[8]</a></p>
+<div class="formula">x̂<sub>i</sub> = decode<sub>E2M1</sub>(q<sub>i</sub>) · decode<sub>E4M3</sub>(s<sub>local,g</sub>) · s<sub>global</sub><div class="caption">这里 s_global 采用重建乘法方向。实际库可能把部分全局因子折叠进 α 或其他 descriptor；读取字段时需核对 scale / inverse-scale 语义。</div></div>
+<h3>13.3 硬件真的接收 scale 吗？</h3><p>在支持的 block-scaled Tensor Core 路径中，低精度操作数和对应 scale 数据都属于运算输入。cuBLASLt 提供例如 <code>VEC32_UE8M0</code>、<code>VEC16_UE4M3</code> 等 scale mode；PTX 也有对应的块缩放运算定义。其语义是在各个块的尺度下完成点积，而不是要求应用先在 HBM 中构建完整高精度 A / W。<a class="ref" href="#r-cublas">[5]</a> <a class="ref" href="#r-ptx">[6]</a></p>
+<p>这不意味着我们能凭数学表达式断言芯片内部“先把每个 FP4 完整转 FP32 再乘”或“只有移位没有乘法”。应用可依赖的是文档定义的 operand、scale、精度、布局与结果语义；具体流水线属于硬件实现细节。</p>
+<h3>13.4 架构与软件共同决定可用性</h3><div class="table-wrap"><table><thead><tr><th>阶段 / 路径</th><th>代表性能力</th><th>必须额外核对</th></tr></thead><tbody><tr><td>Ampere 等</td><td>支持的 FP16/BF16、INT8 等 Tensor Core；W4A16 可用软件解码融合方案</td><td>不是所有低位宽文件都能原生直接计算；安装后端和形状限制</td></tr><tr><td>Hopper 等 FP8 路径</td><td>支持的 FP8 Tensor Core；可由软件组织更细粒度 scale</td><td>FP8 dtype、tile scale 处理、累加精度与布局</td></tr><tr><td>Blackwell 的原生 block-scaled 路径</td><td>相应 FP8/FP4 microscaling / block-scaling 运算</td><td>具体 SM、指令变体、scale mode、对齐与库版本，不以“Blackwell”统称替代支持表</td></tr></tbody></table></div><p class="caption">本表概括执行路径，不是 GPU 型号全表或性能承诺。原生 block-scaled 示例与目标设备要求可参考 Triton 官方教程、PTX 和 CUTLASS 能力说明。<a class="ref" href="#r-triton">[10]</a> <a class="ref" href="#r-ptx">[6]</a> <a class="ref" href="#r-cutlass">[20]</a></p>
+</section>
+
+<section class="chapter" id="walkthrough"><div class="chapter-head"><span class="number">14</span><h2>把四个字节变成一次 Linear 输出</h2></div>
+<p>下面把“编码、scale、解码、归约”完整连起来。设一行权重 K=8，G=4，z=0；payload 使用第 06 节的四个字节，两个 group 的理想化 scale 分别为 0.1 和 0.5。</p>
+<div class="table-wrap"><table class="compact"><thead><tr><th>内容</th><th>数值</th></tr></thead><tbody><tr><td>权重 payload</td><td><code>D9 70 F2 A4</code></td></tr><tr><td>解码后的 qW</td><td><code>[-7, -3, 0, 7 | 2, -1, 4, -6]</code></td></tr><tr><td>重建 scale</td><td><code>[0.1 | 0.5]</code></td></tr><tr><td>激活 a，按 FP16 路径理解</td><td><code>[1, 2, -1, 1 | 2, -2, 1, 3]</code></td></tr><tr><td>理想化重建 W</td><td><code>[-0.7, -0.3, 0, 0.7 | 1, -0.5, 2, -3]</code></td></tr></tbody></table></div>
+<h3>第一组</h3><div class="formula">P₀ = 1×(−7) + 2×(−3) + (−1)×0 + 1×7 = −6<br>贡献₀ = 0.1 × (−6) = −0.6</div>
+<h3>第二组</h3><div class="formula">P₁ = 2×2 + (−2)×(−1) + 1×4 + 3×(−6) = −8<br>贡献₁ = 0.5 × (−8) = −4.0<br>输出 y = −0.6 − 4.0 = −4.6</div>
+<p>若先将解码后的权重按各自 scale 转成浮点再做点积，也得到同样的理想结果。这就是“逐元素反量化后点积”和“每组部分点积乘 scale 后相加”的代数对应；有限精度下，舍入位置不同仍可能有误差。</p>
+<h3>FP16 scale 的真实位串还会引入一层近似</h3><p>0.1 不能被 FP16 精确表示；若保存为 FP16，重建值为 <code>0.0999755859375</code>。在保持其余算术为高精度的参考计算中，结果变为 <code>−4.599853515625</code>，而不是严格 −4.6。0.5 则可被二进制浮点精确表示。下一节代码会显式打包并读回 scale，避免把理想 scale 与存储 scale 混用。</p>
+<div class="callout"><p><strong>这不要求 GPU 真的先形成 P₀、P₁ 两个独立小 GEMM。</strong>融合 W4A16 内核可恢复当前 tile 的 W 后直接执行浮点 MMA；原生块缩放内核可把 scale 作为额外输入。数学等价关系用来验算语义，真正调度由 kernel 决定。</p></div>
+</section>
+
+<section class="chapter" id="code"><div class="chapter-head"><span class="number">15</span><h2>可运行实验：量化、打包、落盘、解码与计算</h2></div>
+<p>下面的脚本只依赖 Python 标准库，清楚定义一个<strong>教学用文件格式</strong>：JSON 元数据 + INT4 payload + little-endian FP16 scales。它可以验证存储语义与点积等价性，但不会调用 CUDA，也不产生量化推理加速。</p>
+<div class="code-head"><h3>保存为 fine_quant_demo.py</h3><button class="copy" type="button" data-copy="code-demo">复制代码</button></div>
+<pre><code id="code-demo" data-language="python">import json
+import math
+import struct
+from pathlib import Path
+
+
+def fp16_roundtrip(value):
+    return struct.unpack("&lt;e", struct.pack("&lt;e", value))[0]
+
+
+def pack_int4(values):
+    if any(not isinstance(value, int) or not -8 &lt;= value &lt;= 7 for value in values):
+        raise ValueError("INT4 codes must be integers in [-8, 7]")
+    packed = bytearray()
+    for offset in range(0, len(values), 2):
+        first = values[offset] &amp; 0xF
+        second = values[offset + 1] &amp; 0xF if offset + 1 &lt; len(values) else 0
+        packed.append(first | (second &lt;&lt; 4))
+    return bytes(packed)
+
+
+def unpack_int4(payload, count):
+    if count &lt; 0 or len(payload) != (count + 1) // 2:
+        raise ValueError("Invalid payload length")
+    values = []
+    for byte_value in payload:
+        for nibble in (byte_value &amp; 0xF, byte_value &gt;&gt; 4):
+            values.append(nibble if nibble &lt; 8 else nibble - 16)
+    return values[:count]
+
+
+def quantize_rows(rows, group_size):
+    if not rows or not rows[0] or group_size &lt;= 0:
+        raise ValueError("Expected nonempty rows and positive group size")
+    columns = len(rows[0])
+    if columns % group_size or any(len(row) != columns for row in rows):
+        raise ValueError("This demo requires rectangular rows and K divisible by G")
+    codes = []
+    scales = []
+    for row in rows:
+        if not all(math.isfinite(value) for value in row):
+            raise ValueError("Weights must be finite")
+        for start in range(0, columns, group_size):
+            block = row[start : start + group_size]
+            maximum = max(abs(value) for value in block)
+            ideal_scale = maximum / 7 if maximum else 1.0
+            stored_scale = fp16_roundtrip(max(ideal_scale, 2.0 ** -24))
+            if not math.isfinite(stored_scale) or stored_scale &lt;= 0:
+                raise ValueError("Scale is not representable in this demo format")
+            scales.append(stored_scale)
+            codes.extend(max(-7, min(7, round(value / stored_scale))) for value in block)
+    metadata = {
+        "format": "teaching-symmetric-int4-v1",
+        "logical_shape": [len(rows), columns],
+        "group_axis": 1,
+        "group_size": group_size,
+        "quantized_range": [-7, 7],
+        "encoding": "signed_twos_complement",
+        "packing": "first_element_in_low_nibble",
+        "scale_dtype": "float16_le",
+        "scale_semantics": "dequantized_value_equals_code_times_scale",
+        "rounding": "nearest_ties_to_even",
+        "zero_point": 0,
+    }
+    return metadata, pack_int4(codes), scales
+
+
+def restore_rows(metadata, payload, scales):
+    row_count, column_count = metadata["logical_shape"]
+    group_size = metadata["group_size"]
+    groups_per_row = column_count // group_size
+    codes = unpack_int4(payload, row_count * column_count)
+    if len(scales) != row_count * groups_per_row:
+        raise ValueError("Incorrect scale count")
+    rows = []
+    for row_index in range(row_count):
+        rows.append([
+            codes[row_index * column_count + column_index]
+            * scales[row_index * groups_per_row + column_index // group_size]
+            for column_index in range(column_count)
+        ])
+    return rows
+
+
+def grouped_dot(activation, codes, scales, group_size):
+    if len(activation) != len(codes) or len(codes) != len(scales) * group_size:
+        raise ValueError("Incompatible grouped dot shapes")
+    total = 0.0
+    for group_index, scale in enumerate(scales):
+        start = group_index * group_size
+        partial = sum(
+            activation[position] * codes[position]
+            for position in range(start, start + group_size)
+        )
+        total += scale * partial
+    return total
+
+
+def main():
+    rows = [[-0.7, -0.3, 0.0, 0.7, 1.0, -0.5, 2.0, -3.0]]
+    activation = [1, 2, -1, 1, 2, -2, 1, 3]
+    metadata, payload, scales = quantize_rows(rows, group_size=4)
+    output_dir = Path("fine_quant_demo_output")
+    output_dir.mkdir(exist_ok=True)
+    (output_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    (output_dir / "weight.int4.bin").write_bytes(payload)
+    scale_bytes = struct.pack("&lt;" + "e" * len(scales), *scales)
+    (output_dir / "scales.fp16.bin").write_bytes(scale_bytes)
+
+    loaded_metadata = json.loads((output_dir / "metadata.json").read_text(encoding="utf-8"))
+    loaded_payload = (output_dir / "weight.int4.bin").read_bytes()
+    loaded_scale_bytes = (output_dir / "scales.fp16.bin").read_bytes()
+    loaded_scales = list(struct.unpack("&lt;" + "e" * (len(loaded_scale_bytes) // 2), loaded_scale_bytes))
+    restored = restore_rows(loaded_metadata, loaded_payload, loaded_scales)
+    codes = unpack_int4(loaded_payload, len(activation))
+    grouped_result = grouped_dot(activation, codes, loaded_scales, group_size=4)
+    restored_result = sum(value * weight for value, weight in zip(activation, restored[0]))
+    original_result = sum(value * weight for value, weight in zip(activation, rows[0]))
+    assert math.isclose(grouped_result, restored_result, rel_tol=1e-12, abs_tol=1e-12)
+    print("payload hex:", loaded_payload.hex(" "))
+    print("decoded codes:", codes)
+    print("stored FP16 scales:", loaded_scales)
+    print("grouped result:", grouped_result)
+    print("original result:", original_result)
+    print("absolute error:", abs(grouped_result - original_result))
+    print("payload bytes:", len(loaded_payload), "scale bytes:", len(loaded_scale_bytes))
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+<p class="code-note">运行 <code>python fine_quant_demo.py</code>。脚本会在当前工作目录创建 <code>fine_quant_demo_output/</code>，并写入三个教学文件；同名文件会被覆盖。依赖支持 <code>struct</code> binary16 <code>e</code> 格式的 Python 3。该 reader 只用于自己生成的可信数据，不是生产安全文件解析器。</p>
+<h3>已运行验证的 CPU 输出</h3><pre><code>payload hex: d9 70 f2 95
+decoded codes: [-7, -3, 0, 7, 2, -1, 5, -7]
+stored FP16 scales: [0.0999755859375, 0.428466796875]
+grouped result: -4.884521484375
+original result: -4.6
+absolute error: 0.28452148437500036
+payload bytes: 4 scale bytes: 4</code></pre><p class="caption">这是此标准库脚本的实际数值输出，不是 GPU 内核输出或性能基准。微型示例的 G=4 导致 scale 开销相对明显；JSON 文件头另计。</p>
+<h3>15.1 输出为什么不等于上一节四个固定字节？</h3><p>上一节人为指定第二组 scale=0.5；本脚本会根据第二组最大绝对值 3 计算 scale≈3/7，再量化。因此第二组的整数码会变化，这是<strong>不同量化器参数</strong>的正常结果，而不是 packing 错误。若要单独检查固定字节，执行：</p><pre><code data-language="python">assert pack_int4([-7, -3, 0, 7, 2, -1, 4, -6]).hex(" ") == "d9 70 f2 a4"
+assert unpack_int4(bytes.fromhex("d9 70 f2 a4"), 8) == [-7, -3, 0, 7, 2, -1, 4, -6]</code></pre>
+<h3>15.2 CPU 参考实现和 GPU 高效实现的关系</h3><ul><li>这个脚本定义可检查的语义：符号、分组、保存后的 scale、字节序与输出。</li><li>GPU kernel 可以采用其他 packed / tiled layout，但应与相同量化权重的参考结果在规定容差内一致。</li><li>不要直接把这里逐元素 Python 循环翻译成大量独立 CUDA 小 kernel；性能实现需要融合、向量化、tile 和 Tensor Core 协作。</li><li>极大值超出 FP16 scale 范围会失败；极小值采用最小正 FP16 subnormal 尺度作为示意处理。生产量化器需要更完整的 clipping、异常值和溢出策略。</li></ul>
+</section>
+
+<section class="chapter" id="activation-kv"><div class="chapter-head"><span class="number">16</span><h2>激活与 KV Cache：量化参数并不总是静态的</h2></div>
+<h3>16.1 权重、激活、KV 的生命周期不同</h3><div class="table-wrap"><table><thead><tr><th>对象</th><th>何时生成量化信息</th><th>典型保存时长</th><th>主要成本</th></tr></thead><tbody><tr><td>静态权重</td><td>离线校准 / 转换，或加载模型时</td><td>随模型长期保存</td><td>checkpoint、一次性 repack、常驻 payload / scales</td></tr><tr><td>动态激活</td><td>每次 forward 按 token / block 计算，或使用预先校准的静态尺度</td><td>通常只需跨相邻算子存活</td><td>amax 归约、转换、临时 buffer、融合机会</td></tr><tr><td>KV Cache</td><td>生成新 token 的 K/V 时量化并追加</td><td>随请求上下文保留</td><td>payload 与 scales 一起增长；attention 读取时解码</td></tr></tbody></table></div>
+<h3>16.2 动态激活量化的常见流程</h3><pre><code>incoming activation
+    -> per-token or per-block reduction (amax / range)
+    -> compute and encode scales
+    -> cast / round / saturate payload
+    -> pass payload + scales to the next matmul</code></pre><p>动态方案适应当前输入，但会引入转换成本；静态尺度省去部分在线统计，却依赖校准覆盖。SmoothQuant 等方法通过等价变换调整激活与权重的量化难度，是另一层算法设计，不能只用“加个 int8 cast”替代。<a class="ref" href="#r-smoothquant">[16]</a></p>
+<h3>16.3 KV 量化需要携带自己的尺度</h3><p>逻辑 KV tensor 可近似写成 <code>[batch, kv_heads, tokens, head_dim]</code>。可以沿 head_dim 分组，也可以沿 token 方向组织尺度，具体由 attention kernel 与精度方案定义。数据加入新 page 时，scale 也要正确映射到对应逻辑位置；读取时不能只访问 packed K/V 而忘掉 scale。</p>
+<div class="callout warning"><p><strong>KV 不是普通 Linear 权重。</strong>attention 同时涉及 QKᵀ、softmax 和 PV，量化方向、RoPE 后的实际数据以及概率数值稳定性都需要检查。本文不假设所有 KV 后端采用相同分组方式；cuDNN 的 MXFP8 attention 说明就是一个尺度方向因 Q/K/V 角色而异的例子。<a class="ref" href="#r-scale-layout">[9]</a></p></div>
+<h3>16.4 Double quantization 与 scale-inverse</h3><p>若 scale 本身也被量化，还需要第二层 scale / offset 或其格式约定；读权重之前，要能恢复第一层 scale。QLoRA 的 double quantization 就是在压缩量化常数，而不是凭空省掉它们。另一个独立问题是保存 s 还是 1/s：这不改变信息量，却会直接影响 kernel 的数值语义。<a class="ref" href="#r-qlora">[17]</a></p>
+</section>
+
+<section class="chapter" id="performance"><div class="chapter-head"><span class="number">17</span><h2>加速边界：省字节、增算力与新增开销</h2></div>
+<h3>17.1 三种收益来源要分开测</h3><ul><li><strong>容量收益：</strong>常驻权重 / KV 更小，可能容纳更大模型、batch 或上下文；不自动等于单请求更低延迟。</li><li><strong>带宽收益：</strong>每次读取的权重或 KV 字节减少，但 scale、workspace 与重排副本仍需计入。</li><li><strong>计算收益：</strong>进入更高吞吐的原生低精度 Tensor Core 路径；W4A16 解码到 FP16 的路线则不能直接套用原生 FP4 峰值算力。</li></ul>
+<div class="formula">T<sub>kernel</sub> ≳ max(计算量 / 有效计算吞吐，搬运字节 / 有效带宽)<br>再考虑无法隐藏的统计、解包、缩放、同步与启动成本<div class="caption">这是 roofline 风格的工程模型，不是预测某型号 GPU 速度的精确公式。不同阶段可重叠，不能机械相加所有理论开销。</div></div>
+<h3>17.2 Prefill 与 decode 的形状会改变选择</h3><p>较大的 M 通常提供更高的权重复用，转换开销与 Tensor Core 饱和能力更重要；小 M 的 decode 可能更受权重读取、KV 读取和启动开销影响。因而 INT4 weight-only、W8A8、FP8 / FP4 native 并没有与模型无关的永久排序。这是按算子形状作出的工程推断，应通过实际 workload 验证。</p>
+<h3>17.3 真实项目的落地流程</h3><div class="flow"><div><b>01 / BASELINE</b><strong>建立高精度基线</strong><small>质量、矩阵形状、prefill / decode 时间</small></div><div><b>02 / CHOOSE</b><strong>选格式与粒度</strong><small>支持的 dtype、G、axis、kernel ABI</small></div><div><b>03 / CALIBRATE</b><strong>量化与校准</strong><small>scale、clip、异常值和独立质量集</small></div><div><b>04 / EXPORT</b><strong>导出与检查</strong><small>payload、scales、零点、shape、版本</small></div><div><b>05 / REPACK</b><strong>转换部署布局</strong><small>打包 / swizzle / tile；缓存静态结果</small></div><div><b>06 / VALIDATE</b><strong>与参考计算对照</strong><small>同一量化权重、容差、边界 shape</small></div><div><b>07 / PROFILE</b><strong>确认实际计算路径</strong><small>是否融合解码；实际 MMA dtype</small></div><div><b>08 / RELEASE</b><strong>端到端验收</strong><small>质量、TTFT、TPOT、吞吐、峰值内存</small></div></div>
+<h3>17.4 至少保留四条对照线</h3><ol><li>原始高精度模型：用来判定量化引入的任务质量损失。</li><li>量化后完全反量化的高精度参考：验证相同量化权重的数学结果。</li><li>真正 packed / fused 的低精度部署：验证 kernel 正确性与性能。</li><li>当前生产最强 baseline：包括融合、CUDA Graph、已有量化与调度，防止只赢一个未经优化的版本。</li></ol>
+<p>最终报告记录 GPU / SM、驱动、CUDA、库版本、格式、group axis、scale dtype、M/N/K、请求分布和误差门槛。内核 benchmark 要 warmup 并同步；离线量化 / repack 与线上 steady state 分开记。本文提供的是方法与可执行 CPU 参考，不包含 GPU 实测结论。</p>
+</section>
+
+<section class="chapter" id="ptq-methods"><div class="chapter-head"><span class="number">18</span><h2>主流 PTQ 方法：各自在优化什么？</h2></div>
+<div class="callout"><p><strong>先给答案：</strong>细粒度量化规定“哪些数共享一套量化参数”；PTQ 方法解决“在这个格式与分组约束下，怎样选 scale、zero-point、裁剪阈值、舍入结果或等价变换，使模型损失更小”。两者不是二选一，也不是同一层面的概念。</p></div>
+<h3>18.1 PTQ 不等于“不需要数据”或“不能用梯度”</h3>
+<p><strong>PTQ，Post-Training Quantization，后训练量化</strong>，从已经训练好的模型出发进行量化。最简单的权重 RTN 可以只看权重；GPTQ、AWQ、SmoothQuant 等通常需要代表性输入来收集激活或构造重建目标。AdaRound、OmniQuant、AutoRound 一类还会优化舍入或量化相关参数，因此“用了反向传播就一定是 QAT”并不准确。这里按论文的方法定位区分：局部校准 / 重建仍可属于 PTQ；通常意义上的 QAT 则是在训练中模拟量化，并通过任务损失继续调整模型参数。边界取决于实际训练目标与更新范围，而不是是否调用 <code>backward()</code>。<a class="ref" href="#r-gptq">[14]</a> <a class="ref" href="#r-awq">[15]</a> <a class="ref" href="#r-smoothquant">[16]</a> <a class="ref" href="#r-omniquant">[21]</a> <a class="ref" href="#r-adaround">[22]</a> <a class="ref" href="#r-autoround">[24]</a></p>
+<div class="table-wrap"><table><thead><tr><th>层次</th><th>在回答什么问题</th><th>例子</th></tr></thead><tbody>
+<tr><td>数值格式与粒度</td><td>允许哪些离散值？哪些元素共享参数？</td><td>INT4 / FP8；每通道、每 token、G=128、二维 block</td></tr>
+<tr><td>分布变换</td><td>能否先把异常值分布变得更适合量化？</td><td>SmoothQuant / AWQ 的通道缩放，QuaRot 的旋转</td></tr>
+<tr><td>量化参数与重建</td><td>选哪些阈值、量化格点和舍入结果？</td><td>RTN、GPTQ、LWC、AdaRound / AutoRound、HQQ</td></tr>
+<tr><td>部署实现</td><td>字节如何打包？显卡执行哪种 kernel？</td><td>Marlin 解包与浮点 MMA、原生块缩放 GEMM</td></tr>
+</tbody></table></div>
+<p class="caption">这是理解方法关系的功能分层，不是互斥分类：AWQ、OmniQuant 等完整方法会同时涉及多个层次。本文覆盖常见基线、LLM 实用方法及有代表性的研究路线，不把它们视为质量排名。方法依据见下表各节原始资料。</p>
+<h3>18.2 统一目标：小的权重误差，不一定是小的输出误差</h3>
+<p>沿用全文记号：<code>A ∈ ℝ[M,K]</code> 是校准输入，<code>W ∈ ℝ[N,K]</code> 是线性层权重，输出为 <code>Y = A Wᵀ</code>。记量化后重建的浮点权重为 <code>Ŵ</code>，则一种常见的局部目标是：</p>
+<div class="formula">最小化 L = ‖A(W − Ŵ)ᵀ‖<sub>F</sub>²<br>单个输出通道：L = (w − ŵ)ᵀ H (w − ŵ)，H = AᵀA<div class="caption">w、ŵ 在此写成 K 维列向量。H 是校准激活的 Gram 矩阵；若把损失 Hessian 定义为 2AᵀA，只差一个常数因子。这里的目标是局部线性层重建，不等于完整模型的任务损失。<a class="ref" href="#r-gptq">[14]</a></div></div>
+<p>若某个输入通道经常幅值很大，其权重误差更容易被放大；若两个输入通道高度相关，误差之间还可能抵消或叠加。因此，逐元素“取最近的格点”未必是输出最优的组合。GPTQ 利用相关性做误差补偿；AWQ 用激活信息调整权重的量化难度；学习式重建方法则直接优化局部输出误差。<a class="ref" href="#r-gptq">[14]</a> <a class="ref" href="#r-awq">[15]</a> <a class="ref" href="#r-omniquant">[21]</a></p>
+<div class="table-wrap"><table class="compact"><thead><tr><th>方法</th><th>主要机制 / 优化变量</th><th>校准与离线工作</th><th>细粒度中的角色</th></tr></thead><tbody>
+<tr><td><a href="#ptq-rtn">RTN / clipping</a></td><td>量化范围、阈值、最近舍入</td><td>权重 RTN 可无输入；激活静态量化需统计</td><td>每组独立建立基本量化网格</td></tr>
+<tr><td><a href="#ptq-gptq">GPTQ</a></td><td>二阶信息近似与逐步误差补偿</td><td>收集激活相关性，求解 / 分解矩阵</td><td>在给定组网格下选择更合适的权重表示</td></tr>
+<tr><td><a href="#ptq-awq">AWQ</a></td><td>激活感知缩放与裁剪搜索</td><td>收集激活；原始方法不靠反向传播重建</td><td>改变共享网格中重要通道的有效精度</td></tr>
+<tr><td><a href="#ptq-smoothquant">SmoothQuant</a></td><td>迁移激活异常值，平衡 W / A 难度</td><td>统计通道范围，选择平滑强度</td><td>为兼容的 W8A8 等量化方案预处理</td></tr>
+<tr><td><a href="#ptq-omniquant">OmniQuant</a></td><td>可学习裁剪 LWC + 等价变换 LET</td><td>Transformer block 局部重建</td><td>联合调整量化参数与分布</td></tr>
+<tr><td><a href="#ptq-rounding">AdaRound / BRECQ / AutoRound</a></td><td>自适应舍入或块重建</td><td>使用校准样本与局部优化</td><td>在可部署的离散网格中改善舍入选择</td></tr>
+<tr><td><a href="#ptq-hqq">HQQ</a></td><td>半二次分裂的权重重建优化</td><td>基础方案不依赖激活校准数据</td><td>按组优化量化表示；注意零点与轴约定</td></tr>
+<tr><td><a href="#ptq-rotation">QuaRot / SpinQuant</a></td><td>固定 / 学习旋转，分散异常值</td><td>旋转及其图变换；学习版本需要优化</td><td>预处理后再使用 GPTQ / RTN 等量化器</td></tr>
+</tbody></table></div>
+
+<h3 id="ptq-rtn">18.3 RTN 与裁剪校准：建立必须保留的基线</h3>
+<p><strong>RTN（Round-To-Nearest）</strong>先确定每个 tensor / channel / group 的 scale 和 zero-point，再把每个数映射到最近的可表示值。Min-max 保留整个观测范围，但少数极端值可能拉大步长；百分位或 MSE 搜索允许牺牲部分尾部，以换取主体分布更细的分辨率。直方图 / KL 等属于量化范围校准策略，不是新的硬件格式。以 TensorRT 为例，其校准器区分熵校准与 min-max；不能据此断言某个策略在所有 LLM 上都更优。<a class="ref" href="#r-onnx-q">[1]</a> <a class="ref" href="#r-trt">[4]</a> <a class="ref" href="#r-gptq">[14]</a></p>
+<div class="formula">给定候选裁剪阈值 c：Ŵ(c) = Dequantize(Quantize(clip(W, −c, c)))<br>可比较 ‖W − Ŵ(c)‖²，或 ‖A(W − Ŵ(c))ᵀ‖²<div class="caption">对称量化的教学写法；非对称格式需搜索上下界。两种损失不等价，后者需要代表性输入。RTN 本身不规定必须用哪种范围搜索。</div></div>
+<p><strong>细粒度用法：</strong>在每个 G 元素组内选参数，缩小异常值影响范围；先建立这个低成本基线，再判断复杂 PTQ 是否值得。<strong>导出 / 推理：</strong>只需常规 q、scale、可选 zero-point；离线搜索过程不进入 GPU 推理。不要混淆“量化程序运行很快”和“产物推理很快”。</p>
+
+<h3 id="ptq-gptq">18.4 GPTQ：量化一个权重后，把误差补偿给其余权重</h3>
+<p>GPTQ 从校准激活构造二阶信息，按一定顺序量化权重；当某个权重被固定为格点值后，调整尚未量化的权重，减小层输出误差。它不是简单地“给重要权重更多 bit”，也不是在推理时使用 Hessian。原始实现通过阻尼、Cholesky 分解和分块更新提高数值稳定性与效率。<a class="ref" href="#r-gptq">[14]</a> <a class="ref" href="#r-gptq-code">[29]</a></p>
+<div class="formula">概念性的单步补偿：δw<sub>rest</sub> = − (w<sub>j</sub> − ŵ<sub>j</sub>) · (H<sup>−1</sup>)<sub>rest,j</sub> / (H<sup>−1</sup>)<sub>j,j</sub><br>w<sub>rest</sub> ← w<sub>rest</sub> + δw<sub>rest</sub><div class="caption">H 指当前尚未固定变量所对应的局部问题，实际求解常加入 λI 阻尼。ŵ<sub>j</sub> 是量化格点重建值，不是裸整数码。此式解释补偿方向；实现可维护逆 Hessian 的三角因子，不应把一个固定全矩阵逆机械复用到所有步骤。<a class="ref" href="#r-gptq">[14]</a></div></div>
+<ol><li>确定权重格式、分组轴、G 与对称 / 非对称约束，收集该层输入 A。</li><li>建立并稳定化相关性矩阵；选择处理顺序，可选 act-order 等策略。</li><li>把当前权重映射到所属组的量化网格，并向未量化部分传播补偿。</li><li>保存最终量化值与组参数，按后端约定导出，丢弃离线统计和求解 workspace。</li></ol>
+<div class="callout warning"><p><strong>两个“块”不能混淆：</strong>group size G 是多少权重共享一套量化参数；GPTQ 的算法 block size 是一次批量处理多少列以组织更新，两者可以不同。act-order 改变处理顺序；是否需要额外的 group index / 重排元数据，取决于分组策略和导出实现，不能仅看 <code>bits=4</code> 推断。<a class="ref" href="#r-gptq-code">[29]</a></p></div>
+<p><strong>推理影响：</strong>Hessian、校准输入、补偿中间结果通常不随模型部署；kernel 消费的仍是最终 q、scale、zero-point 及必要布局信息。因此 GPTQ 的主要贡献是压缩约束下的质量，而非让 GPU 在线执行一种“GPTQ 乘法”。同格式的 GPTQ 产物可走兼容的 W4A16 路径，是否需要转码 / repack 由后端决定。<a class="ref" href="#r-gptq">[14]</a> <a class="ref" href="#r-gptq-code">[29]</a> <a class="ref" href="#r-marlin">[11]</a></p>
+
+<h3 id="ptq-awq">18.5 AWQ：让激活敏感通道在共享网格中获得更好的有效精度</h3>
+<p>AWQ（Activation-aware Weight Quantization）利用激活统计识别对输出重要的通道，通过等价通道缩放和裁剪搜索减小低比特权重量化误差。其关键不是“把约 1% 重要权重另存为 FP16”：原始方法用缩放来保护显著权重，避免依赖这种混合精度存储。经典目标是低比特 weight-only；激活用于指导量化，并不意味着激活一定也变成 INT4。<a class="ref" href="#r-awq">[15]</a> <a class="ref" href="#r-awq-code">[30]</a></p>
+<div class="formula">D = diag(d₁, …, d<sub>K</sub>)，d<sub>j</sub> &gt; 0<br>A′ = A D<sup>−1</sup>，W′ = W D ⇒ A′W′ᵀ = AWᵀ<br>量化后：Ŷ = (A D<sup>−1</sup>) Q̂<sub>G</sub>(W D)ᵀ<div class="caption">Q̂<sub>G</sub> 表示按组量化后重建的浮点值。未量化时严格等价；加入舍入、裁剪和有限精度后，D 的选择会影响误差。<a class="ref" href="#r-awq">[15]</a></div></div>
+<p><strong>为何分组很重要？</strong>一组共享步长 s 时，第 j 个通道映回原坐标的有效步长近似是 <code>s/dⱼ</code>。放大重要通道可能降低其有效量化误差，但组内最大值也可能随之改变，导致 s 变大、其他通道精度变差；因此需要按真实量化规则搜索，而不是无限增大 d。D 是<strong>通道预处理参数</strong>，不是最终每组的 scale。<a class="ref" href="#r-awq">[15]</a></p>
+<div class="card"><h4>一个两元素手算：为什么 D 和 s 不是一回事？</h4><p>教学设定：<code>w=[0.1, 1.0]</code>，两元素同组，使用对称码 −7…7，组步长 <code>s=1/7</code>。直接 RTN 得到 <code>[1/7, 1]</code>，首元素误差约 0.04286。若选择 <code>D=diag(4,1)</code>，变换后的权重是 <code>[0.4,1]</code>，量化为 <code>[3/7,1]</code>；结合输入首通道除以 4，等效权重是 <code>[3/28,1]</code>，首元素误差约 0.00714。</p><p class="caption">此例用于解释有效步长，并非 AWQ 搜索算法或精度保证。D 的选择只在这个构造下有利；真实模型须连同组内其他通道、激活分布和最终 scale 精度一起评估。</p></div>
+<p><strong>导出 / 推理：</strong>能融合的 D / D⁻¹ 应吸收到相邻线性层或规范化参数中；不能融合的部分必须由运行图正确执行。最终常见产物仍是 group-wise 低比特权重与组参数，而不是在线判断显著权重的条件分支。融合是否成立要检查网络结构与共享输入，不能在任意节点单独改一侧。<a class="ref" href="#r-awq">[15]</a> <a class="ref" href="#r-awq-code">[30]</a></p>
+
+<h3 id="ptq-smoothquant">18.6 SmoothQuant：把激活异常值的量化难度迁移给权重</h3>
+<p>SmoothQuant 与 AWQ 都可以使用对角等价变换，但<strong>优化重点不同</strong>：SmoothQuant 的经典应用是 W8A8，针对难量化的激活通道，把部分动态范围迁移到相对易量化的权重中；AWQ 的经典目标则是保留高精度激活时，提高低比特权重质量。两者不是同一方法的不同名字。<a class="ref" href="#r-smoothquant">[16]</a> <a class="ref" href="#r-awq">[15]</a></p>
+<div class="formula">a<sub>j</sub> = max<sub>m</sub>|A<sub>m,j</sub>|，b<sub>j</sub> = max<sub>n</sub>|W<sub>n,j</sub>|<br>d<sub>j</sub> = a<sub>j</sub><sup>α</sup> / b<sub>j</sub><sup>1−α</sup>，0 ≤ α ≤ 1<br>A′ = A D<sup>−1</sup>，W′ = W D<div class="caption">实现需对零范围加入保护。α 调节迁移强度；不是通用最优常数。此处按 W[N,K] 写列统计，与采用 W[K,N] 的资料只是转置约定不同。<a class="ref" href="#r-smoothquant">[16]</a></div></div>
+<p><strong>细粒度使用逻辑：</strong>先平滑分布，再按后端支持的 per-token、per-channel、per-tensor 等方案选择 W / A scale；若尝试 group-wise 变体，需要重新评估，不能把经典 W8A8 结果直接搬过来。已经把异常值隔离在小组内时，额外平滑能否继续提升也须验证。静态激活尺度依赖校准，动态激活尺度则在推理时计算。<a class="ref" href="#r-smoothquant">[16]</a></p>
+<p><strong>GPU 最后在做什么？</strong>兼容的 W8A8 路径执行整数乘加和累加后的缩放（见第 10 章）；离线求 d 的过程不进入推理。如果所选尺度沿归约 K 方向变化，还必须遵守前文的组级缩放规则，不能错误地统一搬到 epilogue。D 是否已融合、激活统计是否在线，才决定额外开销。</p>
+
+<h3 id="ptq-omniquant">18.7 OmniQuant：学习裁剪阈值与等价变换</h3>
+<p>OmniQuant 将量化相关参数放入可微的局部重建框架，包含两类核心变量：<strong>LWC（Learnable Weight Clipping）</strong>学习权重裁剪范围；<strong>LET（Learnable Equivalent Transformation）</strong>学习缩放 / 平移等变换以缓解激活异常值。它以 Transformer block 为重建单位，使多个相关算子的误差可以共同影响校准目标。原始方法的重点是优化量化相关变量，而非重新端到端训练整套原始权重。<a class="ref" href="#r-omniquant">[21]</a></p>
+<div class="formula">概念目标：min<sub>θ</sub> ‖Block<sub>FP</sub>(A) − Block<sub>fake-quant, θ</sub>(Ã)‖²<br>θ 可包含裁剪参数、等价变换参数；Ã 由具体校准传播策略决定<div class="caption">假量化用于模拟最终舍入 / 裁剪，训练时采用相应梯度近似；导出时仍需真正生成低位宽 payload。这里是说明性目标，不是某个库的可直接调用 API。</div></div>
+<p><strong>细粒度使用逻辑：</strong>量化器仍须固定 bit、分组轴、G 与参数 dtype，学习不能突破部署网格。<strong>block reconstruction 中的 block</strong>通常指模型结构里的 Transformer block，并不是每 128 个权重共享一个 scale 的“量化块”。导出时固化并融合变换，按最终编码重验；若把学习后的阈值再次替换为另一算法的默认 min-max，可能直接覆盖优化成果。<a class="ref" href="#r-omniquant">[21]</a></p>
+
+<h3 id="ptq-rounding">18.8 AdaRound、BRECQ、AutoRound：最近舍入不是唯一选择</h3>
+<p><strong>AdaRound</strong>把每个权重向上 / 向下舍入的选择转化为可优化变量，借助重建损失和正则逐步得到离散选择。<strong>BRECQ</strong>强调在网络 block 层面重建，兼顾局部与跨层误差。两者的原始工作主要在视觉模型上验证；它们解释了重要思想，但不代表原论文代码可直接量化任意 LLM。<a class="ref" href="#r-adaround">[22]</a> <a class="ref" href="#r-brecq">[23]</a></p>
+<div class="formula">在固定网格内，可把 q 写成 clip(⌊w/s⌋ + r + z)，r ∈ {0,1}<br>优化时把离散选择 r 连续松弛，导出时再确定为离散值<div class="caption">用于说明自适应舍入，不是所有方法的统一实现。最终 q 仍必须是合法整数码；优化变量并不意味着推理时要额外保存每个权重的浮点 r。<a class="ref" href="#r-adaround">[22]</a></div></div>
+<p><strong>AutoRound / SignRound 路线</strong>面向 LLM，以局部重建和符号梯度等方式优化舍入及裁剪，减少低比特表示损失。应区分论文中的算法与 AutoRound 工具不断演进的格式 / 后端支持；这里引用原始舍入思想，不假设当前每种导出格式都使用完全相同流程。<a class="ref" href="#r-autoround">[24]</a> <a class="ref" href="#r-autoround-code">[31]</a></p>
+<p><strong>细粒度使用逻辑：</strong>在每组给定的可表示值集合内优化最终码值，也可由实现联合调整范围。推理只消费固化后的 q / s / z。若后续再对这些结果做一遍普通 RTN，可能抹掉特意选择的非最近舍入；它们通常是与 GPTQ 并列的重建路线，而不是默认叠在 GPTQ 后面的“免费增强”。</p>
+
+<h3 id="ptq-hqq">18.9 HQQ：没有校准输入时的权重重建路线</h3>
+<p>HQQ（Half-Quadratic Quantization）利用半二次分裂求解权重量化的重建问题，基础方案不依赖激活校准数据。其原始说明使用对重尾误差更友好的目标，迭代改进量化参数与离散表示；它没有显式使用前面的 AᵀA，因此不能声称直接最小化了实际输入分布下的层输出误差。<a class="ref" href="#r-hqq">[25]</a></p>
+<p><strong>细粒度使用逻辑：</strong>选定 group size 与 axis，在各组的参数约束下求解。适合缺少校准数据时作为候选基线，但仍要用独立数据验证质量。<strong>格式提醒：</strong>部分实现的 zero / offset 不一定符合标准整数 zero-point 的限制；转换到只支持整数零点或仅支持对称 INT4 的 kernel 时，必须核对重建公式，必要时重新量化，而不是只修改 metadata。论文算法与任意部署 kernel 的直接兼容性是两个问题。<a class="ref" href="#r-hqq">[25]</a> <a class="ref" href="#r-onnx-q">[1]</a></p>
+
+<h3 id="ptq-rotation">18.10 QuaRot 与 SpinQuant：旋转分散异常值，再做量化</h3>
+<p>通道缩放改变各方向的幅度，正交旋转则把集中在少数维度的能量分散到多个维度。<strong>QuaRot</strong>利用随机化 Hadamard 等变换减少异常值；<strong>SpinQuant</strong>进一步学习更适合量化的旋转。两者并不是新的 4-bit 编码，而是改变进入量化器的数据分布，并与权重 / 激活 / KV 的量化策略配合。<a class="ref" href="#r-quarot">[26]</a> <a class="ref" href="#r-spinquant">[28]</a></p>
+<div class="formula">R Rᵀ = I，A′ = A R，W′ = W R<br>A′W′ᵀ = A R Rᵀ Wᵀ = AWᵀ<div class="caption">只展示一个线性层上的等价关系。整个 Transformer 还要处理 RMSNorm、残差分支、注意力、RoPE 与非线性；不能把 R 随意跨越这些算子移动。<a class="ref" href="#r-quarot">[26]</a></div></div>
+<p><strong>真实的组合例子：</strong>QuaRot 在旋转后使用 GPTQ 量化权重，激活等采用各自量化策略；SpinQuant 也研究了与 GPTQ 的配合。这说明“分布变换 + 重建量化器”可以是经过论文验证的组合，而不是只在概念上可行。<a class="ref" href="#r-quarot">[26]</a> <a class="ref" href="#r-quarot-code">[27]</a> <a class="ref" href="#r-spinquant">[28]</a></p>
+<p><strong>代价与边界：</strong>部分旋转可离线吸收进权重，但某些 Hadamard / 旋转仍在在线路径中；需保存配置或参数，并验证融合与 kernel 支持。分布更均匀不等于一定更快、更准。对原生 FP4 / FP8 块格式的迁移也需要独立验证，不能把论文中的 INT4 执行结论直接套过去。<a class="ref" href="#r-quarot">[26]</a> <a class="ref" href="#r-spinquant">[28]</a></p>
+</section>
+
+<section class="chapter" id="ptq-granularity"><div class="chapter-head"><span class="number">19</span><h2>PTQ 如何接入细粒度量化：从优化变量到 GPU 字节</h2></div>
+<p>下面把前述方法连接到本文的存储和执行路径。流程是工程组织建议，不是某一论文的原样算法；每次实验都应固定具体实现和版本，并记录与原始方法的差异。</p>
+<h3>19.1 先确定后端约束，再选择 PTQ 方法</h3>
+<div class="flow"><div><b>01 / CONTRACT</b><strong>锁定部署格式</strong><small>W / A dtype、axis、G、scale dtype、零点与 kernel</small></div><div><b>02 / BASELINE</b><strong>建立高精度与 RTN 对照</strong><small>独立质量集、真实请求形状、误差门槛</small></div><div><b>03 / CALIBRATE</b><strong>准备代表性输入</strong><small>领域、长度、多模态分支与 MoE 路由覆盖</small></div><div><b>04 / TRANSFORM</b><strong>可选分布变换</strong><small>平滑 / 旋转 / 学习变换，并更新统计</small></div><div><b>05 / RECONSTRUCT</b><strong>求解量化表示</strong><small>GPTQ、AWQ 原流程或学习式路线择一 / 定制联合</small></div><div><b>06 / ENCODE</b><strong>固化参数与打包</strong><small>真实 scale 编码、合法 q / z、所需图变换</small></div><div><b>07 / VALIDATE</b><strong>分别验证质量与实现</strong><small>假量化、反量化参考、packed kernel、端到端</small></div></div>
+<div class="callout warning"><p><strong>不是一条不可变的单向链：</strong>OmniQuant 等会联合学习变换与量化参数，GPTQ 常逐层处理并传播量化后的输入，静态激活校准也可能要在权重量化后再做一轮。关键是让损失与统计对应<strong>最终实际部署图</strong>，而非无条件套用“先把所有统计收集一次”。</p></div>
+<h3>19.2 为什么必须在变换后的坐标系重新校准？</h3>
+<div class="formula">原始：H = AᵀA<br>对角平滑后：H′ = D<sup>−1</sup> H D<sup>−1</sup><br>正交旋转后：H′ = Rᵀ H R<div class="caption">由 A′ 的定义直接推导。对纯粹的当前层线性变换，可精确转换已有 H；若上游已量化、图结构变动或校准输入改变，通常需要重新前向采样。</div></div>
+<p>因此“先用原始激活算好 GPTQ 的 H，再旋转 / 缩放权重，继续原样使用 H”会使优化目标与实际输入不一致。clipping 阈值、静态激活范围同样如此。旋转会混合通道，原有组成员的统计也不再适用；确定最终坐标顺序后，应重新建立分组参数。</p>
+<div class="grid"><div class="card"><h4>高精度参考输入</h4><p>用高精度模型生成参考激活，便于隔离单层误差；但可能低估上游量化已造成的分布偏移。</p></div><div class="card"><h4>量化前缀传播</h4><p>用已量化的前序模块生成后续输入，更贴近部署分布；需明确 teacher 输出的构造以及优化目标，不能和前一种结果混报。</p></div></div>
+<p class="caption">这两种输入策略及其混合方式属于校准设计选择。实验记录应写清使用哪一种，而不是只写“使用 128 条校准数据”。特别是旋转后，中间激活可能已换了坐标系，teacher 与量化分支的重建目标必须先对齐坐标，不能直接比较原图与旋转图的中间张量。GPTQ 的顺序处理与 block 重建方法给出了不同的实现参照。<a class="ref" href="#r-gptq-code">[29]</a> <a class="ref" href="#r-omniquant">[21]</a> <a class="ref" href="#r-quarot">[26]</a></p>
+<h3>19.3 G、axis 与 scale 精度怎样改变 PTQ 的问题？</h3>
+<div class="table-wrap"><table><thead><tr><th>约束</th><th>对离线优化的影响</th><th>对存储 / GPU 的影响</th></tr></thead><tbody>
+<tr><td>G 变小</td><td>每组更局部，RTN 也可能改善；算法之间的收益差距须重新测</td><td>scale / zero-point 更多，访存与索引成本增加</td></tr>
+<tr><td>沿 K 或沿 N 分组</td><td>共享动态范围的成员改变，原来的最佳 scale 不可照搬</td><td>沿 K 变化涉及归约中的组级恢复 / 缩放</td></tr>
+<tr><td>对称或非对称</td><td>可用网格不同；算法必须在最终零点限制内优化</td><td>后端可能只接受特定整数范围与零点表达</td></tr>
+<tr><td>FP16 / E8M0 / E4M3 scale</td><td>最终 scale 自身有舍入和范围限制，要纳入误差评估</td><td>格式 / 分组长度由 kernel 契约限制，不能任意替换</td></tr>
+<tr><td>act-order / 通道重排</td><td>改变求解顺序或组映射，必须记录具体策略</td><td>可能需要 group index、permute / repack 或专用 kernel</td></tr>
+<tr><td>保留敏感层高精度</td><td>改变精度预算，可与所选 PTQ 算法一起搜索</td><td>多 dtype 算子和转换边界，必须计入实际延迟</td></tr>
+</tbody></table></div>
+<p class="caption">这些约束综合自本文第 3、7、10、13 章的存储 / 运算推导，以及 GPTQ 的分组 / 排序实现；不是所有框架都提供表中全部组合。<a class="ref" href="#r-gptq-code">[29]</a> <a class="ref" href="#r-mxfp8">[7]</a> <a class="ref" href="#r-nvfp4">[8]</a> <a class="ref" href="#r-cutlass">[20]</a></p>
+<p><strong>具体容量例子：</strong>若 W 为 <code>[4096,4096]</code>，沿 K 分组、INT4 payload、FP16 scale、无 zero-point 且维度整除：G=128 时 payload 为 8 MiB、scale 为 0.25 MiB，合计 8.25 MiB；G=32 时 scale 为 1 MiB，合计 9 MiB。这是逻辑张量容量，不含 padding、布局副本和 workspace。仅更换 RTN / GPTQ 而不改变这份格式契约，不会自动改变上述字节数。</p>
+<h3>19.4 什么需要随模型保存，什么只在离线校准中存在？</h3>
+<div class="table-wrap"><table><thead><tr><th>信息</th><th>一般是否部署</th><th>原因与检查点</th></tr></thead><tbody>
+<tr><td>q、group scale、可选 zero-point</td><td>是</td><td>构成数值重建语义；必须核对 shape、axis、dtype</td></tr>
+<tr><td>G、位宽、编码、布局、版本</td><td>是</td><td>放在 metadata / 配置中，让 loader 与 kernel 达成一致</td></tr>
+<tr><td>GPTQ 的 H、逆矩阵因子、阻尼、校准输入</td><td>求解张量通常不部署</td><td>推理只需最终表示；算法配置可单独记录用于复现</td></tr>
+<tr><td>AWQ / SmoothQuant 的 D</td><td>取决于是否完全融合</td><td>若已吸收入模型参数，不必另做在线乘法；未融合则需参数与对应算子</td></tr>
+<tr><td>可学习裁剪、舍入的优化器状态</td><td>通常不部署</td><td>需固化到范围 / q；不用在推理时继续优化</td></tr>
+<tr><td>在线旋转、动态激活规则</td><td>需要执行契约</td><td>保留必要配置 / 参数；显式检查图中的额外算子</td></tr>
+<tr><td>group index / 排序映射</td><td>按导出约定</td><td>可能显式保存，也可能转化为预重排布局，不能盲目丢弃</td></tr>
+</tbody></table></div>
+<p class="caption">导出字段名不统一。本表描述逻辑信息，不指定某一 checkpoint ABI；依据各方法的离线求解和变换机制，具体实现仍以导出器与 kernel 为准。<a class="ref" href="#r-gptq-code">[29]</a> <a class="ref" href="#r-awq-code">[30]</a> <a class="ref" href="#r-smoothquant">[16]</a> <a class="ref" href="#r-omniquant">[21]</a> <a class="ref" href="#r-quarot">[26]</a></p>
+<h3>19.5 量化算法与 GPU 路径之间没有一一对应</h3>
+<p>假设 RTN、GPTQ 与 AWQ 最终都导出完全相同的 W4A16 group 格式，并且变换已融合、布局已统一：GPU 可读取相同类型的 packed 权重，按组加载 scale，在寄存器中解包 / 反量化，再执行 FP16 / BF16 乘加。kernel 通常无需知道这些 q 是通过哪种离线优化得到的。AWQ / GPTQ 质量更好，可能让你采用更低位宽或减少高精度例外，<strong>从而间接改善性能</strong>；不能把质量提升直接写成同格式的固定速度提升。<a class="ref" href="#r-marlin">[11]</a> <a class="ref" href="#r-gptq">[14]</a> <a class="ref" href="#r-awq">[15]</a></p>
+<div class="callout success"><p><strong>排查口诀：</strong>质量问题先看校准、变换、分组和重建；结果不一致先看 q / s / z 与布局语义；没有加速先看实际 kernel、是否回退、是否完整反量化、在线变换和真实请求形状。不要用“某个 PTQ 方法不好”代替对三个层次的分别检查。</p></div>
+</section>
+
+<section class="chapter" id="ptq-combinations"><div class="chapter-head"><span class="number">20</span><h2>能否组合多种方法？可以，但要组合目标与阶段</h2></div>
+<div class="callout"><p><strong>结论：</strong>“分组格式 + 分布变换 + 一个主要重建量化器 + 混合精度分配 + 部署 kernel”通常可以形成互补流程；“先把模型做成 AWQ，再把已有 INT4 码值交给 GPTQ 重量化”则不是默认正确的组合。应从同一份高精度源模型构建受控管线，而不是无计划地反复量化已有低精度模型。</p></div>
+<h3>20.1 组合矩阵：已验证方案与工程推断分开看</h3>
+<div class="table-wrap"><table><thead><tr><th>组合</th><th>判断</th><th>正确的逻辑与边界</th></tr></thead><tbody>
+<tr><td>group-wise + GPTQ / AWQ</td><td><strong>常见、天然兼容</strong></td><td>group-wise 定义网格共享范围，算法在该约束下求解；G、axis 与零点仍须被后端支持。<a class="ref" href="#r-gptq-code">[29]</a> <a class="ref" href="#r-awq-code">[30]</a></td></tr>
+<tr><td>SmoothQuant + W8A8</td><td><strong>原方法的典型路线</strong></td><td>平滑后量化 W / A，并使用匹配的整数 GEMM；静态或动态激活策略要明确。<a class="ref" href="#r-smoothquant">[16]</a></td></tr>
+<tr><td>QuaRot / SpinQuant + GPTQ</td><td><strong>有论文依据</strong></td><td>先确定旋转后的图，再在对应坐标系量化权重；在线旋转和激活量化不能省略。<a class="ref" href="#r-quarot">[26]</a> <a class="ref" href="#r-spinquant">[28]</a></td></tr>
+<tr><td>SmoothQuant + GPTQ 权重求解</td><td><strong>原理可行，需定制验证</strong></td><td>让 GPTQ 接收平滑后的 W′、A′；激活量化误差不由仅权重的 GPTQ 自动解决。不等同于所有框架的开箱即用配方。</td></tr>
+<tr><td>AWQ 缩放搜索 + GPTQ</td><td><strong>可研究，不是默认叠加</strong></td><td>保留等价变换，以 GPTQ 替换最终权重量化步骤；要重算统计、重验 scale / clip 选择，AWQ 原搜索目标可能不再最优。</td></tr>
+<tr><td>AWQ + SmoothQuant</td><td><strong>功能重叠，谨慎</strong></td><td>二者都改变通道幅度但目标不同；应合成 / 重优化变换，而非分别搜索后宣称收益相加。后者也可能破坏前者保护的通道。</td></tr>
+<tr><td>GPTQ + AdaRound / AutoRound / HQQ</td><td><strong>通常先作为替代项比较</strong></td><td>都在选择权重的低比特表示；后一个求解器可能覆盖前一个结果。若用作初始化或联合优化，需明确最终损失与变量。</td></tr>
+<tr><td>OmniQuant + 另一套 clipping / LET</td><td><strong>存在变量冲突</strong></td><td>可以研究初始化或统一优化，但不能在其优化结束后随意重新设阈值 / scale。原始算法不是任意优化器插件的堆叠。<a class="ref" href="#r-omniquant">[21]</a></td></tr>
+<tr><td>一个 PTQ 方法 + 按层混合精度</td><td><strong>工程上可组合</strong></td><td>敏感层保留 FP16 / FP8，其余低比特；同时检查额外转换、算子覆盖和容量预算。</td></tr>
+<tr><td>权重 PTQ + 激活 / KV 量化</td><td><strong>对象不同，可组合</strong></td><td>分别设计 scale、方向与校准，联合评估 attention 与长上下文；误差和速度并不独立相加。</td></tr>
+<tr><td>NF4 / double quantization + 原生 NVFP4</td><td><strong>不能直接替换</strong></td><td>码本、scale 编码与 kernel 不同；压缩 scale 的思想可以重新设计，但不是把 NF4 nibble 当成 E2M1。<a class="ref" href="#r-qlora">[17]</a> <a class="ref" href="#r-nvfp4">[8]</a></td></tr>
+<tr><td>量化 + 结构化稀疏</td><td><strong>需要专门的联合支持</strong></td><td>先定义稀疏结构与量化格式；剪枝改变权重后重新校准 / 重建，不能假定优化器会保留零掩码，也不能将理论加速比直接相乘。</td></tr>
+</tbody></table></div>
+<p class="caption">标为“原理可行 / 可研究 / 工程上可组合”的条目是基于前述数学与格式约束的工程推断，不是已在本文实验验证的精度或性能结论。复现某论文时，先遵循其完整 recipe，而非将名称相同的局部操作视为等价实现。</p>
+<h3>20.2 为什么组合顺序重要？</h3>
+<ul><li><strong>同一坐标轴上的两个对角变换</strong>可以在数学上合成一个 D，但两个独立搜索的最优解未必能组成联合最优解；中间如果已经发生量化，误差也不能靠合并参数消除。</li><li><strong>旋转与对角缩放一般不可交换：</strong><code>RD ≠ DR</code>。先旋转会改变通道与异常值位置，先平滑则改变旋转输入分布，统计与分组必须随实际顺序更新。</li><li><strong>重建应看最终量化网格：</strong>把 FP32 scale 优化完再随意压成 E8M0 / E4M3，可能改变可重建值；需要在目标 scale 编码下重新评估，必要时联合优化。</li><li><strong>已有 INT4 checkpoint 不能恢复高精度源模型：</strong>反量化得到的是 Ŵ，不是 W。再做 PTQ 只能以已有误差为起点；若必须如此，要明确称为重量化 / 格式迁移，并保留累计损失基线。</li><li><strong>LoRA 合并也会改变问题：</strong>若合并 <code>W + ΔW</code>，应对合并后的有效权重重新量化 / 校准；若保留独立 adapter 分支，则要由部署图承担额外计算与兼容性。</li></ul>
+<h3>20.3 配方 A：面向带宽受限推理的 W4A16、G=128</h3>
+<p>这是工程实验配方，G=128 是便于讨论的候选，不是所有模型与 GPU 的最佳值。W4A16 的带宽动机和融合解码执行路径见第 11、17 章及 Marlin 实现。<a class="ref" href="#r-marlin">[11]</a></p>
+<ol><li><strong>先固定合同：</strong>例如 W[N,K] 沿 K 分组、G=128、目标后端支持的 INT4 范围、FP16 scale、明确对称 / 非对称、A 为 FP16 / BF16。先确认真实 kernel 可用。</li><li><strong>从同一高精度模型分出三条实验：</strong>RTN、GPTQ、AWQ；使用相同校准来源、独立评测集和约束。不要把其中一个导出的 INT4 再当另一个的原始输入。</li><li><strong>若需要旋转：</strong>增加一条遵循 QuaRot / SpinQuant 图变换与校准逻辑的实验，并重新确认导出和在线算子支持；若改成 W4A16，标注为适配实验，不复用其原始 W4A4 性能结论。</li><li><strong>统一部署比较：</strong>只有在最终数值格式、G、scale 与布局完全兼容时，才转入同一 kernel；否则明确区分“算法质量比较”和“整套系统比较”。</li><li><strong>验收：</strong>测任务质量、长上下文、峰值显存、TTFT / TPOT、吞吐；若精度不够，尝试更小 G、保留敏感层或更高位宽，而不是首先盲叠第二个求解器。</li></ol>
+<h3>20.4 配方 B：SmoothQuant + W8A8</h3>
+<ol><li>从代表性输入收集通道激活范围，结合权重统计搜索平滑强度，避免固定一个 α 到所有层。</li><li>对可融合位置吸收等价变换，检查共享输入和残差关系；未量化状态先验证与原模型等价。</li><li>在变换后选择后端支持的 W / A 粒度；静态激活需重新校准，动态 per-token 则保存在线统计与量化规则。</li><li>导出整数权重与尺度，在兼容 kernel 中执行 INT8 乘加 / INT32 累加及正确缩放，检查是否回退到浮点路径。</li><li>以相同输出语义对照高精度参考；若自定义加入 GPTQ，只把它当作权重求解器的改动，并单独测量联合 W / A 误差。</li></ol>
+<p class="caption">前四步概括 SmoothQuant 的工程落地逻辑；不同实现提供的量化粒度和算子融合不同。最后一步的 GPTQ 扩展是可验证的工程设计，不是本文声称复现过的标准配置。<a class="ref" href="#r-smoothquant">[16]</a></p>
+<h3>20.5 配方 C：细粒度 FP8 或原生 NVFP4</h3>
+<p>先选真实 GPU、库和操作数格式，再按其 block scaling 契约准备 payload 与 scale。例如本文第 13 章介绍的 NVFP4 路径涉及 E2M1 数据与块级 / 更高层尺度，不能直接套用任意 INT4 G=128 checkpoint。可以研究适配的裁剪、平滑、旋转或重建目标，但量化器必须模拟目标浮点码点、饱和规则和 scale 精度。<strong>GPTQ / AWQ 是算法思路，不是让 INT4 文件自动变为硬件 FP4 的格式转换器。</strong><a class="ref" href="#r-nvfp4">[8]</a> <a class="ref" href="#r-mxfp8">[7]</a> <a class="ref" href="#r-cublas">[5]</a> <a class="ref" href="#r-cutlass">[20]</a></p>
+<h3>20.6 一份不依赖特定库的组合伪代码</h3>
+<div class="code-head"><span>流程说明 · 抽象伪代码，不是可直接执行的 Python API</span><button class="copy" data-copy="ptq-pipeline-code" type="button">复制代码</button></div>
+<pre><code id="ptq-pipeline-code">contract = choose_backend_contract(
+    weight_format="INT4", activation_format="FP16",
+    group_axis="K", group_size=128,
+    scale_dtype="FP16", zero_point="backend-defined"
+)
+source_model = load_high_precision_model()
+calibration_inputs, held_out_inputs = prepare_disjoint_inputs()
+record_high_precision_baseline(source_model, held_out_inputs)
+
+candidate = clone_model(source_model)
+candidate = apply_optional_equivalent_transform(candidate)
+assert_unquantized_graph_equivalent(source_model, candidate)
+reference_model = clone_model(candidate)
+
+for block in candidate.execution_order():
+    inputs = capture_inputs_from_current_prefix(candidate, block, calibration_inputs)
+    teacher_targets = define_coordinate_aligned_targets(reference_model, block, inputs)
+    statistics = collect_statistics_in_current_coordinates(block, inputs)
+    representation = fit_one_compatible_quantization_recipe(
+        block, inputs, teacher_targets, statistics, contract
+    )
+    encoded = finalize_real_payload_and_scale_encoding(representation, contract)
+    install_quantized_block(candidate, block, encoded)
+
+candidate = finalize_supported_activation_and_kv_quantizers(candidate)
+artifact = export_graph_metadata_payload_and_scales(candidate, contract)
+engine = repack_and_load_with_verified_kernel(artifact, contract)
+compare_packed_kernel_to_same_quantized_reference(engine, candidate)
+evaluate_quality_and_profile_end_to_end(engine, held_out_inputs)</code></pre>
+<p class="code-note">本例展示一种顺序 block 处理方式；AWQ、GPTQ、OmniQuant 等应调用各自完整、兼容的 recipe，而非机械共享同一内部循环。若采用量化前缀输入或联合 W / A 优化，teacher 构造、静态激活重校准和迭代次数必须随目标定义调整；伪代码未隐藏这些选择为某个真实库的默认行为。</p>
+<h3>20.7 用消融回答“组合有没有价值”</h3>
+<div class="table-wrap"><table><thead><tr><th>对照实验</th><th>固定条件</th><th>回答的问题</th></tr></thead><tbody>
+<tr><td>RTN vs GPTQ vs AWQ</td><td>模型、数据、W / A 格式、G、可兼容的 kernel</td><td>离线算法本身能改善多少质量？</td></tr>
+<tr><td>GPTQ vs 变换 + GPTQ</td><td>量化约束与评测；额外记录在线变换</td><td>分布变换的净收益与运行代价是什么？</td></tr>
+<tr><td>G=128 vs G=64 / 32</td><td>同一算法与目标格式</td><td>更多 scale 换来的质量改善是否值得？</td></tr>
+<tr><td>固定 scale 精度 vs 压缩 scale</td><td>权重码点、分组和后端可用性</td><td>元数据压缩是否引入不可接受的误差或开销？</td></tr>
+<tr><td>仅权重 vs 权重 + 激活 / KV</td><td>相同权重产物和请求分布</td><td>新增误差来自哪里，容量与速度有何变化？</td></tr>
+</tbody></table></div>
+<p>每个实验至少记录：校准来源与长度分布、随机种子、方法 / 导出器版本、位宽与分组、scale / zero dtype、任务质量、PPL（若适用）、峰值内存、实际 kernel、prefill / decode 延迟，以及<strong>离线量化耗时</strong>。不要把校准数据当独立评测集，不要用单层 MSE 代替业务质量，也不要声称两种方法的提升可简单相加。</p>
+<div class="callout success"><p><strong>最实用的选择原则：</strong>先找满足质量要求且后端真正加速的最简单方案；只有消融证明有额外收益时才加入第二种方法。能组合，意味着数学、目标函数、导出格式与运行图都能对齐，而不只是两个库都接受一个模型对象。</p></div>
+</section>
+
+<section class="chapter" id="faq"><div class="chapter-head"><span class="number">21</span><h2>常见误解与核查清单</h2></div>
+<details open><summary>是不是每个 INT4 元素旁边都保存一个 FP16 scale？</summary><p>通常不是；group-wise 用一组共享一个 scale。若每个元素各自保存高精度 scale，参数开销会大幅上升，也失去常见细粒度格式的压缩优势。物理布局可以分开或交错，不能仅凭“共享”判断地址。</p></details>
+<details open><summary>group 越小一定越准确、越快吗？</summary><p>小组可降低局部范围差异，却增加尺度数量、存储、索引与缩放工作；scale 自身精度也会影响结果。正确目标是质量与吞吐 / 容量之间的约束优化，而不是单独最小化 G。</p></details>
+<details open><summary>为什么相同的 4-bit 权重，换框架结果就不对？</summary><p>检查 signed / unsigned、nibble 顺序、zero-point 约定、group axis、转置、scale inverse、重排以及是否有 group index。文件读成功只能证明字节可读，不能证明量化语义一致。</p></details>
+<details open><summary>Scale 最后统一乘一次不就行了？</summary><p>只有对当前输出的整条 K 归约而言尺度乘积不变，才能直接提出求和。如果 scale 沿 K 分组变化，需要组级缩放、先恢复数值或原生 block-scaled 计算，不能把差异丢掉。</p></details>
+<details open><summary>反量化是不是一定恢复整个 FP16 权重矩阵到显存？</summary><p>不是。性能内核可以只在寄存器 / 片段层面恢复正在使用的数据并立即计算，或者直接执行原生块缩放指令。完整展开通常只是一个简单参考路径。<a class="ref" href="#r-marlin">[11]</a> <a class="ref" href="#r-cublas">[5]</a></p></details>
+<details open><summary>FP4、INT4、NF4 能不能共用同一 nibble 解码？</summary><p>位宽相同，数值集合不同。补码、E2M1 浮点和非均匀 codebook 需要不同解码；后续 scale 不能把错误的解码集合自动纠正。<a class="ref" href="#r-int4">[3]</a> <a class="ref" href="#r-nvfp4">[8]</a> <a class="ref" href="#r-qlora">[17]</a></p></details>
+<details open><summary>量化后出现很多 0，会自动获得稀疏加速吗？</summary><p>不会。量化负责减少数值精度和存储位宽；稀疏加速要求特定结构、压缩表示与稀疏 kernel。可以设计组合方案，但不能把两个标签的理论收益直接相乘。相关机制可另读 <a href="NVIDIA_Sparse_Inference.html">NVIDIA 稀疏推理文档</a>。</p></details>
+<details open><summary>用了 GPTQ / AWQ，是否就不需要选择 group size？</summary><p>仍然需要。方法负责优化量化表示，G、axis 和 scale dtype 决定表示的约束与部署成本。两者的关系见 <a href="#ptq-granularity">第 19 章</a>。</p></details>
+<details open><summary>PTQ 使用梯度是不是就变成 QAT？AWQ 后再跑 GPTQ 一定更好吗？</summary><p>不一定。局部校准可学习量化相关参数；多种重建方法也可能覆盖彼此的结果。应区分分布变换、量化求解与格式打包，再设计并验证组合，详见 <a href="#ptq-methods">第 18 章</a>和<a href="#ptq-combinations">第 20 章</a>。</p></details>
+<h3>部署前的六项核查</h3><ul class="checklist"><li>精确记录 q 的格式、范围、rounding、scale 方向和 zero-point 语义。</li><li>同时验证逻辑 group axis 与物理 payload / scale 布局。</li><li>对奇数长度、非整组尾部、全零组、异常值和 scale 溢出建立测试。</li><li>对比相同量化权重的参考计算，再单独评估与原模型的质量差异。</li><li>确认实际 kernel、乘法类型、累加方式、是否完整展开及是否回退。</li><li>分别报告文件大小、常驻与峰值显存、内核时间和端到端性能。</li></ul>
+</section>
+
+<section class="chapter" id="references"><div class="chapter-head"><span class="number">22</span><h2>原始论文与官方资料</h2></div><p>论文用于量化方法与具体系统设计；官方 API / ISA 文档用于编码、布局和执行约束。在线文档会更新，复现时应固定版本或提交。本文代码、数值例子和计算器为教学组织，不是引用来源的性能数据；“原理可行”的方法组合是工程推断，与论文已验证配方分别标注。</p>
+<ol class="sources">
+<li id="r-onnx-q"><a href="https://onnx.ai/onnx/operators/onnx__QuantizeLinear.html" target="_blank" rel="noopener noreferrer">ONNX · QuantizeLinear</a><small>量化公式、饱和、scale / zero-point、axis 与 block-size 语义。</small></li>
+<li id="r-onnx-dq"><a href="https://onnx.ai/onnx/operators/onnx__DequantizeLinear.html" target="_blank" rel="noopener noreferrer">ONNX · DequantizeLinear</a><small>反量化与参数广播语义。</small></li>
+<li id="r-int4"><a href="https://onnx.ai/onnx/technical/int4.html" target="_blank" rel="noopener noreferrer">ONNX · 4-bit Integer Types</a><small>INT4 / UINT4 数值范围、补码与低 / 高 nibble 存放顺序。</small></li>
+<li id="r-trt"><a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/quantized-types-schemes.html" target="_blank" rel="noopener noreferrer">NVIDIA TensorRT · Quantization Schemes</a><small>具体部署栈中的量化方式与支持边界；不要将一般数学格式等同于后端全支持。</small></li>
+<li id="r-cublas"><a href="https://docs.nvidia.com/cuda/cublas/index.html" target="_blank" rel="noopener noreferrer">NVIDIA cuBLAS / cuBLASLt · Documentation</a><small>查找 narrow precision、block scaling、scale mode 和 matmul descriptor。</small></li>
+<li id="r-ptx"><a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html" target="_blank" rel="noopener noreferrer">NVIDIA PTX ISA</a><small>MMA 输入 / 累加类型、block_scale 与各指令的目标架构限制。</small></li>
+<li id="r-mxfp8"><a href="https://docs.nvidia.com/deeplearning/transformer-engine/features/low_precision_training/mxfp8/mxfp8.html" target="_blank" rel="noopener noreferrer">NVIDIA Transformer Engine · MXFP8</a><small>32 元素块、E8M0、方向相关量化与实现约束。</small></li>
+<li id="r-nvfp4"><a href="https://docs.nvidia.com/deeplearning/transformer-engine/features/low_precision_training/nvfp4/nvfp4.html" target="_blank" rel="noopener noreferrer">NVIDIA Transformer Engine · NVFP4</a><small>E2M1、每块 E4M3 scale 与 tensor 级 FP32 scale；不同 recipe 变体。</small></li>
+<li id="r-scale-layout"><a href="https://nvidia.github.io/cudnn-frontend/mxfp8-scale-factor-128x4-layout/" target="_blank" rel="noopener noreferrer">NVIDIA cuDNN · The 128×4 Tiled Layout for Block Scaling Factors</a><small>特定 Blackwell cuDNN 路径的 scale swizzle、padding 和逻辑 / 物理下标映射。</small></li>
+<li id="r-triton"><a href="https://triton-lang.org/main/getting-started/tutorials/10-block-scaled-matmul.html" target="_blank" rel="noopener noreferrer">Triton · Block Scaled Matrix Multiplication</a><small>MXFP8 / MXFP4 / NVFP4 的内核示例与设备约束。</small></li>
+<li id="r-marlin"><a href="https://github.com/IST-DASLab/marlin" target="_blank" rel="noopener noreferrer">Marlin · FP16×INT4 Matmul Implementation</a><small>原作者实现：融合解量化、weight / scale 重排与 Tensor Core 调度。</small></li>
+<li id="r-deepseek"><a href="https://arxiv.org/html/2412.19437v2" target="_blank" rel="noopener noreferrer">DeepSeek-V3 Technical Report</a><small>2024 / 2025 · 具体 FP8 训练系统中的细粒度 tile / block 量化与累加组织。</small></li>
+<li id="r-safetensors"><a href="https://github.com/huggingface/safetensors" target="_blank" rel="noopener noreferrer">Hugging Face · Safetensors Format</a><small>tensor 容器、shape / dtype / data offsets 与 metadata。</small></li>
+<li id="r-gptq"><a href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener noreferrer">GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</a><small>Frantar et al., 2022 · 权重后训练量化与误差控制。</small></li>
+<li id="r-awq"><a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener noreferrer">AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration</a><small>Lin et al., 2023 · 激活感知权重量化与部署。</small></li>
+<li id="r-smoothquant"><a href="https://arxiv.org/abs/2211.10438" target="_blank" rel="noopener noreferrer">SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models</a><small>Xiao et al., 2022 · 激活 / 权重分布变换和 W8A8。</small></li>
+<li id="r-qlora"><a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener noreferrer">QLoRA: Efficient Finetuning of Quantized LLMs</a><small>Dettmers et al., 2023 · NF4、double quantization；不应混同于原生 FP4 硬件格式。</small></li>
+<li id="r-torchao"><a href="https://docs.pytorch.org/ao/stable/api_reference/generated/torchao.quantization.Int4WeightOnlyConfig.html" target="_blank" rel="noopener noreferrer">PyTorch TorchAO · Int4WeightOnlyConfig</a><small>weight-only INT4 的配置与实现入口；以安装版本检查 group size 和 backend。</small></li>
+<li id="r-onnx-fp4"><a href="https://onnx.ai/onnx/technical/float4.html" target="_blank" rel="noopener noreferrer">ONNX · Float Stored in 4 Bits</a><small>低位宽浮点编码与整数编码的区别。</small></li>
+<li id="r-cutlass"><a href="https://docs.nvidia.com/cutlass/latest/media/docs/cpp/blackwell_functionality.html" target="_blank" rel="noopener noreferrer">NVIDIA CUTLASS · Blackwell Functionality</a><small>SM、block-scaled GEMM、操作数与布局组合；具体能力以库版本为准。</small></li>
+<li id="r-omniquant"><a href="https://arxiv.org/abs/2308.13137" target="_blank" rel="noopener noreferrer">OmniQuant: Omnidirectionally Calibrated Quantization for Large Language Models</a><small>Shao et al., 2023 · LWC、LET 与可微 block-wise 误差重建；局部量化参数优化不等于重新训练全部权重。</small></li>
+<li id="r-adaround"><a href="https://arxiv.org/abs/2004.10568" target="_blank" rel="noopener noreferrer">Up or Down? Adaptive Rounding for Post-Training Quantization</a><small>Nagel et al., 2020 · AdaRound：以重建目标选择舍入方向，原始工作主要面向视觉网络。</small></li>
+<li id="r-brecq"><a href="https://arxiv.org/abs/2102.05426" target="_blank" rel="noopener noreferrer">BRECQ: Pushing the Limit of Post-Training Quantization by Block Reconstruction</a><small>Li et al., 2021 · 网络 block 级重建；结构 block 不等于权重量化 group。</small></li>
+<li id="r-autoround"><a href="https://aclanthology.org/2024.findings-emnlp.662/" target="_blank" rel="noopener noreferrer">Optimize Weight Rounding via Signed Gradient Descent for the Quantization of LLMs</a><small>Cheng et al., Findings of EMNLP 2024 · SignRound / AutoRound 路线：以符号梯度优化舍入与裁剪。</small></li>
+<li id="r-hqq"><a href="https://dropbox.github.io/hqq_blog/" target="_blank" rel="noopener noreferrer">Half-Quadratic Quantization of Large Machine Learning Models</a><small>Badri &amp; Shaji, 2023 · 作者技术说明：无激活校准的权重重建、半二次分裂、scale / zero 优化。</small></li>
+<li id="r-quarot"><a href="https://arxiv.org/abs/2404.00456" target="_blank" rel="noopener noreferrer">QuaRot: Outlier-Free 4-Bit Inference in Rotated LLMs</a><small>Ashkboos et al., 2024 · 旋转 / Hadamard 分散异常值、与 GPTQ 配合、离线融合和在线变换边界。</small></li>
+<li id="r-quarot-code"><a href="https://github.com/spcl/QuaRot/tree/main/fake_quant" target="_blank" rel="noopener noreferrer">QuaRot · Official Fake-Quantization Experiments</a><small>原作者实现；旋转、GPTQ 校准、W / A / K / V 位宽及分组配置。假量化实验不自动等于部署 kernel 性能。</small></li>
+<li id="r-spinquant"><a href="https://arxiv.org/abs/2405.16406" target="_blank" rel="noopener noreferrer">SpinQuant: LLM Quantization with Learned Rotations</a><small>Liu et al., 2024，修订版 2025 · 学习正交旋转，以及与 GPTQ 的配合和消融。</small></li>
+<li id="r-gptq-code"><a href="https://github.com/IST-DASLab/gptq" target="_blank" rel="noopener noreferrer">GPTQ · Official Implementation</a><small>原作者实现；groupsize、act-order、static-groups、true-sequential 与求解实现，应固定提交复现。</small></li>
+<li id="r-awq-code"><a href="https://github.com/mit-han-lab/llm-awq" target="_blank" rel="noopener noreferrer">AWQ · Official Implementation</a><small>原作者实现；缩放 / 裁剪搜索、q_group_size、权重量化与部署。</small></li>
+<li id="r-autoround-code"><a href="https://github.com/intel/auto-round" target="_blank" rel="noopener noreferrer">Intel AutoRound · Official Implementation</a><small>工具的算法配置与导出后端入口；版本演进的功能不能不加区分地归入早期舍入论文。</small></li>
+</ol><div class="callout"><p><strong>建议先读：</strong>第 06、07、14 节把存储与计算连起来，再对照第 10–13 节选择目标 kernel。写实现时，用第 15 节的独立数值参考和第 18 节清单检查边界。</p></div><p>相关主题：<a href="NVIDIA_Sparse_Inference.html">NVIDIA 稀疏运算与推理加速</a>、<a href="LLM_Operators.html">大模型算子</a>、<a href="PagedAttention.html">KV Cache / PagedAttention</a>。</p></section>
+<footer>LLM KNOWLEDGE · FINE-GRAINED QUANTIZATION<br>单文件离线阅读 · 内置打印样式 · 无外部字体、脚本或图表库</footer>
+</main></div>
+<script>
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  const themeButton = document.getElementById('theme-toggle');
+  const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('fine-quant-theme'); } catch {}
+  const applyTheme = theme => {
+    root.dataset.theme = theme;
+    themeButton.textContent = theme === 'dark' ? '浅色阅读' : '深色阅读';
+    themeButton.setAttribute('aria-pressed', String(theme === 'dark'));
+  };
+  applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : systemTheme.matches ? 'dark' : 'light');
+  themeButton.addEventListener('click', () => {
+    savedTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(savedTheme);
+    try { localStorage.setItem('fine-quant-theme', savedTheme); } catch {}
+  });
+  systemTheme.addEventListener('change', event => { if (!savedTheme) applyTheme(event.matches ? 'dark' : 'light'); });
+  document.getElementById('print-button').addEventListener('click', () => window.print());
+  const sidebar = document.getElementById('sidebar');
+  const navToggle = document.getElementById('nav-toggle');
+  const mobileQuery = window.matchMedia('(max-width: 900px)');
+  if (mobileQuery.matches) {
+    sidebar.classList.add('collapsed');
+    navToggle.setAttribute('aria-expanded', 'false');
+  }
+  navToggle.addEventListener('click', () => {
+    navToggle.setAttribute('aria-expanded', String(!sidebar.classList.toggle('collapsed')));
+  });
+  const links = Array.from(document.querySelectorAll('#toc a'));
+  document.getElementById('nav-search').addEventListener('input', event => {
+    const query = event.target.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    links.forEach(link => {
+      link.hidden = !(link.textContent + ' ' + link.dataset.keywords).toLocaleLowerCase().includes(query);
+      if (!link.hidden) matches += 1;
+    });
+    document.getElementById('search-empty').hidden = matches !== 0;
+  });
+  links.forEach(link => link.addEventListener('click', () => {
+    if (mobileQuery.matches) {
+      sidebar.classList.add('collapsed');
+      navToggle.setAttribute('aria-expanded', 'false');
+    }
+  }));
+  const chapters = links.map(link => document.querySelector(link.getAttribute('href')));
+  const progress = document.getElementById('progress-bar');
+  let scheduled = false;
+  const updateReading = () => {
+    const distance = root.scrollHeight - window.innerHeight;
+    progress.style.width = (distance > 0 ? Math.max(0, Math.min(100, window.scrollY / distance * 100)) : 100) + '%';
+    let active = 0;
+    chapters.forEach((chapter, index) => { if (chapter.getBoundingClientRect().top <= 145) active = index; });
+    links.forEach((link, index) => {
+      if (index === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    scheduled = false;
+  };
+  const scheduleReading = () => {
+    if (!scheduled) {
+      scheduled = true;
+      window.requestAnimationFrame(updateReading);
+    }
+  };
+  window.addEventListener('scroll', scheduleReading, {passive:true});
+  window.addEventListener('resize', scheduleReading);
+  updateReading();
+
+  const roundEven = value => {
+    const lower = Math.floor(value);
+    const fraction = value - lower;
+    if (fraction < 0.5) return lower;
+    if (fraction > 0.5) return lower + 1;
+    return lower % 2 === 0 ? lower : lower + 1;
+  };
+  const groupSelect = document.getElementById('group-size');
+  const outlierInput = document.getElementById('outlier-size');
+  const updateGroups = () => {
+    const values = [0.1,0.2,-0.3,0.4,-0.1,0.35,-0.2,0.15,1,-0.8,0.6,1.2,-0.5,0.4,4.2,-outlierInput.valueAsNumber];
+    const groupSize = Number(groupSelect.value);
+    const container = document.getElementById('group-strips');
+    container.replaceChildren();
+    let squaredError = 0;
+    let zeroCount = 0;
+    for (let start = 0; start < values.length; start += groupSize) {
+      const group = values.slice(start, start + groupSize);
+      const maximum = Math.max(...group.map(Math.abs));
+      const scale = maximum === 0 ? 1 : maximum / 7;
+      const codes = group.map(value => Math.max(-7, Math.min(7, roundEven(value / scale))));
+      codes.forEach((code, index) => {
+        squaredError += (group[index] - code * scale) ** 2;
+        if (code === 0) zeroCount += 1;
+      });
+      const strip = document.createElement('div');
+      strip.className = 'group-strip';
+      const heading = document.createElement('strong');
+      heading.textContent = `元素 ${start}…${start + groupSize - 1} · scale = ${scale.toFixed(5)}`;
+      const source = document.createElement('code');
+      source.textContent = '原值 [' + group.join(', ') + ']';
+      const result = document.createElement('code');
+      result.textContent = '整数码 [' + codes.join(', ') + ']';
+      strip.append(heading, source, document.createElement('br'), result);
+      container.append(strip);
+    }
+    document.getElementById('outlier-value').textContent = '−' + outlierInput.valueAsNumber.toFixed(1);
+    document.getElementById('group-mse').textContent = (squaredError / values.length).toFixed(6);
+    document.getElementById('group-zero').textContent = `${zeroCount} / 16`;
+    document.getElementById('group-scale-count').textContent = String(values.length / groupSize);
+  };
+  groupSelect.addEventListener('change', updateGroups);
+  outlierInput.addEventListener('input', updateGroups);
+  document.getElementById('group-reset').addEventListener('click', () => {
+    groupSelect.value = '4';
+    outlierInput.value = '6';
+    updateGroups();
+  });
+  updateGroups();
+
+  const firstInput = document.getElementById('nibble-first');
+  const secondInput = document.getElementById('nibble-second');
+  const updatePacking = () => {
+    const inputs = [firstInput, secondInput];
+    const valid = inputs.every(input => input.value.trim() !== '' && input.validity.valid && Number.isInteger(input.valueAsNumber));
+    document.getElementById('pack-error').hidden = valid;
+    document.getElementById('pack-result').hidden = !valid;
+    if (!valid) return;
+    const first = firstInput.valueAsNumber;
+    const second = secondInput.valueAsNumber;
+    const packed = (first & 15) | ((second & 15) << 4);
+    const decode = nibble => nibble < 8 ? nibble : nibble - 16;
+    document.getElementById('pack-hex').textContent = '0x' + packed.toString(16).toUpperCase().padStart(2, '0');
+    document.getElementById('pack-decimal').textContent = String(packed);
+    document.getElementById('pack-roundtrip').textContent = `${decode(packed & 15)}, ${decode(packed >> 4)}`;
+    const bitString = packed.toString(2).padStart(8, '0');
+    document.querySelectorAll('#pack-bits .bit').forEach((bit, index) => { bit.textContent = bitString[index]; });
+  };
+  [firstInput, secondInput].forEach(input => input.addEventListener('input', updatePacking));
+  document.getElementById('pack-reset').addEventListener('click', () => {
+    firstInput.value = '-7';
+    secondInput.value = '-3';
+    updatePacking();
+  });
+  updatePacking();
+
+  const storageInputs = ['storage-group','storage-scale','storage-zero'].map(identifier => document.getElementById(identifier));
+  const updateStorage = () => {
+    const [groupSize, scaleBits, zeroBits] = storageInputs.map(input => Number(input.value));
+    const elements = 4096 * 4096;
+    const payloadBytes = elements / 2;
+    const scaleBytes = elements / groupSize * scaleBits / 8;
+    const zeroBytes = elements / groupSize * zeroBits / 8;
+    const totalBytes = payloadBytes + scaleBytes + zeroBytes;
+    const mebibyte = 1024 ** 2;
+    document.getElementById('storage-total').textContent = (totalBytes / mebibyte).toFixed(2) + ' MiB';
+    document.getElementById('storage-bits').textContent = (totalBytes * 8 / elements).toFixed(3) + ' bit';
+    document.getElementById('storage-ratio').textContent = (elements * 2 / totalBytes).toFixed(2) + '×';
+    document.getElementById('storage-breakdown').textContent = `Payload ${(payloadBytes / mebibyte).toFixed(2)} MiB；scale ${(scaleBytes / mebibyte).toFixed(2)} MiB；zero-point ${(zeroBytes / mebibyte).toFixed(2)} MiB。未计文件头、布局 padding、workspace 或其他模型张量。`;
+  };
+  storageInputs.forEach(input => input.addEventListener('change', updateStorage));
+  updateStorage();
+
+  document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = '已复制';
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent = '已选中，请手动复制';
+    }
+    window.setTimeout(() => { button.textContent = '复制代码'; }, 2500);
+  }));
+  let printDetails = [];
+  window.addEventListener('beforeprint', () => {
+    printDetails = Array.from(document.querySelectorAll('details')).map(element => ({element,open:element.open}));
+    printDetails.forEach(item => { item.element.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    printDetails.forEach(item => { item.element.open = item.open; });
+    scheduleReading();
+  });
+})();
+</script>
+</body>
+</html>

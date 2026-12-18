@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EchoWM 论文总结报告</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #0f3460;
+    --highlight-bg: #f0f4ff;
+    --highlight-border: #4a7dff;
+    --text: #222;
+    --text-light: #555;
+    --border: #e0e0e0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    line-height: 1.8;
+    background: #fafafa;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Cover */
+  .cover {
+    text-align: center;
+    padding: 80px 20px 60px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: white;
+    border-radius: 12px;
+    margin-bottom: 40px;
+  }
+  .cover h1 {
+    font-size: 2.2em;
+    margin-bottom: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .cover .subtitle {
+    font-size: 1em;
+    color: #aab;
+    margin-bottom: 30px;
+  }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 8px 24px;
+    font-size: 0.95em;
+    color: #dde;
+  }
+
+  /* Sections */
+  .section {
+    background: white;
+    border-radius: 10px;
+    padding: 36px 40px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 1.5em;
+    color: var(--primary);
+    margin-bottom: 6px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--highlight-border);
+  }
+  h3 {
+    font-size: 1.15em;
+    color: var(--accent);
+    margin: 20px 0 10px;
+  }
+  h4.sub {
+    font-size: 1em;
+    color: var(--accent);
+    margin: 16px 0 6px;
+  }
+  p { margin: 12px 0; text-align: justify; }
+  code {
+    background: #f2f4f8;
+    border: 1px solid #e3e7ef;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.88em;
+    color: #0f3460;
+  }
+
+  /* Highlight box */
+  .highlight {
+    background: var(--highlight-bg);
+    border-left: 4px solid var(--highlight-border);
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+  }
+  .highlight strong { color: var(--accent); }
+
+  .highlight.limits {
+    background: #fff8ec;
+    border-left-color: #d99a2b;
+  }
+  .highlight.limits strong { color: #9a6510; }
+
+  /* Formula */
+  .formula {
+    background: #f7f9fc;
+    border: 1px dashed #c9d4e8;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    text-align: center;
+    font-family: "SF Mono", Consolas, Monaco, monospace;
+    font-size: 0.95em;
+    color: var(--accent);
+    overflow-x: auto;
+  }
+  .formula .note {
+    display: block;
+    font-family: -apple-system, "Noto Sans SC", sans-serif;
+    font-size: 0.85em;
+    color: #777;
+    margin-top: 8px;
+  }
+
+  /* Lists */
+  ul { padding-left: 24px; margin: 10px 0; }
+  ol { padding-left: 24px; margin: 10px 0; }
+  li { margin: 6px 0; }
+
+  /* Figures */
+  .figure {
+    text-align: center;
+    margin: 24px 0;
+    padding: 16px;
+    background: #fafafa;
+    border-radius: 8px;
+    border: 1px solid #eee;
+  }
+  .figure img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+  .figure .caption {
+    font-size: 0.88em;
+    color: #666;
+    margin-top: 10px;
+    font-style: italic;
+  }
+
+  /* Innovation cards */
+  .innovations {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .card {
+    background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%);
+    border: 1px solid #d8e0f0;
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .card .num {
+    display: inline-block;
+    background: var(--highlight-border);
+    color: white;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-size: 0.85em;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .card h4 {
+    display: inline;
+    color: var(--accent);
+    font-size: 1.05em;
+  }
+  .card p { margin-top: 8px; font-size: 0.95em; }
+
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.92em;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+    vertical-align: top;
+  }
+  th {
+    background: var(--primary);
+    color: white;
+    font-weight: 600;
+  }
+  tr:hover { background: #f8f9ff; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.ours { background: #f0f4ff; }
+  tr.ours td { font-weight: 600; }
+  tr.group td {
+    background: #eef2fb;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .best { color: #0f3460; font-weight: 700; }
+  .second { text-decoration: underline; }
+  .table-wrap { overflow-x: auto; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    color: #999;
+    font-size: 0.85em;
+    padding: 30px 0;
+    border-top: 1px solid #eee;
+    margin-top: 20px;
+  }
+
+  .footer a { color: var(--accent); text-decoration: none; border-bottom: 1px dotted #bbb; }
+  .footer a:hover { border-bottom-style: solid; }
+
+  @media (max-width: 640px) {
+    .section { padding: 24px 20px; }
+    .cover h1 { font-size: 1.6em; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="cover">
+  <h1>EchoWM：开放且可进入的全模态世界模型</h1>
+  <p class="subtitle">EchoWM: Open and Enterable Omnimodal World Models</p>
+  <p class="subtitle">HKUST · PKU · 京东探索研究院（Joy Future Academy）· HKU · THU · USTC · FDU · 北航 · Stanford</p>
+  <span class="badge">arXiv:2608.23189v1 [cs.CV] · 2026 年 8 月 24 日 · 42 页</span>
+</div>
+
+<div class="section">
+  <h2>一、论文概述</h2>
+
+  <p>EchoWM 提出「<strong>可进入的全模态世界</strong>」（enterable omnimodal world）这一设定：用户不再只是写 prompt 被动观看，而是通过连续导航持续进入并影响一个生成出来的环境，同时得到 720p 视频、环境音、背景音乐与语音的同步输出。</p>
+
+  <p>论文的核心切入点是把交互组织在<strong>相机意图</strong>（camera intent）上，而不是设备动作上。第一人称场景里，这个意图直接就是观察者的自我运动；第三人称场景里，同一条轨迹被模型解读为「角色位移 + 相机跟随 + 场景演化」的协同结果，而这个耦合关系是从数据里学出来的，不靠显式的相机绑定装置（camera rig）。因此一套接口就同时覆盖了两种视角，不需要为每种视角写专门的控制器。</p>
+
+  <div class="highlight">
+    <p><strong>要解决的三个错配。</strong>要在统一接口下实现这样一个世界，论文识别出三组彼此耦合的几何与分布错配，并分别给出对策：</p>
+    <ul>
+      <li><strong>架构（统一视角语义与尺度）</strong>：异质视频源在度量尺度与控制语义上根本不同，天真的归一化会抹掉位移幅度或破坏控制一致性。做法是把离散指令与连续位姿都映射到<strong>共享的相对 6-DoF 轨迹</strong>，配一个固定的数据集级度量尺度，并用<strong>相对 UCPE</strong> 把成对相机几何编码进注意力。</li>
+      <li><strong>数据（弥合音视频丰富度与控制精度）</strong>：真实视频声学丰富但运动脏乱，仿真几何精确但语义单薄。做法是构建一个四源互补的世界数据引擎，并整理成 AV-rich、control-clean、balanced high-quality 三套混合数据。</li>
+      <li><strong>训练（解耦多模态质量与控制响应）</strong>：把音视频合成与精确控制放在一起训练会引发严重的分布冲突。做法是四阶段渐进课程：AV-CPT → Action-SFT → Joint-FT → 自回归后训练。</li>
+    </ul>
+  </div>
+
+  <div class="figure">
+    <img src="wm_figures/fig1_overview.png" alt="EchoWM 能力总览">
+    <div class="caption">图 1：EchoWM 把音视频生成变成一个可进入的世界。给定一张参考观测、一段结构化世界描述、一串表示为相对 6-DoF 轨迹的用户控制序列，同一个模型支持第一/第三人称交互、同步环境音与语音、以及多轮续写。</div>
+  </div>
+
+  <h3>1.1 与代表性模型的能力对照</h3>
+
+  <p>论文用表 1 说明 EchoWM 的定位：不是「又一个可控视频生成器」，而是同时具备高分辨率视频、双视角参与、连续轨迹与离散键盘两种控制入口、以及环境音/背景音乐/语音三类音频反馈的系统。表中「✓」表示论文显式报告了原生支持，「–」表示未报告该能力。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th rowspan="2">模型</th>
+          <th>输出</th>
+          <th colspan="3">参与方式</th>
+          <th colspan="3">音频反馈</th>
+        </tr>
+        <tr>
+          <th>高分辨率视频</th>
+          <th>第一+第三人称</th>
+          <th>连续轨迹</th>
+          <th>离散键盘</th>
+          <th>环境音</th>
+          <th>背景音乐</th>
+          <th>语音</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="8">交互式世界模型</td></tr>
+        <tr><td>LingBot-World</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>DreamX-World 1.0</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>SANA-WM</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>Matrix-Game 3.0</td><td>✓</td><td>✓</td><td>–</td><td>✓</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>Matrix-Game 3.5</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>Genie 3</td><td>✓</td><td>✓</td><td>–</td><td>✓</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>Happy Oyster</td><td>✓</td><td>✓</td><td>–</td><td>✓</td><td>✓</td><td>✓</td><td>–</td></tr>
+        <tr class="group"><td colspan="8">生成式与全模态模型</td></tr>
+        <tr><td>HunyuanVideo 1.5</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td>LTX-2.3</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Cosmos 3</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>✓</td><td>–</td><td>–</td></tr>
+        <tr class="ours"><td>EchoWM</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>1.2 四项主要贡献</h3>
+
+  <div class="innovations">
+    <div class="card">
+      <span class="num">1</span><h4>可进入的全模态世界建模</h4>
+      <p>把连续用户导航与视频、环境音、语音的原生联合生成组合成一个新的生成媒体设定。这个设定同时支持第一与第三人称交互，并通过同步的多轮续写超越单次 rollout。</p>
+    </div>
+    <div class="card">
+      <span class="num">2</span><h4>统一相机意图接口</h4>
+      <p>把异质的离散指令与连续相机位姿都表示为共享的相对 6-DoF 轨迹。数据集级度量校准与相对 UCPE 提供跨源一致的几何条件；学到的观察者–主体关系让同一接口既能驱动第一人称观察者运动，也能驱动第三人称的相机–角色协同演化，无需视角专用控制器或相机绑定装置。</p>
+    </div>
+    <div class="card">
+      <span class="num">3</span><h4>能力对齐的世界数据引擎</h4>
+      <p>从内部采集游戏录制、真人上网游戏录制、Unreal Engine 仿真、通用互联网视频四源构建可扩展数据引擎，组合互补的音视频与几何信号，再整理成 AV-rich、control-clean、balanced high-quality 三套混合数据，使音视频生成与轨迹跟随各自从监督最可靠的子集中学习。</p>
+    </div>
+    <div class="card">
+      <span class="num">4</span><h4>渐进式训练</h4>
+      <p>先适配联合音视频生成，再冻结主干学习轨迹条件化，随后联合微调二者。自回归后训练进一步把模型暴露在自生成的音视频历史上，从而支持稳定的长时程与多轮交互式生成。</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>二、世界数据引擎</h2>
+
+  <p>训练一个可进入的全模态世界需要四种属性同时成立：<strong>多样外观、自然音频、交互式运动、可靠相机几何</strong>。论文直言这四者极少共存于单一数据源，因此组合四类互补来源。</p>
+
+  <div class="figure">
+    <img src="wm_figures/fig2_data_engine.png" alt="世界数据引擎">
+    <div class="caption">图 4：世界数据引擎。共享管线构建同步片段、过滤并标注视音频、恢复可靠的度量位姿，最终形成分别供 AV-CPT / Action-SFT / Joint-FT 使用的 AV-rich、control-clean、balanced high-quality 三套混合数据。</div>
+  </div>
+
+  <h3>2.1 四类互补数据源</h3>
+
+  <h4 class="sub">内部采集游戏录制</h4>
+  <p>覆盖第一/第三人称的开放世界探索、城市驾驶与骑马穿行。<strong>由脚本程序化控制角色</strong>，因此能拿到显式控制输入与比不受控互联网视频干净得多的「动作–观测」对应关系。采集前用一个基于 ReShade 的插件抑制 HUD 与界面叠层，从而<strong>无需事后裁剪就保留原始视场</strong>。同步录制高分辨率 RGB、游戏原生立体声混音、脚本发出的动作日志与环境元数据。</p>
+
+  <div class="highlight">
+    <p><strong>动作日志 ≠ 相机轨迹，论文两者都保留。</strong>一条发出的控制指令并不必然引起对应的相机位移：向前指令在角色被几何体阻挡、受地形约束或被游戏物理影响时，可能几乎不产生平移。因此动作流记录的是<strong>控制意图</strong>，相机轨迹记录的是环境<strong>实际实现</strong>的运动。数据集里两者都留着，但模型的统一运动条件用的是恢复出来的相机轨迹。</p>
+  </div>
+
+  <h4 class="sub">真人上网游戏录制</h4>
+  <p>补充较少脚本化、更依赖情境的交互。源生动作日志不可得，但这些录像有自然的控制时序，且包含对场景事件的反应、游戏内对白、玩家解说与更多样的人类语音。带可靠恢复轨迹的连续片段进入轨迹条件训练，更大的池子则用于强化音视频与语音建模。</p>
+
+  <h4 class="sub">Unreal Engine 仿真</h4>
+  <p>提供真值度量位姿、同步动作日志与受控的平移/旋转覆盖，但<strong>不提供自然音频</strong>。论文在 Play-In-Editor 世界里用局部坐标系导航指令加引擎物理驱动角色，而不是走导航网格路径，让实现出来的运动能反映碰撞与环境约束；角色碰到障碍时，运行时控制器调整朝向并继续 rollout。每个角色带一个头戴第一人称相机与四个角色相对的第三人称相机（保持朝向角色并随之移动），每步导出全部五个视角的同步帧、键盘状态、真值相机位姿与内参、场景元数据。训练时从每次 rollout 随机选一个视角及其对应位姿与视角元数据。<strong>采集装置本身从不暴露给模型。</strong></p>
+
+  <h4 class="sub">通用互联网视频</h4>
+  <p>把训练分布拓宽到游戏渲染世界之外，贡献真实外观、环境音、语音、更丰富的构图，以及跟拍、环绕、重新取景这类相机–主体关系。由于既无源生动作日志也无标准化导航，它们主要扩展音视频先验并改善跨域泛化；其中通过度量位姿恢复与运动质量过滤的一小部分时序连续片段，会额外进入轨迹条件训练。</p>
+
+  <p><strong>四源强弱对照（表 2）。</strong>实心/空心圆点编码相对强度，「✓」表示可得，「–」表示缺失。「场景动态」指超出被指令的相机或角色轨迹之外的主体与环境运动。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th rowspan="2">来源</th>
+          <th colspan="4">音视频内容</th>
+          <th colspan="3">动作信号</th>
+          <th colspan="2">覆盖范围</th>
+        </tr>
+        <tr>
+          <th>视觉质量</th><th>音频丰富度</th><th>语音</th><th>场景动态</th>
+          <th>动作清晰度</th><th>动作日志</th><th>位姿可靠性</th>
+          <th>真人操作</th><th>非游戏域</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>内部采集游戏</td><td>●●●</td><td>●●●</td><td>✓</td><td>●●●</td><td>●●●</td><td>✓</td><td>●●○</td><td>–</td><td>–</td></tr>
+        <tr><td>互联网游戏录像</td><td>●●○</td><td>●●●</td><td>✓</td><td>●●●</td><td>●●○</td><td>–</td><td>●●○</td><td>✓</td><td>–</td></tr>
+        <tr><td>UE 渲染</td><td>●●○</td><td>–</td><td>–</td><td>–</td><td>●●●</td><td>✓</td><td>●●●</td><td>–</td><td>–</td></tr>
+        <tr><td>通用互联网视频</td><td>●●●</td><td>●●●</td><td>✓</td><td>●●●</td><td>●○○</td><td>–</td><td>●○○</td><td>–</td><td>✓</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>游戏视频语料的整体分布（图 3）显示：<strong>第三人称占 79.7%、第一人称 20.3%</strong>；<strong>含语音片段仅 12.2%</strong>，其余 87.8% 为无语音；游戏类型上开放世界/都市 27.9%、动作冒险 25.2%、动作战术 22.8%、生存狩猎 12.2%、RPG/奇幻 11.0%、飞行/载具模拟 0.9%。</p>
+
+  <h3>2.2 双路径时序切分与规范化</h3>
+
+  <p>音视频目标与几何目标对时序连续性的要求不同，所以论文分两条路径处理。</p>
+
+  <ul>
+    <li><strong>音视频路径</strong>：先做镜头边界检测隔离互联网与影视素材中的连续段，再直接切成短的模型就绪片段——学外观、语音与环境音不需要长程几何重建。</li>
+    <li><strong>几何路径</strong>：对用于轨迹条件训练的非 UE 数据，<strong>先保留约一分钟的连续窗口</strong>再切短片。先重建长窗口，能让相邻训练片段继承同一份几何重建，而不是各自在独立坐标系里估计；长窗口也为几何优化提供更宽的时序支撑与更持久的对应关系。度量位姿恢复与轨迹级质量控制都在这些长窗口上完成，之后才切片。</li>
+  </ul>
+
+  <p>所有保留媒体都重编码为规范视频/音频格式以便稳定解码与批训练，有立体声时保留声道。</p>
+
+  <h3>2.3 度量位姿恢复与质量过滤</h3>
+
+  <h4 class="sub">长序列度量位姿恢复</h4>
+  <p>论文沿用 SANA-WM 的稳健标注原则：<strong>把位姿估计与后续轨迹质量控制分开</strong>，而不是把估计器原始输出直接喂给训练。具体以 <code>ViPE</code> 为优化框架，结合两个互补几何后端——<code>VGGT-Omega</code> 提供时序连贯的长序列几何，<code>MoGe-2</code> 提供逐帧度量深度约束以支撑度量尺度的几何优化；ViPE 联合整合这些线索，优化出时序一致的度量尺度相机位姿与内参。论文还改造 ViPE 以支持<strong>逐帧内参优化</strong>，以适配互联网视频中的变焦、防抖、裁剪与不完全已知的内参。</p>
+  <p>位姿恢复在约一分钟的连续窗口上做，而不是在最终短片上独立做，这样相邻片段共享同一几何坐标系，同时几何优化获得更宽时序支撑。</p>
+
+  <h4 class="sub">时序稠密化与对齐</h4>
+  <p>因为逐帧处理长序列代价太高，先对每个窗口时序下采样再做位姿估计；恢复出的稀疏轨迹再对齐回原始视频时间戳——<strong>旋转用球面线性插值（SLERP）、平移用线性插值</strong>。论文明确强调：这个插值只用于在原始时间戳上恢复帧对齐的轨迹标注，<strong>底层视频观测不被合成或修改</strong>。随后把稠密轨迹与内参统一到共同的 camera-to-world 约定、轴朝向、度量长度单位与时序采样率，再用对视频、可得立体声、位姿、内参、原生控制流<strong>完全相同的时间边界</strong>切成短的轨迹条件样本，所有时间戳相对每个短片开头重新索引。UE rollout 跳过位姿重建与插值（渲染器直接给位姿），但走同样的约定转换、时序对齐与最终切片流程。</p>
+
+  <h4 class="sub">轨迹质量过滤</h4>
+  <p>不依赖单一估计器分数，而是评估三个互补方面：(1) 重建可靠性与内参标定稳定性；(2) 时序一致性，包括过大的帧间平移/旋转抖动与朝向突变；(3) 运动合理性，包括不合理位移、退化轨迹与极端尺度离群。未通过者在最终切片前剔除。UE 真值轨迹走同样的坐标约定转换与运动范围检查，但<strong>原始度量数值被精确保留</strong>。</p>
+
+  <div class="figure">
+    <img src="wm_figures/fig3_traj_coverage.png" alt="control-clean 混合数据的轨迹覆盖">
+    <div class="caption">图 5：control-clean 混合数据的轨迹覆盖。(a) 28,605 条采样轨迹的横向–前向运动聚合覆盖，标注的 P90 范围为 42.6，概括其稳健空间跨度；(b) 直行、斜行、回环与环绕轨迹在同一空间尺度下的代表性样例，黑色/橙色标记为起点/终点，虚线圆为拟合出的环绕轨道。</div>
+  </div>
+
+  <h3>2.4 音视频过滤与结构化标注</h3>
+
+  <p><strong>过滤</strong>：用感知质量、美学质量、曝光与亮度标准剔除视觉退化片段；有音频的源额外剔除无效音轨与响度统计不可用的片段，并单独标出含语音样本供分阶段采样。关键的一点是——<strong>UE 渲染这类无音轨来源被当作「音频缺失」样本，而不是「语义静音」，不作为音频内容的正样本监督。</strong></p>
+
+  <p><strong>结构化标注</strong>：用 <code>Qwen3-Omni</code> 与 <code>Gemini-3-Pro</code> 处理同步视音频，产出对持久场景属性与时变音视频事件的结构化描述，并归一化为统一 schema（源记录里的 <code>static_scene_caption</code>、<code>character</code>、<code>perspective</code>、<code>narrative_caption</code>、<code>sounds</code> 等字段分别归一为 <code>scene</code>、<code>subject</code>、<code>viewpoint</code>、<code>narrative</code>、<code>sound</code>）。生成元数据与原始带标响应保留作溯源，但不作为语义条件字段暴露。</p>
+
+  <ul>
+    <li><strong>持久上下文</strong>：<code>scene</code> 描述环境、空间布局、持久几何与环境状态，排除受控主体与个体动作；<code>style</code> 捕捉渲染介质、写实度、光照、美术方向与色彩处理；<code>viewpoint</code> 指定初始的第一/第三人称观察者–主体关系，不描述后续相机运动；<code>subject</code> 描述主要主体的身份、外观、衣着与装备，不编码后续运动或交互。</li>
+    <li><strong>时变音视频事件</strong>：<code>narrative</code> 记录按时间顺序的场景演化，含主体行为、交互与相机运动；<code>speech</code> 记录说话内容，可辨识时还记录说话人角色（区分可见说话人、画外源与玩家解说）；<code>sound</code> 描述非语音声学，含环境氛围、音乐与交互音效。</li>
+  </ul>
+
+  <div class="highlight">
+    <p><strong>防止文本运动泄漏——这是一个容易被忽视但很关键的设计。</strong>轨迹条件训练时必须排除 <code>narrative</code> 字段，因为它会显式描述主体运动与相机演化；否则模型可以从文本而不是从给定轨迹推断目标运动。因此：</p>
+    <ul>
+      <li><strong>Action-SFT</strong>：保留 <code>scene</code>、<code>style</code>、<code>viewpoint</code>、<code>subject</code>，移除 <code>narrative</code>、<code>speech</code>、<code>sound</code>。静态字段与参考观测定义初始场景，<strong>轨迹成为唯一指定后续相机演化的条件</strong>。</li>
+      <li><strong>AV-CPT</strong>：保留完整标注，含 <code>narrative</code>、<code>speech</code>、<code>sound</code>。</li>
+      <li><strong>Joint-FT</strong>：静态字段 + <code>speech</code> + <code>sound</code>，仍然排除 <code>narrative</code>。</li>
+    </ul>
+  </div>
+
+  <h3>2.5 阶段对齐的三套混合数据</h3>
+
+  <p>论文不做均匀采样，而是按渐进训练的三个阶段构建三套混合数据。课程从宽泛音视频建模，到干净轨迹控制，最后到联合巩固。AV 路径供给宽泛的 AV-rich 池，几何路径过滤可靠轨迹供给 control-clean 池，二者的高质量交集构成 Joint-FT 的 balanced 混合。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>混合数据</th><th>服务阶段</th><th>来源选取</th><th>核心取舍</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>AV-rich</strong></td>
+          <td>AV-CPT</td>
+          <td>内部游戏 + 互联网游戏 + 通用互联网视频，按高视觉与声学质量选取，显式采样富语音样本</td>
+          <td><strong>不要求可靠相机轨迹</strong>，让 AV-CPT 建立对外观、语音、环境音与自然场景动态的宽泛先验</td>
+        </tr>
+        <tr>
+          <td><strong>control-clean</strong></td>
+          <td>Action-SFT</td>
+          <td>内部游戏 + 互联网游戏 + UE 仿真 + 位姿合格的通用互联网视频</td>
+          <td>优先<strong>控制可辨识性</strong>：可靠度量轨迹、平滑可解释的运动；移除承载运动信息的 <code>narrative</code> 字段防泄漏</td>
+        </tr>
+        <tr>
+          <td><strong>balanced high-quality</strong></td>
+          <td>Joint-FT</td>
+          <td>可靠轨迹监督与高质量音视频内容的<strong>较小交集</strong></td>
+          <td>兼具清晰可控运动、强视觉质量，以及（可得时）环境音与语音，用于把轨迹跟随与音视频先验巩固到一起</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>三套混合共同构成一条从音视频多样性、经控制可辨识性、到联合音视频与交互建模的数据课程。图 5 表明 control-clean 混合让 Action-SFT 见到的是多样的<strong>实际实现</strong>的相机演化，而不是一小撮离散指令模板。</p>
+</div>
+
+<div class="section">
+  <h2>三、方法（一）：度量相机意图条件化</h2>
+
+  <div class="figure">
+    <img src="wm_figures/fig4_framework.png" alt="EchoWM 总体框架">
+    <div class="caption">图 6：EchoWM 总览。媒体上下文、结构化文本与用户控制共享统一的相机意图接口；离散控制或度量位姿被转换成全局校准的相对 6-DoF 轨迹并序列化为事件流；相对 UCPE 分支在音视频交叉注意力之前把轨迹注入视频自注意力，<strong>音频流不接收任何直接的轨迹条件</strong>。四个渐进训练阶段产出同步音视频生成，并通过同步尾窗条件化支持多轮推理。</div>
+  </div>
+
+  <h3>3.1 问题形式化</h3>
+
+  <p>给定可选的媒体上下文 <em>M</em>、遵循标注 schema 的结构化文本条件 <em>C</em>、以及用户控制序列 <em>U</em><sub>1:T</sub>，目标是在跟随所请求相机运动的前提下联合生成同步视频与音频。媒体上下文可以为空、可以是一张参考观测 <em>I</em><sub>ref</sub>、也可以是一段同步音视频前缀 (<em>V</em><sub>1:τ</sub>, <em>A</em><sub>1:τ</sub>)。</p>
+
+  <div class="formula">
+    p<sub>θ,φ</sub>( V<sub>1:T</sub>, A<sub>1:T</sub> | M, C, P<sub>1:T</sub> )
+    <span class="note">（式 1）θ 为联合音视频主干，φ 为轨迹条件化分支。静态文本字段指定场景、风格、主体与初始视角，<strong>P<sub>1:T</sub> 指定后续相机运动</strong>。沿用 WorldEvent 的做法，持久场景描述与时变运动描述分离，相机演化只通过几何轨迹条件显式给出。</span>
+  </div>
+
+  <h3>3.2 统一相机意图接口</h3>
+
+  <p>用户导航被表示为随时间变化的期望相机运动，而不是系统专用的动作词表。第一人称下轨迹直接描述观察者自我运动；第三人称下它指定相机演化，而关联的角色运动与相机–角色耦合是从数据学的。<strong>模型收不到任何显式的角色轨迹、控制器状态或相机装置参数。</strong></p>
+
+  <div class="figure">
+    <img src="wm_figures/fig5_camera_intent.png" alt="相机意图统一第一/第三人称交互">
+    <div class="caption">图 7：相机意图统一第一与第三人称交互。同一份用户意图在第一人称场景实现为观察者运动，在第三人称场景实现为相机–角色–世界的协同演化；这个耦合从异质数据中学习，而非由显式相机装置指定。</div>
+  </div>
+
+  <p>设 <em>T<sub>t</sub></em> ∈ SE(3) 为第 <em>t</em> 帧的 camera-to-world 位姿，相机运动相对初始观测表示为 Δ<em>T<sub>t</sub></em> = <em>T</em><sub>0</sub><sup>−1</sup><em>T<sub>t</sub></em>。这个表示去掉了对全局刚性坐标系的依赖，同时保留平移与旋转的连续幅度与方向。</p>
+
+  <div class="highlight">
+    <p><strong>为什么训练用相机轨迹而不是原始动作标签？</strong>论文给了三条理由：</p>
+    <ul>
+      <li><strong>数据覆盖更广</strong>：帧对齐动作日志只在被仪器化的游戏与仿真里有，而相机轨迹在位姿质量过滤后能从远为广泛的视频中恢复。</li>
+      <li><strong>不存在依赖控制器的逆映射</strong>：从观测到的相机运动反推伪动作通常是有歧义的——同一位移可能来自不同用户输入、控制器动力学或相机平滑规则。这在第三人称下尤其严重，因为角色运动与相机跟随行为共同决定了观测到的相机轨迹。</li>
+      <li><strong>连续 6-DoF 运动</strong>：键盘输入构成离散且系统专用的控制词表；相机轨迹直接保留连续平移与旋转，包括竖直运动、滚转、运动幅度与平移–旋转耦合。</li>
+    </ul>
+  </div>
+
+  <p>推理时用户仍可用离散导航指令交互。设 <em>u<sub>t</sub></em> 为 <em>t</em> 时刻键盘状态，一个由配置的单步平移与旋转幅度参数化的固定映射 <em>M</em> 把活跃指令转成局部 6-DoF 增量：</p>
+
+  <div class="formula">
+    ξ<sub>t</sub> = M u<sub>t</sub> ,&nbsp;&nbsp;&nbsp; ξ<sub>t</sub> = [ v<sub>t</sub><sup>⊤</sup> , ω<sub>t</sub><sup>⊤</sup> ]<sup>⊤</sup>
+    <span class="note">（式 2）v<sub>t</sub> 与 ω<sub>t</sub> 分别是当前相机坐标系下的平移与旋转增量。</span>
+  </div>
+
+  <div class="formula">
+    T<sub>t</sub> = T<sub>t−1</sub> Exp( ξ̂<sub>t</sub> ) ,&nbsp;&nbsp;&nbsp; ΔT<sub>t</sub> = T<sub>0</sub><sup>−1</sup> T<sub>t</sub>
+    <span class="note">（式 3）ξ̂<sub>t</sub> ∈ 𝔰𝔢(3) 是该 6-DoF 增量的矩阵表示。连续度量位姿序列<strong>跳过</strong>离散映射与积分，但走同样的坐标转换与相对变换。于是训练轨迹与推理导航指令共享同一相对轨迹表示。</span>
+  </div>
+
+  <p>论文明确划了这个接口的边界：<strong>它的范围仅限于其效果可由相机运动表示的导航与视角相关控制；攻击、跳跃、物体操纵这类语义化角色动作不由该接口建模。</strong></p>
+
+  <h3>3.3 全局平移尺度校准</h3>
+
+  <p>相对位姿去掉了全局坐标系依赖，但没有解决跨源的平移尺度差异。对轨迹条件化来说，同一个数值位移应当在不同样本间对应可比的物理相机运动。论文逐一否掉了两个显然的做法：</p>
+
+  <ul>
+    <li><strong>逐片段或逐 chunk 归一化</strong>会抹掉有意义的位移差异，并且可能在续写边界引入人为的尺度突变。</li>
+    <li><strong>用语料中最大位移</strong>去归一化，则对重建离群值过于敏感。</li>
+  </ul>
+
+  <p>因此改为从度量训练轨迹中估计<strong>一个稳健尺度</strong>。对片段 <em>i</em>，设 Δ<em>T<sub>i,k</sub></em> = [Δ<em>R<sub>i,k</sub></em> | Δ<em>t<sub>i,k</sub></em>] 为第 <em>k</em> 帧的相对位姿：</p>
+
+  <div class="formula">
+    m<sub>i</sub> = max<sub>k</sub> ‖ Δt<sub>i,k</sub> ‖<sub>2</sub> ,&nbsp;&nbsp;&nbsp;
+    s<sub>global</sub> = Q<sub>0.9</sub>( { m<sub>i</sub> }<sub>i∈D<sub>train</sub></sub> )
+    <span class="note">（式 4）Q<sub>0.9</sub> 为训练集上的第 90 百分位。因为轨迹条件训练用固定时长片段与共同时序采样率，m<sub>i</sub> 提供了跨源可比的片段级平移跨度度量。<strong>超出 s<sub>global</sub> 的轨迹被丢弃而非裁剪</strong>——裁剪会改变其位移幅度。</span>
+  </div>
+
+  <div class="formula">
+    t̂<sub>i,k</sub> = Δt<sub>i,k</sub> / s<sub>global</sub> ,&nbsp;&nbsp;&nbsp;
+    P<sub>i,k</sub> = [ ΔR<sub>i,k</sub> | t̂<sub>i,k</sub> ]
+    <span class="note">（式 5）<strong>旋转不变</strong>，同一个 s<sub>global</sub> 用于所有训练与推理轨迹。配合共同时序采样率，这既保留了样本间的位移差异，也避免了续写边界处由归一化引起的速度跳变。</span>
+  </div>
+
+  <div class="figure">
+    <img src="wm_figures/fig6_scale_dist.png" alt="全局尺度校准的位姿幅度分布">
+    <div class="caption">图 8：用于全局尺度校准的位姿幅度分布。(a) 峰值归一化分布；(b) 经验 CDF。<strong>action-clean 片段运动幅度更宽（众数 4.5、中位数 12.7），含语音的 AV-rich 片段则集中在更小运动（众数 0.5、中位数 3.9）</strong>。这种异质支撑正是「用一个稳健的数据集级百分位尺度、而不是各源独立归一化」的动因。</div>
+  </div>
+
+  <h3>3.4 相对轨迹条件化：从 Plücker 到 UCPE</h3>
+
+  <p>论文先说明对照基线的问题。Plücker 条件化把帧 <em>t</em>、空间格 <em>s</em> 对应的世界空间射线表示为：</p>
+
+  <div class="formula">
+    P<sub>t,s</sub> = ( d<sub>t,s</sub> , m<sub>t,s</sub> ) ,&nbsp;&nbsp;&nbsp; m<sub>t,s</sub> = o<sub>t</sub> × d<sub>t,s</sub>
+    <span class="note">（式 6）d<sub>t,s</sub> 是射线方向，o<sub>t</sub> 是相机中心。<strong>因为矩项显式含 o<sub>t</sub>，这个绝对表示会随所选世界原点改变</strong>；基线还要额外物化稠密射线特征并用一个独立相机编码器去学跨帧关系。</span>
+  </div>
+
+  <p>EchoWM 改用 <strong>UCPE（Unified Camera Positional Encoding）</strong>，把相对射线几何直接引入注意力内部。关键性质：对任意全局刚性变换 <em>G</em>，有 (<em>GT<sub>i</sub></em>)<sup>−1</sup>(<em>GT<sub>j</sub></em>) = <em>T<sub>i</sub></em><sup>−1</sup><em>T<sub>j</sub></em>，即<strong>成对相机几何在全局刚性换系下不变</strong>；平移尺度则由 3.3 节的校准单独处理。</p>
+
+  <p>设 <em>i</em> = (<em>t</em>, <em>s</em>) 索引一个视频潜变量 token，<em>p<sub>s</sub></em> 为其齐次图像坐标。把校准后位姿 <em>P<sub>t</sub></em> = [<em>R<sub>t</sub></em> | <em>o<sub>t</sub></em>] 解释为 camera-to-reference 变换（<strong>第一个相机定义参考系</strong>），给定内参 <em>K<sub>t</sub></em>，参考空间射线方向为：</p>
+
+  <div class="formula">
+    d<sub>t,s</sub> = R<sub>t</sub> · norm( K<sub>t</sub><sup>−1</sup> p<sub>s</sub> )
+    <span class="note">（式 7）</span>
+  </div>
+
+  <div class="formula">
+    z<sub>t,s</sub> = d<sub>t,s</sub> ,&nbsp;&nbsp;
+    x<sub>t,s</sub> = norm( v<sub>t</sub><sup>down</sup> × z<sub>t,s</sub> ) ,&nbsp;&nbsp;
+    y<sub>t,s</sub> = z<sub>t,s</sub> × x<sub>t,s</sub>
+    <span class="note">（式 8）用射线方向与相机图像轴构造局部射线坐标系，v<sub>t</sub><sup>down</sup> 为图像向下方向。连同相机中心 o<sub>t</sub>，该基定义 ray-to-reference 变换 T<sub>i</sub><sup>wr</sup>，其逆 D<sub>i</sub> = (T<sub>i</sub><sup>wr</sup>)<sup>−1</sup> 把参考坐标映射进局部射线坐标系。</span>
+  </div>
+
+  <p>这份几何通过一个与原视频自注意力<strong>并行</strong>的轻量相机注意力分支注入。对宽度为 <em>d</em> 的注意力头，一半通道使用平铺射线变换 <em>G<sub>i</sub></em> = <em>I</em><sub>d/8</sub> ⊗ <em>D<sub>i</sub></em>，其余通道保留时空 RoPE。配上分支专用的 QKV 投影：</p>
+
+  <div class="formula">
+    q̃<sup>c</sup><sub>i</sub> = ( G<sub>i</sub><sup>⊤</sup> ⊕ RoPE<sub>i</sub> ) q<sup>c</sup><sub>i</sub><br>
+    ( k̃<sup>c</sup><sub>i</sub> , ṽ<sup>c</sup><sub>i</sub> ) = ( G<sub>i</sub><sup>−1</sup> ⊕ RoPE<sub>i</sub> )( k<sup>c</sup><sub>i</sub> , v<sup>c</sup><sub>i</sub> )<br>
+    o<sup>c</sup><sub>i</sub> = ( G<sub>i</sub> ⊕ RoPE<sub>i</sub><sup>−1</sup> ) Attn<sub>cam</sub>( q̃<sup>c</sup> , k̃<sup>c</sup> , ṽ<sup>c</sup> )<sub>i</sub>
+    <span class="note">（式 9）由此得到的 query–key 交互只依赖 token i 与 j 之间的<strong>相对</strong>射线变换 G<sub>i</sub>G<sub>j</sub><sup>−1</sup>。</span>
+  </div>
+
+  <div class="highlight">
+    <p><strong>零初始化是这个分支能安全接入预训练主干的原因。</strong>相机分支输出通过一个<strong>零初始化投影</strong>合并回原视频注意力。分支专用的 QKV 与输出投影共同构成参数组 φ。零初始化在轨迹微调开始时<strong>完整保留了预训练视频通路</strong>，让该分支只需学习相机条件化所需的残差。同一个分支被第一/第三人称数据共享；静态 <code>viewpoint</code> 字段指定初始观察者–主体关系，<em>P</em><sub>1:T</sub> 指定后续相机运动。<strong>不引入任何视角专用网络或离散动作嵌入。</strong></p>
+    <p>另外两点边界：相机分支<strong>只作用于视频 token，音频 token 不接收任何直接轨迹条件</strong>；论文只用 UCPE 的相对射线部分，省略其可选的 Lat-Up 编码，因为轨迹本身已定义为相对初始相机坐标系。</p>
+  </div>
+</div>
+
+<div class="section">
+  <h2>四、方法（二）：渐进式音视频控制训练</h2>
+
+  <p>可靠的音频监督与可靠的轨迹监督集中在训练数据的<strong>不同部分</strong>（见图 8）：AV-rich 样本音频监督更强但相机运动范围更窄，control-clean 样本轨迹更可靠更多样。论文因此把训练拆成三个阶段，再加一个流式后训练阶段。</p>
+
+  <h3>4.1 阶段一：音视频持续预训练（AV-CPT）</h3>
+
+  <p>预训练模型已支持联合音视频生成，但交互训练数据在视觉外观、运动统计、语音、环境声与交互相关声音上都不同。这一阶段<strong>不加轨迹条件</strong>，在 AV-rich 混合上适配完整主干 θ，保留<strong>全部</strong>结构化标注（含 narrative、speech、sound）。每个样本的干净媒体上下文 <em>M</em> 从「空条件 / 参考帧 <em>I</em><sub>ref</sub> / 同步音视频前缀 (<em>V</em><sub>1:τ</sub>, <em>A</em><sub>1:τ</sub>)」中采样，分别训练文本条件生成、参考帧条件生成与同步续写。</p>
+
+  <div class="formula">
+    θ<sub>AV</sub> = arg min<sub>θ</sub> E<sub>(V,A,C<sub>AV</sub>)∼D<sub>AV</sub>, M∼q<sub>cond</sub>(·|V,A)</sub> [ L<sub>V</sub>(V | C<sub>AV</sub>, M; θ) + λ<sub>A</sub> L<sub>A</sub>(A | C<sub>AV</sub>, M; θ) ]
+    <span class="note">（式 10）提供参考帧或前缀时，暴露的 token <strong>保持干净并被排除在去噪损失之外</strong>；两个损失只在被采样媒体条件选为「待生成」的区域上计算。</span>
+  </div>
+
+  <h3>4.2 阶段二：动作微调（Action-SFT）</h3>
+
+  <p>之所以叫 Action-SFT，是因为它训练的是对<strong>面向用户的导航接口</strong>的响应性，尽管监督来自相机轨迹而非原始键盘标签。从 θ<sub>AV</sub> 出发，<strong>冻结音视频主干</strong>，只训练相机分支的 QKV 投影与零初始化输出投影（合称 φ）。训练用 control-clean 混合。</p>
+
+  <div class="formula">
+    φ<sub>SFT</sub> = arg min<sub>φ</sub> E<sub>M<sub>SFT</sub>∼q<sub>SFT</sub></sub> [ L<sub>V</sub>( V | M<sub>SFT</sub>, C<sub>static</sub>, P<sub>1:T</sub>; θ<sub>AV</sub>, φ ) ]
+    <span class="note">（式 11）为防止文本直接指定目标运动，<strong>只保留静态标注字段</strong> C<sub>static</sub> = {c<sub>scene</sub>, c<sub>style</sub>, c<sub>view</sub>, c<sub>subject</sub>}，删去 narrative 与其他运动相关描述，使 P<sub>1:T</sub> 成为<strong>唯一</strong>指定目标相机演化的条件。本阶段<strong>关闭音频损失</strong>，M<sub>SFT</sub> ∈ {∅, I<sub>ref</sub>}，且参考帧条件样本采得比无条件样本更频繁。</span>
+  </div>
+
+  <p>两个明确的否定：轨迹<strong>只作为条件信号，本身不是预测目标</strong>；本阶段<strong>不引入任何显式的 action-to-audio 目标</strong>。</p>
+
+  <h3>4.3 阶段三：联合微调（Joint-FT）</h3>
+
+  <p>AV-CPT 与 Action-SFT 在不同数据混合上优化不同参数子集，因此需要一个在「相机轨迹与音视频信号都可靠」的较小 balanced high-quality 子集上进行的收束阶段。文本条件保留静态字段加 speech 与 sound，<strong>narrative 仍被排除</strong>。从 (θ<sub>AV</sub>, φ<sub>SFT</sub>) 出发，以<strong>降低的学习率</strong>同时更新两组参数：</p>
+
+  <div class="formula">
+    ( θ<sup>⋆</sup> , φ<sup>⋆</sup> ) = arg min<sub>θ,φ</sub> E [ L<sub>V</sub>(θ, φ; P<sub>1:T</sub>) + λ<sub>A</sub> L<sub>A</sub>(θ, φ) ]
+    <span class="note">（式 12）相机分支<strong>仍然只限于视频流</strong>。降低学习率使主干与轨迹分支可以联合更新，同时限制对前两阶段所学音视频与控制能力的破坏。</span>
+  </div>
+</div>
+
+<div class="section">
+  <h2>五、方法（三）：流式音视频后训练</h2>
+
+  <p>目标是把一个预训练的<strong>双向、多步</strong>音视频扩散模型渐进改造成<strong>高吞吐、低延迟的流式自回归生成器</strong>。这需要两个关键变换：把双向时序注意力变成因果自回归计算，以在线生成同步音视频 chunk；把迭代去噪压缩成一个在<strong>自生成历史</strong>下仍稳定的少步采样器。所有自回归后训练阶段都保留轨迹条件分支，并联合更新 (θ, φ)。</p>
+
+  <div class="figure">
+    <img src="wm_figures/fig7_causal_mask.png" alt="chunk 级因果注意力模式">
+    <div class="caption">图 9：流式后训练所用的 chunk 级因果注意力模式。(a) 短程重建所用的音视频 teacher forcing 模式：每个 noisy query 关注前序 clean 上下文与当前 chunk 的 noisy token，而 clean 目标与未来 chunk 被排除。(b) 长程 SGF 的 Forward 2 所用掩码，其中对 clean 历史的访问额外受 sink-plus-FIFO KV 缓存策略约束。</div>
+  </div>
+
+  <h3>5.1 音视频 Teacher Forcing</h3>
+
+  <p>设 <em>m</em> ∈ {v, a} 索引模态，两条潜变量流被切成 <em>N</em> 个<strong>时序对齐</strong>的 macro-chunk。对齐的视频–音频对覆盖同一时间区间，尽管两个 chunk 的 token 数可以不同。对每一对采样<strong>共享</strong>噪声等级 σ<sub>i</sub> ∈ (0,1)：</p>
+
+  <div class="formula">
+    x<sup>m</sup><sub>σ<sub>i</sub>,i</sub> = (1 − σ<sub>i</sub>) x<sup>m</sup><sub>i</sub> + σ<sub>i</sub> ε<sup>m</sup><sub>i</sub> ,&nbsp;&nbsp;&nbsp; ε<sup>m</sup><sub>i</sub> ∼ N(0, I)
+    <span class="note">（式 13）共享 σ<sub>i</sub> 把配对的音频与视频 chunk 置于<strong>一致的扩散阶段</strong>。</span>
+  </div>
+
+  <div class="formula">
+    S(B<sub>i,clean</sub>) = { B<sub>j,clean</sub> : j ≤ i } ,&nbsp;&nbsp;&nbsp;
+    S(B<sub>i,noisy</sub>) = { B<sub>j,clean</sub> : j &lt; i } ∪ { B<sub>i,noisy</sub> }
+    <span class="note">（式 14）S(·) 是对应注意力 query 可访问的潜变量块集合。每个 noisy chunk 可关注<strong>全部</strong>前序 clean 音视频 chunk 与当前 chunk 内的 noisy token，而对应 clean 目标与所有未来 chunk 被掩掉。同一因果约束施加于<strong>视频自注意力、音频自注意力、以及音视频交叉注意力的两个方向</strong>。这把原双向时序注意力转成 chunk-wise 因果注意力，同时在训练时保留所有 chunk 的并行预测。</span>
+  </div>
+
+  <p>模型另外以全局条件 <em>C</em> 与时序对齐轨迹序列 <em>P</em><sup>(1:N)</sup> 为条件；与自回归生成过程一致，chunk <em>i</em> <strong>只使用截至当前 chunk 可得的轨迹</strong> <em>P</em><sup>(≤i)</sup>。</p>
+
+  <div class="formula">
+    L<sub>TF</sub> = Σ<sub>m∈{v,a}</sub> λ<sub>m</sub> Σ<sub>i=1</sub><sup>N</sup> E ‖ v<sup>m</sup><sub>θ</sub>( x<sup>m</sup><sub>σ<sub>i</sub>,i</sub>, σ<sub>i</sub> | C, P<sup>(≤i)</sup> ) − ( ε<sup>m</sup><sub>i</sub> − x<sup>m</sup><sub>i</sub> ) ‖<sup>2</sup><sub>2</sub>
+    <span class="note">（式 15）保留预训练模型的<strong>标准 flow-matching 目标</strong>，只改注意力可见性，不改损失形式。</span>
+  </div>
+
+  <h3>5.2 短程音视频自梯度强制（Short-Horizon SGF）</h3>
+
+  <p>因果 teacher-forcing 模型给了自回归一个有效初始化，但在基础模型的时序范围内仍留两处失配：训练以真值历史为条件，推理却依赖自身输出；原扩散模型每个 chunk 需要多步去噪。SGF 在自生成自回归历史上训练，并通过其<strong>重建的因果表示</strong>回收梯度；同时用 DMD 把多步生成器蒸馏成少步采样器。</p>
+
+  <h4 class="sub">Forward 1：自回归自 rollout（无梯度）</h4>
+  <p>先做一次完整 chunk-wise rollout，<strong>不追踪梯度</strong>，使用与自回归推理相同的少步采样器、因果注意力配置与轨迹条件。以四步采样器为例，模型对每个同步音视频 chunk 做四步去噪，然后<strong>额外执行一次 t = 0 的 clean-context 前向</strong>以填充供后续 chunk 使用的因果 KV 缓存。rollout 中采样一个退出步 <em>t<sub>e</sub></em>，对每个 chunk 记录该步的 noisy 状态 <em>r<sub>i</sub></em> = (<em>r<sup>v</sup><sub>i</sub></em>, <em>r<sup>a</sup><sub>i</sub></em>) 与最终生成的 clean 潜变量 <em>x̂<sub>i</sub></em>。全部操作在 <code>no_grad</code> 下进行，因此捕获了少步推理中遇到的自回归状态，<strong>却不保留串行采样过程的计算图</strong>。</p>
+
+  <h4 class="sub">Forward 2：音视频上下文梯度重建（可微，并行）</h4>
+  <p>随后在一次<strong>可微的并行前向</strong>中重放记录下来的退出步计算。生成的 clean 潜变量 {<em>x̂<sub>i</sub></em>} 作为 stop-gradient 输入在 clean 上下文时间步 <em>t</em> = 0 求值，记录的 noisy 状态 {<em>r<sub>i</sub></em>} 保留其采样时间步 <em>t<sub>e</sub></em>，二者按式 14 的同一因果构造排列。该掩码<strong>复现了串行 rollout 的上下文–目标依赖，同时让所有 chunk 的退出步预测能并行重建</strong>。</p>
+
+  <div class="highlight">
+    <p><strong>在基于 LTX-2.3 的音视频生成器中，这个 chunk 级因果掩码被施加于全部五个涉及时序索引 rollout 信息的注意力操作</strong>：视频自注意力、音频自注意力、音→视（A2V）、视→音（V2A）、以及 <strong>UCPE 注意力</strong>。<strong>文本交叉注意力保持不变</strong>，因为全局文本条件在整个 rollout 中始终可得。</p>
+    <p>虽然 Forward 1 记录的 clean 与 noisy 潜变量都被 detach，生成器在 Forward 2 中<strong>带梯度重算</strong>它们的上下文表示——特别是 clean-context 前向重建了「生成的音视频 chunk 被编码为因果历史」所经的注意力投影与 K/V 表示。于是后续 chunk 上的损失可以经因果注意力传播进前序生成 chunk 的重建 K/V 表示，<strong>为音视频「上下文写入」计算恢复监督，同时避免对 Forward 1 的去噪决策与串行缓存更新做反传</strong>。</p>
+  </div>
+
+  <div class="formula">
+    x̄<sub>s,i</sub> = (1 − s) x̄<sub>i</sub> + s η<sub>i</sub> ,&nbsp;&nbsp;&nbsp; η<sub>i</sub> ∼ N(0, I)
+    <span class="note">（式 16）x̄<sub>i</sub> 为 Forward 2 重建出的 clean 预测。生成器由 teacher forcing 后的因果模型初始化；<strong>real-score 模型 s<sub>real</sub> 与 fake-score 模型 s<sub>fake</sub> 都从预训练双向扩散模型初始化</strong>，前者冻结代表参考分布，后者可训练以跟踪少步生成器不断变化的分布。</span>
+  </div>
+
+  <div class="formula">
+    L<sub>DMD</sub> = E<sub>i,s,η<sub>i</sub></sub> [ w(s) ⟨ sg( s<sub>fake</sub>(x̄<sub>s,i</sub>, s) − s<sub>real</sub>(x̄<sub>s,i</sub>, s) ) , x̄<sub>i</sub> ⟩ ]
+    <span class="note">（式 17）sg(·) 为 stop-gradient，w(s) 为扩散相关权重。分数差把少步生成器推向预训练多步模型所代表的分布，而 x̄<sub>i</sub> 对可微重建的依赖<strong>保住了穿过因果上下文表示的梯度</strong>。每次生成器更新后，对 s<sub>fake</sub> 做多次更新：生成样本被 detach，用标准 flow-matching 目标优化，使其跟随变化的生成器分布。</span>
+  </div>
+
+  <h3>5.3 长程音视频自梯度强制（Long-Horizon SGF）</h3>
+
+  <p>短程 SGF 只在基础模型时序范围内适配自生成状态；持续流式生成时，模型必须处理在<strong>远更长</strong>序列上累积误差的历史。因此在显著更长的同步音视频轨迹上继续自 rollout 训练，保留少步采样器与 DMD 目标。长程轨迹由多个时序 segment 顺序生成而成，每段用短程 SGF 的 rollout 长度；<strong>第 k 段的末帧作为第 k+1 段的首帧</strong>，模型不在段边界从独立视觉状态重启，因此后段继承前段累积的预测误差。</p>
+
+  <div class="formula">
+    H<sup>m</sup><sub>i</sub> = ( x̂<sup>m</sup><sub>1</sub>, …, x̂<sup>m</sup><sub>min(S<sub>m</sub>, i−1)</sub> ‖ x̂<sup>m</sup><sub>max(S<sub>m</sub>+1, i−R<sub>m</sub>)</sub>, …, x̂<sup>m</sup><sub>i−1</sub> )
+    <span class="note">（式 18）左半为 attention sink，右半为 recent FIFO history，‖ 表示有序拼接。S<sub>m</sub> 为持久 sink chunk 数，R<sub>m</sub> 为保留的近期 chunk 数。<strong>每个注意力层直接可得的历史 chunk 数被界定为 S<sub>m</sub> + R<sub>m</sub>，与总 rollout 时长无关</strong>——完整因果 KV 缓存会随时长无限增长，这是替代方案。同一可见性模式在自回归推理与可微重建中都使用。</span>
+  </div>
+
+  <h4 class="sub">逐层长程上下文梯度</h4>
+  <p>sink-plus-FIFO 窗口限制了单个 Transformer 层上 query <strong>直接</strong>访问的 K/V 条目，但<strong>并不</strong>把有效上下文梯度限制在这些条目内。上层保留的一个 FIFO 表示，已经在前面若干层里吸收了该 chunk 当时可见的因果上下文信息。反传时，后续 chunk 的损失先到达当前层可见的 sink 与 FIFO K/V 表示，梯度随后可继续穿过产生这些表示的下层计算，经中间 chunk 到达更早的 K/V 表示。<strong>因果注意力层的堆叠因而形成一条多层梯度路径，其有效时序触及范围可以长于任何单层的 sink-plus-FIFO 直接窗口。</strong>这不引入对串行 rollout 的反传——Forward 1 记录的潜变量、去噪状态与 KV 缓存轨迹仍是 detach 的。</p>
+
+  <p><strong>分数模型的评估范围。</strong>生成器在整个长程 rollout 中保留其原始 RoPE 配置，与 sink-plus-FIFO 策略无关。由于 real-score 与 fake-score 模型保持了预训练<strong>定长</strong>扩散模型的双向架构，它们的 DMD 评估被限制在预训练时观察到的时序范围内。</p>
+
+  <div class="formula">
+    L<sub>Long-SGF</sub> = Σ<sub>k=1</sub><sup>K</sup> L<sub>DMD</sub><sup>(k)</sup>
+    <span class="note">（式 19）DMD 监督施加于<strong>每一个</strong> rollout segment，而不只是轨迹末段。每段因此在自生成轨迹的不同阶段被监督，后段的损失是在「已反映前段累积误差」的历史下求值的。</span>
+  </div>
+</div>
+
+<div class="section">
+  <h2>六、方法（四）：交互式推理</h2>
+
+  <h3>6.1 双向多轮续写</h3>
+
+  <p>多轮生成复用前一段的同步视频与音频作为下一轮的 clean 上下文。对第 <em>j</em> &gt; 1 轮：</p>
+
+  <div class="formula">
+    M<sup>(j−1)</sup> = Tail<sub>w</sub>( V<sup>(j−1)</sup>, A<sup>(j−1)</sup> )
+    <span class="note">（式 20）取长度 w 的尾窗。</span>
+  </div>
+
+  <div class="formula">
+    V<sup>(j)</sup>, A<sup>(j)</sup> ∼ p<sub>θ<sub>PT</sub>,φ<sub>PT</sub></sub>( · | M<sup>(j−1)</sup>, C<sup>(j)</sup>, P<sup>(j)</sup><sub>1:T</sub> )
+    <span class="note">（式 21）<strong>每一轮可指定不同的导航轨迹</strong>。由于上下文窗口含同步视频与音频，视觉与听觉续写以<strong>同一段</strong>近期历史为条件。这一「尾部重编码」流程即双向续写模式。</span>
+  </div>
+
+  <h3>6.2 因果流式推理</h3>
+
+  <p>与上面不同，流式模式保持<strong>持久 KV 缓存</strong>而不从解码后的尾部重启。推理时为视频与音频各维护独立的流式 KV 缓存，加上与视频 token 关联的<strong>相机注意力 KV 状态</strong>，每个都遵循训练时的同一 sink-plus-local 结构。sink 保留持久长期前缀，local 窗口存最近上下文。<strong>旧的 local token 被移除时，对保留缓存重新基准化（rebase）时序 RoPE 与相机编码</strong>，以维持一致的位置布局。</p>
+
+  <div class="formula">
+    (V, A) ∼ p<sub>θ<sub>PT</sub>,φ<sub>PT</sub></sub>( · | K<sup>(t)</sup>, C, P )
+    <span class="note">（式 22）K<sup>(t)</sup> 为下一个块之前保留的缓存状态。<strong>持久 sink 在整个自回归 rollout 中提供长期上下文，不需要外部记忆库。</strong>两种模式的差别在于<strong>如何管理历史上下文</strong>，而非轨迹接口或模型参数化。</span>
+  </div>
+</div>
+
+<div class="section">
+  <h2>七、评测（一）：WBench Navigation</h2>
+
+  <p><strong>协议。</strong>在 WBench 官方 <strong>158 例 Navigation split</strong> 上评测 EchoWM 与其蒸馏后的四步因果变体 <strong>EchoWM-Flash</strong>，覆盖第一与第三人称交互导航。所支持的控制接口被统一转换为内部共享的轨迹条件，并遵循官方多轮评测协议。报告全部五个官方维度与总平均：Quality 感知视频质量；Setting 场景与主体贴合度；Interaction 导航与动作跟随；Consistency 空间/时序/视角持久性；Physical 因果保真与视觉合理性。所有分数按官方 0–100 归一化与聚合，越高越好。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>模型</th><th>Avg.</th><th>Quality</th><th>Setting</th><th>Interaction</th><th>Consistency</th><th>Physical</th></tr>
+      </thead>
+      <tbody>
+        <tr class="ours"><td>EchoWM</td><td class="num best">81.7</td><td class="num">81.5</td><td class="num">79.4</td><td class="num second">87.2</td><td class="num best">89.8</td><td class="num">70.6</td></tr>
+        <tr class="ours"><td>EchoWM-Flash</td><td class="num second">81.0</td><td class="num">81.1</td><td class="num">88.3</td><td class="num best">87.9</td><td class="num">77.5</td><td class="num">70.1</td></tr>
+        <tr><td>HiDream-O1-World</td><td class="num">80.9</td><td class="num">81.0</td><td class="num">82.2</td><td class="num">80.0</td><td class="num">88.0</td><td class="num best">73.3</td></tr>
+        <tr><td>Alaya-EVOKE</td><td class="num">80.8</td><td class="num">82.8</td><td class="num">83.8</td><td class="num">78.6</td><td class="num">86.9</td><td class="num second">72.1</td></tr>
+        <tr><td>LingBot-World (fast v2)</td><td class="num">79.4</td><td class="num">81.8</td><td class="num">76.8</td><td class="num">82.8</td><td class="num">86.5</td><td class="num">69.1</td></tr>
+        <tr><td>Kling 3.0</td><td class="num">79.0</td><td class="num">81.4</td><td class="num">91.0</td><td class="num">69.4</td><td class="num">83.7</td><td class="num">69.3</td></tr>
+        <tr><td>LingBot-World (base-camera)</td><td class="num">78.5</td><td class="num">78.9</td><td class="num">72.6</td><td class="num">80.1</td><td class="num second">89.9</td><td class="num">71.2</td></tr>
+        <tr><td>Wan 2.7</td><td class="num">78.1</td><td class="num">81.5</td><td class="num second">91.4</td><td class="num">64.4</td><td class="num">81.6</td><td class="num">71.8</td></tr>
+        <tr><td>HY-World 1.5 (AR-distill)</td><td class="num">78.1</td><td class="num">78.1</td><td class="num">72.2</td><td class="num">86.8</td><td class="num">86.9</td><td class="num">66.3</td></tr>
+        <tr><td>HY-Video 1.5</td><td class="num">77.9</td><td class="num">77.6</td><td class="num">85.6</td><td class="num">71.4</td><td class="num">87.4</td><td class="num">67.4</td></tr>
+        <tr><td>LingBot-World (fast)</td><td class="num">77.4</td><td class="num">79.4</td><td class="num">77.9</td><td class="num">79.2</td><td class="num">84.9</td><td class="num">65.7</td></tr>
+        <tr><td>HappyOyster</td><td class="num">76.8</td><td class="num">77.3</td><td class="num">74.2</td><td class="num">84.9</td><td class="num">84.3</td><td class="num">63.5</td></tr>
+        <tr><td>Lyra 2.0 (4-step AR)</td><td class="num">76.4</td><td class="num">77.1</td><td class="num">73.2</td><td class="num">85.6</td><td class="num">79.3</td><td class="num">66.7</td></tr>
+        <tr><td>Seedance 1.5</td><td class="num">76.2</td><td class="num second">82.1</td><td class="num">82.9</td><td class="num">66.3</td><td class="num">81.3</td><td class="num">68.4</td></tr>
+        <tr><td>Cosmos3-Super</td><td class="num">76.0</td><td class="num">76.4</td><td class="num best">91.6</td><td class="num">58.0</td><td class="num">85.0</td><td class="num">69.2</td></tr>
+        <tr><td>SANA-WM (4-step AR)</td><td class="num">76.0</td><td class="num">79.3</td><td class="num">76.1</td><td class="num">82.2</td><td class="num">80.7</td><td class="num">61.9</td></tr>
+        <tr><td>DreamX-World (5B AR)</td><td class="num">75.0</td><td class="num">77.5</td><td class="num">80.8</td><td class="num">78.6</td><td class="num">74.9</td><td class="num">63.3</td></tr>
+        <tr><td>ABot-World</td><td class="num">74.7</td><td class="num">76.8</td><td class="num">71.4</td><td class="num">84.0</td><td class="num">79.5</td><td class="num">61.7</td></tr>
+        <tr><td>Cosmos 2.5</td><td class="num">74.6</td><td class="num">72.9</td><td class="num">83.3</td><td class="num">63.1</td><td class="num">86.5</td><td class="num">67.4</td></tr>
+        <tr><td>Cosmos3-Nano</td><td class="num">74.2</td><td class="num">77.4</td><td class="num">87.3</td><td class="num">59.1</td><td class="num">83.7</td><td class="num">63.6</td></tr>
+        <tr><td>LTX-2.3</td><td class="num">74.2</td><td class="num">77.1</td><td class="num">85.2</td><td class="num">66.4</td><td class="num">77.2</td><td class="num">64.9</td></tr>
+        <tr><td>Genie 3</td><td class="num">73.9</td><td class="num">75.2</td><td class="num">72.5</td><td class="num">73.4</td><td class="num">82.6</td><td class="num">65.7</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="caption">表 3：158 例 WBench Navigation split 对比，按 Average 排序。粗底色为该列最优、浅色为次优。</div>
+
+  <div class="highlight">
+    <p><strong>两个变体都排在榜首。</strong>未蒸馏的多步 EchoWM 取得最高总均分 <strong>81.7</strong> 与很强的 Consistency <strong>89.8</strong>，说明导航性能与跨多轮交互的稳定世界状态保持可以同时达到。EchoWM-Flash 紧随其后（Avg 81.0），并取得<strong>最高的 Interaction 87.9，略超未蒸馏模型的 87.2</strong>。也就是说：把双向多步生成换成因果四步推理后，Flash 保住了原模型的大部分整体能力，<strong>而控制响应性甚至略有提升</strong>。</p>
+  </div>
+
+  <p><strong>定性对比。</strong>在相同初始观测与导航条件下，竞争世界模型常出现突兀视角跳变、意外变焦、主体尺度漂移或场景布局漂移；EchoWM 更忠实跟随规定导航，同时在连续交互中更好地保持场景结构、主体外观与视觉风格。</p>
+
+  <div class="figure">
+    <img src="wm_figures/fig12_wbench_qualitative.jpg" alt="WBench Navigation 多轮定性对比">
+    <div class="caption">图 13：EchoWM-Flash 在重复交互与延长自回归 rollout 下的三个代表性多轮案例。动作序列分别为 A→A→A→A、Left→Left→Right→Right、Left→W→Right（Left/Right/Up/Down 控制相机旋转，W/S/A/D 控制相机平移）。相比近期代表性因果世界模型，EchoWM-Flash 更一致地跟随逐轮控制变化，在视角、场景布局、主体身份与视觉风格上表现出更少的累积漂移。LingBot2-Fast、Evoke 这类强基线在多轮内仍保持连贯，但随 rollout 推进仍显示可见的动作偏离与主体身份/视觉风格的逐步退化。</div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>八、评测（二）：SANA-WM-Bench 短程与长程</h2>
+
+  <p><strong>协议。</strong>在三种互补设置下评测：(1) 未蒸馏多步模型的 <strong>241 帧短程</strong>评测；(2) 官方 <strong>961 帧长程</strong>协议，把四段重叠的 241 帧生成顺序拼接；(3) EchoWM-Flash 在同一 961 帧时长下用<strong>四步因果流式推理</strong>。指标为旋转误差 <em>R</em>（度）、相对平移误差 <em>T</em>、相机运动一致性误差 CMC 与 VBench Overall；961 帧评测额外测量<strong>视角重访一致性</strong>（在回到近似同一相机位姿的帧之间算 PSNR/SSIM/LPIPS）与时序成像质量退化 Δ<em>IQ</em> = <em>q</em><sub>1</sub> − <em>q</em><sub>6</sub>（首尾各 10 秒窗口的 VBench Imaging Quality 之差）。</p>
+
+  <h4 class="sub">表 4：241 帧短程（每 split 80 个场景）</h4>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>方法</th><th>VBench Overall ↑</th><th>R ↓</th><th>T ↓</th><th>CMC ↓</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="5">Simple-Trajectory Split</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">79.41</td><td class="num">4.474</td><td class="num">0.406</td><td class="num">0.453</td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">81.13</td><td class="num">3.092</td><td class="num">0.282</td><td class="num">0.310</td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">82.05</td><td class="num">2.256</td><td class="num">0.284</td><td class="num">0.298</td></tr>
+        <tr><td>DreamX-World</td><td class="num second">82.42</td><td class="num">1.839</td><td class="num">0.261</td><td class="num">0.273</td></tr>
+        <tr><td>SANA-WM</td><td class="num">81.75</td><td class="num best">0.489</td><td class="num second">0.194</td><td class="num second">0.195</td></tr>
+        <tr class="ours"><td>EchoWM</td><td class="num best">83.91</td><td class="num second">0.523</td><td class="num best">0.160</td><td class="num best">0.162</td></tr>
+        <tr class="group"><td colspan="5">Hard-Trajectory Split</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">79.37</td><td class="num">12.819</td><td class="num">0.583</td><td class="num">0.717</td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">81.67</td><td class="num">6.367</td><td class="num">0.357</td><td class="num">0.426</td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">81.24</td><td class="num">6.346</td><td class="num">0.387</td><td class="num">0.437</td></tr>
+        <tr><td>DreamX-World</td><td class="num second">82.03</td><td class="num">8.804</td><td class="num">0.467</td><td class="num">0.556</td></tr>
+        <tr><td>SANA-WM</td><td class="num">81.79</td><td class="num best">1.248</td><td class="num best">0.199</td><td class="num best">0.206</td></tr>
+        <tr class="ours"><td>EchoWM</td><td class="num best">83.96</td><td class="num second">1.697</td><td class="num second">0.256</td><td class="num second">0.266</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4 class="sub">表 5：961 帧长程（未蒸馏多步模型）</h4>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th rowspan="2">方法</th><th colspan="4">轨迹与视觉质量</th><th colspan="3">重访一致性</th><th>时序</th></tr>
+        <tr><th>VBench ↑</th><th>R ↓</th><th>T ↓</th><th>CMC ↓</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>ΔIQ ↓</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="9">Simple-Trajectory Split</td></tr>
+        <tr><td>Infinite-World</td><td class="num">79.18</td><td class="num">16.55</td><td class="num">1.98</td><td class="num">2.08</td><td class="num">12.60</td><td class="num">0.284</td><td class="num">0.595</td><td class="num">6.72</td></tr>
+        <tr><td>LingBot-World</td><td class="num second">81.82</td><td class="num">10.47</td><td class="num">2.01</td><td class="num">2.05</td><td class="num second">14.59</td><td class="num best">0.366</td><td class="num">0.394</td><td class="num second">0.04</td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">68.82</td><td class="num">17.89</td><td class="num">2.36</td><td class="num">2.45</td><td class="num">12.83</td><td class="num">0.321</td><td class="num">0.616</td><td class="num">23.59</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">78.53</td><td class="num">12.96</td><td class="num">1.83</td><td class="num">1.92</td><td class="num">12.29</td><td class="num">0.326</td><td class="num">0.553</td><td class="num">2.41</td></tr>
+        <tr><td>SANA-WM</td><td class="num">79.29</td><td class="num second">7.59</td><td class="num second">1.59</td><td class="num second">1.63</td><td class="num">14.16</td><td class="num">0.333</td><td class="num second">0.458</td><td class="num">3.79</td></tr>
+        <tr class="ours"><td>EchoWM</td><td class="num best">81.36</td><td class="num best">3.22</td><td class="num best">0.918</td><td class="num best">0.927</td><td class="num best">15.10</td><td class="num second">0.335</td><td class="num best">0.451</td><td class="num best">0.02</td></tr>
+        <tr class="group"><td colspan="9">Hard-Trajectory Split</td></tr>
+        <tr><td>Infinite-World</td><td class="num">79.51</td><td class="num">41.31</td><td class="num">2.49</td><td class="num">2.84</td><td class="num">12.04</td><td class="num">0.248</td><td class="num">0.617</td><td class="num">4.16</td></tr>
+        <tr><td>LingBot-World</td><td class="num second">81.89</td><td class="num">18.99</td><td class="num second">1.65</td><td class="num second">1.81</td><td class="num">14.08</td><td class="num second">0.332</td><td class="num best">0.436</td><td class="num second">0.58</td></tr>
+        <tr><td>HY-WorldPlay</td><td class="num">70.46</td><td class="num">35.46</td><td class="num">2.34</td><td class="num">2.64</td><td class="num">13.72</td><td class="num">0.328</td><td class="num">0.654</td><td class="num">25.88</td></tr>
+        <tr><td>Matrix-Game 3</td><td class="num">78.79</td><td class="num">18.79</td><td class="num">1.67</td><td class="num">1.82</td><td class="num">12.17</td><td class="num">0.317</td><td class="num">0.556</td><td class="num">0.32</td></tr>
+        <tr><td>SANA-WM</td><td class="num">79.60</td><td class="num best">10.02</td><td class="num">1.66</td><td class="num">1.72</td><td class="num">14.10</td><td class="num">0.327</td><td class="num second">0.469</td><td class="num">3.09</td></tr>
+        <tr class="ours"><td>EchoWM</td><td class="num best">81.72</td><td class="num second">12.05</td><td class="num best">1.265</td><td class="num best">1.358</td><td class="num best">14.58</td><td class="num best">0.333</td><td class="num">0.482</td><td class="num best">0.93</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="caption">ΔIQ 为负值表示末窗反而提升。注意 Hard split 上 SANA-WM 的旋转误差 10.02° <strong>低于</strong> EchoWM 的 12.05°。</div>
+
+  <h4 class="sub">表 6：961 帧长程，因果世界模型对比</h4>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th rowspan="2">方法</th><th colspan="4">轨迹与视觉质量</th><th colspan="3">重访一致性</th><th>时序</th></tr>
+        <tr><th>VBench ↑</th><th>R ↓</th><th>T ↓</th><th>CMC ↓</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>ΔIQ ↓</th></tr>
+      </thead>
+      <tbody>
+        <tr class="group"><td colspan="9">Simple-Trajectory Split</td></tr>
+        <tr><td>Evoke</td><td class="num second">80.11</td><td class="num second">9.859</td><td class="num second">2.159</td><td class="num second">2.190</td><td class="num">13.50</td><td class="num second">0.2774</td><td class="num second">0.5010</td><td class="num second">-0.49</td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">79.20</td><td class="num">22.516</td><td class="num">2.391</td><td class="num">2.541</td><td class="num">11.90</td><td class="num">0.1715</td><td class="num">0.5906</td><td class="num">2.59</td></tr>
+        <tr><td>SANA-WM + Causal Refiner</td><td class="num">79.55</td><td class="num">17.875</td><td class="num">2.222</td><td class="num">2.338</td><td class="num best">14.41</td><td class="num">0.2660</td><td class="num">0.5748</td><td class="num best">-0.75</td></tr>
+        <tr><td>SANA-WM w/o Refiner</td><td class="num">78.21</td><td class="num">15.359</td><td class="num">2.288</td><td class="num">2.393</td><td class="num">9.19</td><td class="num">0.1661</td><td class="num">0.6321</td><td class="num">-0.12</td></tr>
+        <tr class="ours"><td>EchoWM-Flash</td><td class="num best">80.13</td><td class="num best">5.009</td><td class="num best">1.592</td><td class="num best">1.611</td><td class="num best">14.41</td><td class="num best">0.2998</td><td class="num best">0.4802</td><td class="num">2.09</td></tr>
+        <tr class="group"><td colspan="9">Hard-Trajectory Split</td></tr>
+        <tr><td>Evoke</td><td class="num second">80.75</td><td class="num second">20.097</td><td class="num second">1.924</td><td class="num second">2.060</td><td class="num">13.06</td><td class="num second">0.2592</td><td class="num second">0.5292</td><td class="num second">0.30</td></tr>
+        <tr><td>LingBot-World-v2</td><td class="num">78.74</td><td class="num">34.416</td><td class="num">2.125</td><td class="num">2.413</td><td class="num">12.34</td><td class="num">0.2183</td><td class="num">0.5732</td><td class="num">3.84</td></tr>
+        <tr><td>SANA-WM + Causal Refiner</td><td class="num">79.60</td><td class="num">23.794</td><td class="num">1.932</td><td class="num">2.124</td><td class="num second">13.89</td><td class="num">0.2605</td><td class="num">0.5696</td><td class="num best">-0.24</td></tr>
+        <tr><td>SANA-WM w/o Refiner</td><td class="num">78.27</td><td class="num best">18.717</td><td class="num">2.006</td><td class="num">2.142</td><td class="num">9.26</td><td class="num">0.1729</td><td class="num">0.6077</td><td class="num">2.06</td></tr>
+        <tr class="ours"><td>EchoWM-Flash</td><td class="num best">81.06</td><td class="num">14.221</td><td class="num best">1.735</td><td class="num best">1.829</td><td class="num best">14.04</td><td class="num best">0.2910</td><td class="num best">0.4893</td><td class="num">1.30</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>8.1 结果解读</h3>
+
+  <p><strong>241 帧。</strong>EchoWM 在两个 split 都取得最高 VBench Overall（83.91 / 83.96）。Simple 上它同时取得最低的平移与 CMC 误差，旋转精度接近 SANA-WM；<strong>Hard 上 SANA-WM 的位姿误差更低，EchoWM 保持最强视觉质量</strong>。</p>
+
+  <p><strong>961 帧（未蒸馏）。</strong>Simple 上 VBench 81.36、最低平移与 CMC 误差、最高重访 PSNR 15.10 dB。<strong>旋转误差从 241 帧的 0.523° 升到 961 帧的 3.223°，在 Hard split 上进一步达到 12.05°——论文直接指出累积位姿漂移仍是困难长程轨迹下的主要挑战。</strong></p>
+
+  <p><strong>961 帧（因果四步）。</strong>EchoWM-Flash 在两个 split 都取得最高 VBench Overall（80.13 / 81.06），并在所评估的因果方法中取得最强的轨迹精度与重访一致性。整体上，四步因果蒸馏相对未蒸馏模型只引入中等程度退化，基本保住了长程视觉质量与控制保真。</p>
+
+  <div class="figure">
+    <img src="wm_figures/fig9_iq_bars.png" alt="Imaging Quality 跨时间窗对比">
+    <div class="caption">图 14：Simple 与 Hard split 上的成像质量对比，报告首窗、均值、最小与末窗 IQ。本方法的均值与最小 IQ 一致高于 Evoke 与 SANA-WM + Causal Refiner。<strong>虽然竞争方法的 IQ 跌幅更小，但其整体 IQ 更低——说明小跌幅也可能来自「始终偏低的成像质量」，而非更强的长程质量保持。</strong></div>
+  </div>
+
+  <div class="figure">
+    <img src="wm_figures/fig8_longhorizon_cmp.jpg" alt="961 帧长程因果流式定性对比">
+    <div class="caption">图 15：961 帧协议下代表性 SANA-WM-Bench 轨迹的长程因果流式定性对比，与 LingBot-World-v2、SANA-WM（含/不含 Causal Refiner）、Evoke 在相同初始观测与相机轨迹条件下比较，帧按 12 秒间隔展示。竞争因果模型随流式 rollout 推进逐渐出现视角偏离、场景布局漂移或外观与视觉风格变化；EchoWM-Flash 在跟随规定相机轨迹的同时更好地保持场景与主体身份、视觉风格与主要几何结构。</div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>九、用户研究</h2>
+
+  <p>在自建的 <strong>World-Model Benchmark（WMB，200 例）</strong>上做主观评测。组成：100 游戏场景 + 50 人形机器人 + 20 自然户外 + 15 家居室内 + 15 驾驶；视角划分为 <strong>132 第三人称 + 68 第一人称</strong>。控制协议沿用 WBench 约定：第一人称下 WASD 平移相机、方向键旋转视角；第三人称下 WASD 移动可见主体、方向键环绕该主体。<strong>所有对比模型使用同一套指令语义。</strong></p>
+
+  <p>五个主观维度：语义跟随（是否贴合所请求场景与行为）、初始世界一致性（对参考观测与初始世界状态的保持）、时空一致性（几何、身份、布局随时间的稳定性）、运动质量（平滑性、响应性、物理合理性）、视觉美学（构图、光照、纹理与整体感知质量）。</p>
+
+  <h4 class="sub">表 7：200 例成对判断汇总（百分比）</h4>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>对手</th><th>维度</th><th>对手更优</th><th>都好</th><th>都差</th><th>EchoWM 更优</th></tr>
+      </thead>
+      <tbody>
+        <tr><td rowspan="6">LingBot-World-v2</td><td>语义跟随</td><td class="num">15.14%</td><td class="num">24.93%</td><td class="num">25.93%</td><td class="num best">34.00%</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">7.71%</td><td class="num">62.36%</td><td class="num">15.29%</td><td class="num">14.64%</td></tr>
+        <tr><td>运动</td><td class="num">20.00%</td><td class="num">13.71%</td><td class="num">41.00%</td><td class="num">25.29%</td></tr>
+        <tr><td>时空一致性</td><td class="num">14.71%</td><td class="num">27.36%</td><td class="num">25.29%</td><td class="num best">32.64%</td></tr>
+        <tr><td>视觉美学</td><td class="num">19.93%</td><td class="num">28.00%</td><td class="num">19.57%</td><td class="num best">32.50%</td></tr>
+        <tr class="ours"><td>总体偏好</td><td class="num">21.57%</td><td class="num">4.21%</td><td class="num">27.71%</td><td class="num best">46.50%</td></tr>
+        <tr><td rowspan="6">HappyOyster</td><td>语义跟随</td><td class="num best">29.44%</td><td class="num">51.50%</td><td class="num">5.44%</td><td class="num">13.63%</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">15.44%</td><td class="num">42.81%</td><td class="num">2.25%</td><td class="num">39.50%</td></tr>
+        <tr><td>运动</td><td class="num best">24.56%</td><td class="num">11.88%</td><td class="num">44.63%</td><td class="num">18.94%</td></tr>
+        <tr><td>时空一致性</td><td class="num">10.44%</td><td class="num">18.19%</td><td class="num">13.69%</td><td class="num best">57.69%</td></tr>
+        <tr><td>视觉美学</td><td class="num">23.81%</td><td class="num">1.13%</td><td class="num">22.19%</td><td class="num best">52.88%</td></tr>
+        <tr class="ours"><td>总体偏好</td><td class="num">27.06%</td><td class="num">2.19%</td><td class="num">7.63%</td><td class="num best">63.13%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="caption">「都好」与「都差」被保留为两种不同的同质结果，而非合并成「平手」。</div>
+
+  <p>EchoWM 在总体偏好上对两个对手都取得最大票份：对 LingBot-World-v2 <strong>46.50%</strong>，对 HappyOyster <strong>63.13%</strong>。对 LBW-v2 还在语义跟随（34.00%）、时空一致性（32.64%）与视觉美学（32.50%）上领先，而初始世界一致性被「都好」判断主导（62.36%）、运动最常被判「都差」（41.00%）。对 HappyOyster 最明显的优势是时空一致性（57.69%）与视觉美学（52.88%）。</p>
+
+  <div class="highlight">
+    <p><strong>论文明确点出的弱项：在与 HappyOyster 的对比中语义跟随仍是短板——HappyOyster 在 29.44% 的判断中被偏好，EchoWM 只有 13.63%，另有 51.50% 被判为「都好」。</strong></p>
+  </div>
+
+  <h4 class="sub">表 8：场景级用户研究（99 例，百分比）</h4>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th rowspan="2">场景</th><th rowspan="2">维度</th><th colspan="4">vs. LingBot-World-v2（7 名标注者）</th><th colspan="4">vs. HappyOyster（8 名标注者）</th></tr>
+        <tr><th>LBW-v2</th><th>都好</th><th>都差</th><th>EchoWM</th><th>HappyOyster</th><th>都好</th><th>都差</th><th>EchoWM</th></tr>
+      </thead>
+      <tbody>
+        <tr><td rowspan="6">自动驾驶</td><td>语义跟随</td><td class="num">30.48</td><td class="num">29.52</td><td class="num">17.14</td><td class="num">22.86</td><td class="num">18.33</td><td class="num">44.17</td><td class="num">13.33</td><td class="num">24.17</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">3.81</td><td class="num">66.67</td><td class="num">15.24</td><td class="num">14.29</td><td class="num">10.83</td><td class="num">50.00</td><td class="num">0.00</td><td class="num">39.17</td></tr>
+        <tr><td>运动</td><td class="num">21.90</td><td class="num">6.67</td><td class="num">42.86</td><td class="num">28.57</td><td class="num">5.83</td><td class="num">10.83</td><td class="num">35.83</td><td class="num">47.50</td></tr>
+        <tr><td>时空一致性</td><td class="num">10.48</td><td class="num">31.43</td><td class="num">29.52</td><td class="num">28.57</td><td class="num">10.00</td><td class="num">24.17</td><td class="num">12.50</td><td class="num">53.33</td></tr>
+        <tr><td>视觉美学</td><td class="num">11.43</td><td class="num">34.29</td><td class="num">21.90</td><td class="num">32.38</td><td class="num">19.17</td><td class="num">3.33</td><td class="num">17.50</td><td class="num">60.00</td></tr>
+        <tr class="ours"><td>总体偏好</td><td class="num">24.76</td><td class="num">1.90</td><td class="num">30.48</td><td class="num best">42.86</td><td class="num">14.17</td><td class="num">3.33</td><td class="num">7.50</td><td class="num best">75.00</td></tr>
+        <tr><td rowspan="6">具身机器人</td><td>语义跟随</td><td class="num">12.90</td><td class="num">9.45</td><td class="num">42.17</td><td class="num">35.48</td><td class="num best">42.94</td><td class="num">41.53</td><td class="num">6.85</td><td class="num">8.67</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">7.37</td><td class="num">60.60</td><td class="num">21.66</td><td class="num">10.37</td><td class="num">21.37</td><td class="num">42.14</td><td class="num">2.02</td><td class="num">34.48</td></tr>
+        <tr><td>运动</td><td class="num">21.20</td><td class="num">7.83</td><td class="num">53.46</td><td class="num">17.51</td><td class="num">31.45</td><td class="num">7.46</td><td class="num">52.62</td><td class="num">8.47</td></tr>
+        <tr><td>时空一致性</td><td class="num">15.90</td><td class="num">25.58</td><td class="num">34.10</td><td class="num">24.42</td><td class="num">10.89</td><td class="num">17.74</td><td class="num">18.15</td><td class="num">53.23</td></tr>
+        <tr><td>视觉美学</td><td class="num">22.81</td><td class="num">28.34</td><td class="num">24.42</td><td class="num">24.42</td><td class="num">30.44</td><td class="num">1.01</td><td class="num">29.64</td><td class="num">38.91</td></tr>
+        <tr class="ours"><td>总体偏好</td><td class="num">22.35</td><td class="num">3.00</td><td class="num">39.63</td><td class="num best">35.02</td><td class="num">40.93</td><td class="num">1.81</td><td class="num">11.69</td><td class="num best">45.56</td></tr>
+        <tr><td rowspan="6">多人社交</td><td>语义跟随</td><td class="num">21.43</td><td class="num">28.57</td><td class="num">14.29</td><td class="num">35.71</td><td class="num">12.50</td><td class="num">62.50</td><td class="num">6.25</td><td class="num">18.75</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">21.43</td><td class="num">64.29</td><td class="num">7.14</td><td class="num">7.14</td><td class="num">6.25</td><td class="num">62.50</td><td class="num">0.00</td><td class="num">31.25</td></tr>
+        <tr><td>运动</td><td class="num">14.29</td><td class="num">42.86</td><td class="num">14.29</td><td class="num">28.57</td><td class="num">0.00</td><td class="num">31.25</td><td class="num">43.75</td><td class="num">25.00</td></tr>
+        <tr><td>时空一致性</td><td class="num">21.43</td><td class="num">42.86</td><td class="num">0.00</td><td class="num">35.71</td><td class="num">0.00</td><td class="num">12.50</td><td class="num">6.25</td><td class="num">81.25</td></tr>
+        <tr><td>视觉美学</td><td class="num">28.57</td><td class="num">28.57</td><td class="num">7.14</td><td class="num">35.71</td><td class="num">18.75</td><td class="num">0.00</td><td class="num">12.50</td><td class="num">68.75</td></tr>
+        <tr class="ours"><td>总体偏好</td><td class="num">28.57</td><td class="num">7.14</td><td class="num">7.14</td><td class="num best">57.14</td><td class="num">12.50</td><td class="num">0.00</td><td class="num">6.25</td><td class="num best">81.25</td></tr>
+        <tr><td rowspan="6">自然户外</td><td>语义跟随</td><td class="num">17.86</td><td class="num">16.43</td><td class="num">37.86</td><td class="num">27.86</td><td class="num best">46.88</td><td class="num">43.75</td><td class="num">6.88</td><td class="num">2.50</td></tr>
+        <tr><td>初始世界一致性</td><td class="num">6.43</td><td class="num">67.14</td><td class="num">13.57</td><td class="num">12.86</td><td class="num">21.88</td><td class="num">34.38</td><td class="num">1.25</td><td class="num">42.50</td></tr>
+        <tr><td>运动</td><td class="num">15.71</td><td class="num">7.86</td><td class="num">51.43</td><td class="num">25.00</td><td class="num">38.75</td><td class="num">10.00</td><td class="num">41.25</td><td class="num">10.00</td></tr>
+        <tr><td>时空一致性</td><td class="num">15.71</td><td class="num">21.43</td><td class="num">26.43</td><td class="num">36.43</td><td class="num">13.13</td><td class="num">14.37</td><td class="num">8.13</td><td class="num">64.38</td></tr>
+        <tr><td>视觉美学</td><td class="num">14.29</td><td class="num">28.57</td><td class="num">22.86</td><td class="num">34.29</td><td class="num">28.75</td><td class="num">0.63</td><td class="num">21.88</td><td class="num">48.75</td></tr>
+        <tr class="ours"><td>总体偏好</td><td class="num">17.86</td><td class="num">4.29</td><td class="num">31.43</td><td class="num best">46.43</td><td class="num">41.25</td><td class="num">1.25</td><td class="num">8.75</td><td class="num best">48.75</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>总体偏好上 EchoWM 在四个场景组对 LBW-v2 全面领先（票份从具身机器人的 35.02% 到多人社交的 57.14%）；对 HappyOyster 在自动驾驶（75.00%）与多人社交（81.25%）上被强烈偏好，而在具身机器人（45.56% vs 40.93%）与自然户外（48.75% vs 41.25%）上优势收窄。</p>
+
+  <div class="highlight">
+    <p><strong>维度级拆分暴露出局部失效模式（论文自陈）：对 HappyOyster，EchoWM 在具身机器人场景只拿到 8.67% 的语义跟随票、在自然户外场景只有 2.50%——尽管在这两个场景的总体偏好上仍然领先。</strong></p>
+  </div>
+</div>
+
+<div class="section">
+  <h2>十、定性分析：五条能力轴</h2>
+
+  <p>定量基准只在预定义协议下衡量性能，无法完整展示「可进入的全模态世界」的宽度。论文沿五条互补能力轴组织定性分析，检验<strong>同一个相机意图接口在世界、视角、主体、空间证据、输出模态与交互时长改变时是否仍然有效</strong>。</p>
+
+  <h4 class="sub">1. 第一人称跨世界泛化</h4>
+  <p>在同一第一人称轨迹表示下覆盖游戏渲染世界、真实场景、奇幻环境与风格化内容（图 16）。每行为时序有序输出帧，因此世界外观与布局的变化可以在<strong>不改变交互接口</strong>的前提下被检视。结论是：跨多样世界分布的观察者中心导航，<strong>不需要领域专用控制器</strong>。</p>
+
+  <h4 class="sub">2. 第三人称主体与相机控制</h4>
+  <p>覆盖人类、动物、其他前景主体、以及人类与额外主体共存的场景（图 18）。与显式角色轨迹不同，这里的条件指定的是<strong>期望的观测演化</strong>，关联的主体运动与相机–角色关系由学到的世界先验决定。检验点在于：一个共享接口能否在不同主体类型上产生连贯的相机–角色演化，而不需要视角专用或具身专用控制器。</p>
+
+  <h4 class="sub">3. 通过 3D 重建看空间一致性</h4>
+  <p>逐帧视觉质量本身不能证明生成视图描述了一个连贯 3D 场景。论文把从生成序列得到的 3D 重建与用于重建的时序有序帧并列展示（图 19）。跨多样室内外设置，重建视图在视角变化下保留了可辨识的场景级布局与主要表面。</p>
+  <div class="highlight">
+    <p><strong>论文在这里主动降调：由于结果也依赖下游重建流程，这被当作多视一致性的<em>定性支持证据</em>，而不是对度量几何精度的主张。</strong></p>
+  </div>
+
+  <h4 class="sub">4. 超出训练域的泛化</h4>
+  <p><strong>训练混合中既不含 2D/2.5D 游戏数据，也不含机器人数据。</strong>图 17 在这两个未见域上评估同一相机意图接口：上方几行为 2D/2.5D 游戏场景，下方几行为机器人环境。在展示的 rollout 中 EchoWM 维持了连贯的视角演化并保持主要场景或主体结构。论文同样限定其性质：这是跨域泛化的定性证据，<strong>而非领域专用训练覆盖的证据</strong>。</p>
+
+  <h4 class="sub">5. 原生同步音视频生成</h4>
+  <p>检验模型在环境声、背景音乐与角色语音上的原生联合生成。图 20 把每个结构化世界与音频描述、带时间戳的输出帧、生成波形与对数频率谱图配对展示。四个例子在同一生成序列内包含场景环境音与前景音效、音乐伴奏与口语对白。这些例子评估的是<strong>生成声音与可见内容之间的同步</strong>，并<strong>不设定一个单独监督的 action-to-audio 控制器</strong>。</p>
+
+  <div class="figure">
+    <img src="wm_figures/fig10_native_av.jpg" alt="原生同步音视频生成">
+    <div class="caption">图 20：原生同步音视频生成。每个例子把世界与音频描述、带时间戳的视频帧、生成波形与对数频率谱图配对展示。这些案例在<strong>同一段生成音视频序列内</strong>包含环境声、背景音乐与角色语音，而不是把音频作为后处理叠加上去。</div>
+  </div>
+
+  <h4 class="sub">6. 多轮音视频续写与视觉记忆</h4>
+  <p>图 21 展示穿越并<strong>重访</strong>八个不同场景的长程轨迹。每行按时间顺序采样，因此「回到早先视点」这一动作直接暴露布局、外观与场景身份在中间运动之后是否仍然连贯。返回的视图在中间运动后保留了主要场景布局、外观与身份线索，为「模型能跨多轮复用先前视觉上下文」提供定性证据。</p>
+</div>
+
+<div class="section">
+  <h2>十一、消融研究</h2>
+
+  <p>消融围绕轨迹尺度、相机意图语义、推理时速度控制、以及第 4 节引入的音视频预训练任务混合展开。</p>
+
+  <h3>11.1 轨迹表示与尺度校准</h3>
+
+  <p>轨迹通路必须<strong>训练时数值稳定、推理时对位移幅度敏感</strong>。两项性质被分开评估，原因是：<strong>WBench 为稳健的开放域打分会对轨迹尺度做适配，这可能掩盖绝对运动幅度上的误差。</strong></p>
+
+  <p><strong>定性尺度控制（图 22）。</strong>在匹配的参考观测与导航条件下，LingBot-World-v2 在相机接近前景角色或显著场景结构时会突然改变表观主体尺度，使最终距离与接近速率难以控制；EchoWM 使用的固定全局平移尺度<strong>跨样本保留了所请求位移的相对幅度</strong>，产出更渐进、更可预测的尺度响应。</p>
+
+  <p><strong>推理时速度控制（图 23）。</strong>构造共享同一参考观测、方向与旋转、<strong>只改变平移幅度</strong>的轨迹组。对每组测量生成视频中的实际位移，报告其与所请求位移的相关性、响应斜率与绝对尺度误差。相应的响应曲线检验的正是核心区分：<strong>逐片段缩放会去掉跨片段幅度，而 §3.3 的固定全局尺度把轨迹幅度保留为一项用户控制</strong>。对多 chunk rollout 还报告跨 chunk 边界的实际速度变化，以检验某种归一化策略是否引入了人为过渡。</p>
+
+  <h3>11.2 跨视角的相机意图建模</h3>
+
+  <p>定性检验一个相机意图接口能否在第一人称支持直接观察者运动、在第三人称支持协同的相机–角色演化，而不需要视角专用控制器。</p>
+
+  <div class="figure">
+    <img src="wm_figures/fig11_viewpoint_ablation.jpg" alt="视角语义与第三人称跟踪定性对比">
+    <div class="caption">图 24：视角语义与第三人称跟踪的定性对比。LBW2 与 EchoWM 在第一人称（FPP）、第三人称人物（TPP-Human）、第三人称物体（TPP-Ball）三类情形下接收匹配的参考观测与导航条件。<strong>FPP 例子中 LBW2 随 rollout 推进切换成了外部视角观测，而 EchoWM 保持了所请求的第一人称语义</strong>；两个 TPP 例子中 LBW2 把受控主体丢出画面，EchoWM 则始终让人物或球保持可见，并在整段序列中维持更稳定的相机–主体关系。</div>
+  </div>
+
+  <p>论文把这些例子定位为「显式视角语义 + 共享相机意图条件」作用的<strong>定性证据</strong>。</p>
+</div>
+
+<div class="section">
+  <h2>十二、讨论：五条超越具体骨干的设计原则</h2>
+
+  <p>EchoWM 连接了两条此前大体独立发展的方向：生成式音视频媒体与交互式世界模型。论文把其设计归纳为五条原则。</p>
+
+  <div class="innovations">
+    <div class="card">
+      <div class="num">1</div>
+      <h3>把交互建立在观测意图之上</h3>
+      <p>不为每个视角定义单独的控制语义，而是描述用户<strong>打算如何观察与穿越</strong>世界。同一份相机意图在第一人称场景实现为观察者运动，在第三人称场景实现为协同的相机与角色演化。这让模型从数据中学习合理的相机–角色耦合，同时电影化视频与游戏录像分别贡献关于观测、构图与世界响应的互补证据。</p>
+    </div>
+    <div class="card">
+      <div class="num">2</div>
+      <h3>在世界层面表示交互</h3>
+      <p>输入设备与基准用不同的动作词表表达导航，但其效果通常可以表示为共同的相机空间变化。把离散与连续输入都转成共享相对轨迹，避免把生成器绑定到某一特定输入布局或动作编码器上。<strong>论文同时限定：该观察适用于导航与视角相关动作，并不意味着任意角色行为都可以还原为相机运动。</strong></p>
+    </div>
+    <div class="card">
+      <div class="num">3</div>
+      <h3>让尺度与视角语义显式化</h3>
+      <p>逐样本归一化可能让优化更容易，却移除了交互条件本应表示的相对位移。一个稳健的数据集级尺度跨源保留运动关系，并让相邻 rollout chunk 处于同一速度尺度，避免归一化引起的速度跳变。同时<strong>几何本身并不指定一个旋转是自我中心的、跟随角色的还是环绕式的</strong>——以视角为条件把相机意图与其依场景而定的实现分离开。</p>
+    </div>
+    <div class="card">
+      <div class="num">4</div>
+      <h3>把音频留在生成的世界内部</h3>
+      <p>在被动媒体里音频丰富呈现；在可进入的世界里，它还在视觉 rollout 被导航时提供环境、画外与社交上下文。轨迹条件<strong>只进入视频流</strong>，因此不强加显式的 action-to-sound 控制器；环境声与语音仍是原生联合音视频过程的一部分。Joint-FT 在轨迹条件样本上优化这个过程，<strong>但轨迹仍然只通过模型已有的跨模态耦合到达音频</strong>。因此论文评估的是交互下的听觉连贯性，而不主张一项单独监督的 action-to-sound 能力。</p>
+    </div>
+    <div class="card">
+      <div class="num">5</div>
+      <h3>让每个训练阶段匹配其最干净的信号</h3>
+      <p>音视频生成与交互依赖不同的数据分布与目标。AV-CPT 用音频丰富与语音丰富的片段建立世界先验；Action-SFT 冻结该先验，用 control-clean 运动隔离导航能力的获取；一个更小的均衡集再支撑全模型的低学习率 Joint-FT。这套课程<strong>先分离能力获取，再允许两条通路互相适配</strong>。</p>
+    </div>
+  </div>
+
+  <p>论文由此解释为什么 EchoWM 不只是一个受控视频生成器：数据引擎提供互补的世界经验，共享交互条件使其<strong>可进入</strong>，联合骨干使其<strong>感知上可响应</strong>，续写则把一次次单独生成变成一段持续演化的音视频体验。</p>
+</div>
+
+<div class="section">
+  <h2>十三、局限（论文自陈）</h2>
+
+  <p>以下按论文原文的限定范围保留，不做弱化。</p>
+
+  <div class="highlight limits">
+    <p><strong>1. 动作空间的边界。</strong>EchoWM 目前聚焦于<strong>可由相对 6-DoF 轨迹表示</strong>的导航与视角相关动作。离散键盘状态通过该映射被支持，但模型<strong>不显式表示任意角色意图</strong>，如跳跃、攻击、物体操纵或机器人指令；也<strong>不实现传统游戏引擎的规则、碰撞状态或确定性状态转移</strong>。</p>
+    <p><strong>2. 没有显式持久 3D 记忆。</strong>因此几何、主体身份、世界状态与音频<strong>可能在反复续写中漂移</strong>。</p>
+    <p><strong>3. 交互范围受全局过滤器约束。</strong>只覆盖被全局过滤器保留的轨迹幅度；对<strong>显著更大的平移、更高速度或异常旋转的泛化未被建立</strong>。</p>
+    <p><strong>4. 位姿估计仍不完美。</strong>来自互联网与游戏录像的位姿即使经过过滤仍不完美，并<strong>可能与场景内容或运动模糊相关</strong>。</p>
+    <p><strong>5. 长程旋转漂移是主要挑战。</strong>旋转误差从 241 帧的 0.523° 升至 961 帧的 3.22°，在 Hard split 上达到 <strong>12.05°——高于 SANA-WM 的 10.02°</strong>。241 帧 Hard split 上 SANA-WM 的 R / T / CMC 也全面优于 EchoWM。</p>
+    <p><strong>6. 语义跟随是相对弱项。</strong>用户研究中对 HappyOyster 的语义跟随只有 13.63% vs 29.44%；具身机器人场景仅 8.67%、自然户外仅 2.50%，<strong>尽管在这两个场景的总体偏好上仍领先</strong>。</p>
+    <p><strong>7. ΔIQ 需与绝对水平联读。</strong>论文自己指出：某些基线更小的 IQ 跌幅可能只是反映了<strong>始终偏低的成像质量</strong>，而非更强的长程质量保持。</p>
+    <p><strong>8. 音频未被轨迹直接监督。</strong>相机分支只作用于视频 token；轨迹到声音的关联完全依赖既有跨模态耦合，Action-SFT 阶段还<strong>关闭</strong>了音频损失。</p>
+  </div>
+</div>
+
+<div class="section">
+  <h2>十四、结论</h2>
+
+  <p>EchoWM 是面向<strong>可进入生成式媒体</strong>的全模态世界模型，在通用场景与游戏场景上桥接生成式媒体与交互式世界建模。它把交互组织在<strong>相机意图</strong>周围，使第一人称观察者运动与第三人称相机–角色演化可以作为「世界如何被观察」的<strong>不同实现</strong>被同一套机制学习；并把这一视角与互补的「游戏录像–仿真–互联网」数据引擎、尺度一致的轨迹条件、以及渐进的「音视频 → 动作」课程结合起来。</p>
+
+  <ul>
+    <li>持续音视频预训练先从 AV-rich 数据学习；</li>
+    <li>动作微调冻结这个世界先验，从 control-clean 运动中学习视觉导航；</li>
+    <li>低学习率联合微调在更小的、两方面都高质量的集合上收束二者。</li>
+  </ul>
+
+  <p>声音始终是联合生成世界的一部分，在交互过程中提供感知上下文。最终模型在<strong>一个系统内</strong>支持第一/第三人称交互、原生联合音视频输出与多轮续写。更宏观地说，论文认为这些结果指出了一条路径：<strong>从只能被观看的生成内容，走向可以被持续进入并施加影响的全模态世界。</strong></p>
+</div>
+
+<div class="footer">
+  <p>本报告基于 <strong>EchoWM: Open and Enterable Omnimodal World Models</strong>（arXiv:2608.23189v1 [cs.CV]，2026 年 8 月 24 日）整理，图片均自原论文 PDF 提取。</p>
+  <p>项目主页：<a href="https://echo-team-joy-future-academy-jd.github.io/Echo-1.5-Page/wm">echo-team-joy-future-academy-jd.github.io/Echo-1.5-Page/wm</a></p>
+  <p>代码：<a href="https://github.com/jd-opensource/JoyAI-Echo">github.com/jd-opensource/JoyAI-Echo</a></p>
+</div>
+
+</div><!-- /container -->
+</body>
+</html>

@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="大模型后训练与强化学习后训练工程详解：SFT、奖励、PPO、GRPO、DPO、rollout、Agent 多轮轨迹、分布式系统、评测与排障。">
+  <meta name="color-scheme" content="light dark">
+  <title>大模型后训练与 RL 后训练｜从 Rollout 到策略更新</title>
+  <style>
+    :root{--bg:#f5f6f8;--paper:#fff;--ink:#172437;--muted:#526176;--line:#d9e0e9;--soft:#edf1f6;--accent:#2155cd;--tint:#edf3ff;--green:#126b58;--green-bg:#edf8f2;--amber:#85500d;--amber-bg:#fff7e8;--red:#b43838;--code:#142031;--code-ink:#e1e9f7;--shadow:0 8px 32px #14203108;color-scheme:light}
+    :root[data-theme="dark"]{--bg:#101720;--paper:#17212e;--ink:#e4ebf7;--muted:#afbed2;--line:#344357;--soft:#202f42;--accent:#92b6ff;--tint:#1e3050;--green:#7cdbc0;--green-bg:#193a35;--amber:#f0c785;--amber-bg:#392f20;--red:#ffaaaa;--code:#0d1521;--code-ink:#e1e9f7;--shadow:none;color-scheme:dark}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 system-ui,-apple-system,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}a{color:var(--accent);text-underline-offset:3px}button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}button{border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);padding:7px 13px}button:hover{background:var(--soft)}button[aria-pressed="true"]{background:var(--tint);border-color:var(--accent);color:var(--accent)}[hidden]{display:none!important}.skip{position:fixed;left:16px;top:-100px;z-index:20;background:var(--paper);padding:8px 16px}.skip:focus{top:10px}.topbar{position:sticky;top:0;z-index:10;background:var(--paper);border-bottom:1px solid var(--line)}.topbar-inner{max-width:1510px;margin:auto;padding:12px 30px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-size:14px;font-weight:750;letter-spacing:.02em}.brand span{color:var(--accent)}.toolbar{display:flex;gap:8px}.toolbar button{font-size:13px}.progress{height:3px;background:var(--soft)}.progress span{display:block;width:0;height:100%;background:var(--accent)}.layout{max-width:1450px;margin:auto;display:grid;grid-template-columns:245px minmax(0,1fr);gap:48px;padding:32px 28px 70px}.sidebar{position:sticky;top:88px;align-self:start;max-height:calc(100vh - 106px);overflow:auto;padding:4px 12px 15px 0;scrollbar-width:thin}.nav-title{font-size:12px;letter-spacing:.12em;color:var(--muted);font-weight:750;margin:0 0 10px}.search-label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}#toc-search{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 10px;color:var(--ink);width:100%;font-size:13px;margin-bottom:13px}.toc{display:grid;gap:2px}.toc a{display:flex;gap:9px;align-items:baseline;text-decoration:none;color:var(--muted);font-size:13px;line-height:1.6;padding:7px 9px;border-left:2px solid transparent;border-radius:0 6px 6px 0}.toc a span{font:11px/1.7 ui-monospace,monospace;color:var(--muted);min-width:18px}.toc a:hover,.toc a[aria-current="location"]{color:var(--accent);background:var(--tint);border-left-color:var(--accent)}.sidebar-note{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;margin-top:18px}.main{min-width:0;max-width:1040px}.hero{padding:35px 0 36px;border-bottom:1px solid var(--line);margin-bottom:30px}.eyebrow{font:12px/1.5 ui-monospace,monospace;letter-spacing:.16em;color:var(--accent);text-transform:uppercase}.hero h1{font-size:clamp(32px,4.5vw,56px);letter-spacing:-.04em;line-height:1.22;margin:18px 0}.hero h1 span{color:var(--accent)}.lead{font-size:19px;line-height:1.8;color:var(--muted);max-width:790px}.meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--muted);margin-top:24px}.tag{border:1px solid var(--line);padding:2px 8px;border-radius:5px}.summary{border-left:4px solid var(--accent);padding:14px 22px;background:var(--tint);margin-top:26px}.summary p{margin:0}.chapter{background:var(--paper);padding:30px 34px;margin-bottom:24px;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.chapter-head{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:14px}.chapter-number{font:13px/1.5 ui-monospace,monospace;color:var(--accent);flex:none}h2{font-size:25px;letter-spacing:-.02em;line-height:1.45;margin:0}h3{font-size:19px;margin:27px 0 10px;line-height:1.5}h4{font-size:16px;margin:19px 0 7px}p{margin:12px 0}ul,ol{padding-left:23px;margin:12px 0}li{margin:7px 0}strong{font-weight:720}.subtle,.caption{color:var(--muted);font-size:13px}.caption{margin:10px 0 0}.callout{padding:15px 19px;border-radius:6px;background:var(--tint);border-left:3px solid var(--accent);margin:18px 0}.callout p:first-child{margin-top:0}.callout p:last-child{margin-bottom:0}.warning{background:var(--amber-bg);border-color:var(--amber);color:var(--ink)}.good{background:var(--green-bg);border-color:var(--green)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:18px 0}.card{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:18px 20px;min-width:0}.card h3,.card h4{margin-top:0}.card p:last-child{margin-bottom:0}.table-wrap{overflow:auto;margin:17px 0;border:1px solid var(--line);border-radius:8px}table{border-collapse:collapse;width:100%;font-size:14px;min-width:630px}th,td{padding:12px 14px;vertical-align:top;text-align:left;border-bottom:1px solid var(--line)}th{background:var(--soft);font-weight:700}tr:last-child td{border-bottom:0}td:first-child{font-weight:600}td ul{margin:0;padding-left:18px}.compact-table{min-width:490px}.formula{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:17px 20px;overflow:auto;font:16px/1.95 "Cambria Math","STIX Two Math",Georgia,serif;margin:18px 0;white-space:nowrap}.formula .explain{font:13px/1.7 system-ui,sans-serif;white-space:normal;color:var(--muted);margin-top:8px}.ref{font-size:12px;white-space:nowrap;text-decoration:none;font-weight:650}code{font: .86em/1.6 ui-monospace,"SFMono-Regular",Consolas,monospace;background:var(--soft);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}pre{background:var(--code);color:var(--code-ink);padding:22px;border-radius:9px;overflow:auto;line-height:1.7;font-size:13px;tab-size:4}pre code{padding:0;background:none;color:inherit;font-size:inherit;overflow-wrap:normal}.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}.flow-step{border:1px solid var(--line);padding:17px;border-radius:8px;position:relative;min-width:0}.flow-step .step-index{font:12px ui-monospace,monospace;color:var(--accent)}.flow-step strong{display:block;font-size:17px;margin:6px 0}.flow-step p{font-size:13px;color:var(--muted);margin:0}.flow-step.rollout{background:var(--tint);border-color:var(--accent)}.flow-return{grid-column:1/-1;text-align:center;font-size:13px;padding:9px;border-bottom:2px solid var(--accent);color:var(--accent)}.pipeline{display:flex;align-items:stretch;gap:8px;margin:22px 0}.pipeline div{flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--soft);padding:13px 10px;text-align:center;font-size:14px}.pipeline b{display:block;color:var(--accent)}.pipeline .arrow{flex:0;align-self:center;background:none;border:0;padding:0;color:var(--muted)}.token-line{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.token{border:1px solid var(--line);background:var(--soft);border-radius:5px;font:12px/1.7 ui-monospace,monospace;padding:8px 10px}.token.action{background:var(--tint);border-color:var(--accent)}.token.observation{background:var(--green-bg);border-color:var(--green)}.token small{display:block;color:var(--muted)}.lab{border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:23px;margin:22px 0}.lab h3{margin:0 0 8px}.lab-controls{display:flex;gap:9px;flex-wrap:wrap;margin:13px 0}.lab-controls button{font-size:13px}.rewards-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}.field label{display:block;font-size:13px;margin-bottom:5px}.field input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}.statline{font-size:14px;font-variant-numeric:tabular-nums;margin:12px 0}.bar-row{display:grid;grid-template-columns:70px minmax(0,1fr) 75px;align-items:center;gap:10px;font-size:13px;margin:10px 0}.bar-track{position:relative;height:19px;background:var(--paper);border-radius:4px;overflow:hidden}.bar-track:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--muted);z-index:1}.bar-fill{position:absolute;top:3px;height:13px;background:var(--accent);border-radius:2px;transition:left .18s,width .18s}.bar-fill.negative{background:var(--amber)}.bar-number{text-align:right;font-family:ui-monospace,monospace}.budget-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.budget-result{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}.budget-result div{background:var(--paper);padding:13px;border-radius:7px}.budget-result b{display:block;color:var(--accent);font-size:23px;font-variant-numeric:tabular-nums}.budget-result span{font-size:12px;color:var(--muted)}.error{color:var(--red);font-size:13px}.equation-label{font-family:system-ui,sans-serif;color:var(--accent);font-size:12px;display:block;margin-bottom:7px}.timeline-row{display:grid;grid-template-columns:110px 1fr;gap:10px;margin:12px 0;align-items:center;font-size:13px}.timeline-lane{display:flex;min-width:0;gap:4px}.timeline-lane span{background:var(--tint);color:var(--accent);border:1px solid var(--line);padding:7px 9px;text-align:center;flex:1}.timeline-lane .idle{background:var(--soft);color:var(--muted)}details{border-top:1px solid var(--line);padding:13px 0}summary{cursor:pointer;font-weight:650}details p{font-size:15px}.checklist{list-style:none;padding-left:0}.checklist li{position:relative;padding-left:25px}.checklist li:before{content:"□";position:absolute;left:0;color:var(--accent)}.sources{font-size:14px;overflow-wrap:anywhere}.sources li{margin:14px 0;padding-left:4px}.sources small{display:block;color:var(--muted)}.footer{font-size:13px;color:var(--muted);padding:18px 0 0;text-align:center}.mobile-only{display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.nojs{padding:10px 18px;background:var(--amber-bg);color:var(--amber)}
+    @media(max-width:1180px){.layout{grid-template-columns:210px minmax(0,1fr);gap:24px;padding-left:20px;padding-right:20px}.chapter{padding:27px}.hero h1{font-size:44px}}
+    @media(max-width:900px){.layout{display:block;max-width:850px;padding:20px}.sidebar{position:static;max-height:none;padding:17px;background:var(--paper);border:1px solid var(--line);border-radius:9px;margin-bottom:22px}.sidebar.nav-collapsed{display:none}.mobile-only{display:inline-block}.toc{grid-template-columns:1fr 1fr}.sidebar-note{display:none}.hero{padding-top:14px}.topbar-inner{padding:10px 20px}.brand{font-size:12px}.hero h1{font-size:42px}}
+    @media(max-width:600px){body{font-size:15px}.layout{padding:14px 12px 45px}.topbar-inner{padding:10px 12px;gap:6px}.brand{max-width:140px;line-height:1.5}.toolbar{gap:5px}.toolbar button{padding:5px 8px;font-size:12px}.hero h1{font-size:34px}.lead{font-size:16px}.hero{padding:17px 6px 25px}.chapter{padding:22px 18px;border-radius:9px}.chapter-head{gap:8px}h2{font-size:21px}h3{font-size:18px}.grid{grid-template-columns:1fr}.flow{grid-template-columns:1fr 1fr}.flow-step{padding:13px}.flow-step strong{font-size:15px}.pipeline{flex-direction:column}.pipeline .arrow{transform:rotate(90deg)}.rewards-grid{grid-template-columns:1fr 1fr}.budget-fields,.budget-result{grid-template-columns:1fr}.budget-result div{display:flex;align-items:center;justify-content:space-between;gap:10px}.budget-result b{font-size:21px}.lab{padding:16px}.toc{grid-template-columns:1fr}.timeline-row{grid-template-columns:1fr;gap:4px}.timeline-lane span{padding:7px 3px;font-size:11px}.formula{padding:14px;font-size:15px}.meta{gap:6px 12px}.summary{padding:12px 15px}.bar-row{grid-template-columns:52px minmax(0,1fr) 56px;gap:6px}.table-wrap{margin-left:0;margin-right:0}pre{padding:15px;font-size:12px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.bar-fill{transition:none}}
+    @media print{:root,:root[data-theme="dark"]{--bg:#fff;--paper:#fff;--ink:#000;--muted:#444;--line:#bbb;--soft:#f4f4f4;--accent:#174699;--tint:#f1f4fa;--green:#185c40;--green-bg:#f4f8f4;--amber:#68410d;--amber-bg:#faf6ef;--code:#f4f4f4;--code-ink:#000}.topbar,.sidebar,.skip,.lab-controls,.no-print{display:none!important}.layout{display:block;max-width:none;padding:0}.main{max-width:none}body{font-size:10pt;line-height:1.65}.hero h1{font-size:30pt}.hero{padding:10px 0}.chapter{box-shadow:none;padding:16px 0;border:0;border-top:1px solid #999;border-radius:0;margin-bottom:12px}.chapter-head{break-after:avoid}h2,h3,h4{break-after:avoid}.card,.flow-step,.formula,.lab,pre,tr{break-inside:avoid}a{color:inherit;text-decoration:none}.table-wrap{overflow:visible}table{min-width:0;font-size:9pt}th,td{padding:7px}pre{white-space:pre-wrap;font-size:8pt}.formula{white-space:normal}.caption{font-size:9pt}.footer{font-size:9pt}}
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">跳至正文</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">LLM KNOWLEDGE <span>/ POST-TRAINING</span></div>
+    <div class="toolbar">
+      <button class="mobile-only" id="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="true">目录</button>
+      <button id="theme-toggle" type="button" aria-pressed="false">深色阅读</button>
+      <button id="print-button" type="button">打印 / PDF</button>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"><span id="reading-progress"></span></div>
+</header>
+<noscript><div class="nojs">正文、公式、目录和参考资料可直接阅读；主题切换与两个计算演示需要 JavaScript。打印可使用浏览器菜单。</div></noscript>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="文档目录">
+    <p class="nav-title">阅读导航 / CONTENTS</p>
+    <label class="search-label" for="toc-search">筛选章节标题或关键词</label>
+    <input id="toc-search" type="search" placeholder="例如：rollout、PPO、显存" autocomplete="off">
+    <nav class="toc" id="toc">
+      <a href="#overview" data-keywords="入门 总览 闭环"><span>01</span>一张图理解后训练</a>
+      <a href="#landscape" data-keywords="SFT RLHF RLAIF RLVR DPO"><span>02</span>技术地图与路线选择</a>
+      <a href="#sft" data-keywords="监督 微调 数据 蒸馏"><span>03</span>SFT：建立初始行为</a>
+      <a href="#reward" data-keywords="奖励 RM verifier PRM ORM"><span>04</span>奖励与验证器</a>
+      <a href="#math" data-keywords="MDP 梯度 KL 熵 概率"><span>05</span>RL 数学最小集合</a>
+      <a href="#roles" data-keywords="actor critic reference old policy"><span>06</span>模型角色与策略版本</a>
+      <a href="#rollout" data-keywords="采样 prefill decode 推理 温度"><span>07</span>Rollout 全过程</a>
+      <a href="#trajectory" data-keywords="张量 mask logprob EOS 截断"><span>08</span>轨迹、张量与对齐</a>
+      <a href="#ppo" data-keywords="PPO GAE value clip"><span>09</span>PPO：带 Critic 的更新</a>
+      <a href="#grpo" data-keywords="GRPO 分组 优势 advantage"><span>10</span>GRPO：组内比较</a>
+      <a href="#dpo" data-keywords="DPO 偏好 离线"><span>11</span>DPO 与在线 RL 的区别</a>
+      <a href="#variants" data-keywords="DAPO GSPO Dr. GRPO RLOO"><span>12</span>变体与目标差异</a>
+      <a href="#iteration" data-keywords="迭代 batch mini epoch"><span>13</span>一次完整训练迭代</a>
+      <a href="#agent" data-keywords="Agent 工具 多轮 环境 信用"><span>14</span>多轮 / Agent Rollout</a>
+      <a href="#systems" data-keywords="异步 分布式 显存 KV cache vLLM verl"><span>15</span>系统架构与性能</a>
+      <a href="#budget" data-keywords="超参 容量 batch tokens 计算器"><span>16</span>超参数与容量估算</a>
+      <a href="#evaluation" data-keywords="评估 指标 排障 reward hacking"><span>17</span>评估、监控与排障</a>
+      <a href="#recipe" data-keywords="落地 伪代码 配置 工程"><span>18</span>最小落地方案</a>
+      <a href="#faq" data-keywords="FAQ 面试 术语 常见问题"><span>19</span>常见误解与术语表</a>
+      <a href="#references" data-keywords="论文 来源 参考"><span>20</span>原始论文与官方资料</a>
+    </nav>
+    <p id="search-empty" class="subtle" hidden>没有匹配章节，可尝试“奖励”或“采样”。</p>
+    <p class="sidebar-note">建议顺序：先读 01–08 建立闭环，再按需阅读算法与工程章节。<br>纯静态单文件 · 无外部脚本依赖</p>
+  </aside>
+  <main class="main" id="main">
+    <header class="hero">
+      <div class="eyebrow">A field guide to language model reinforcement learning</div>
+      <h1>大模型后训练<br><span>从 Rollout 到策略更新</span></h1>
+      <p class="lead">把 SFT、奖励、PPO、GRPO 与分布式推理串成一条完整链路。既解释“为什么这样学”，也说明“一条回答怎样变成一次参数更新”。</p>
+      <div class="meta"><span>编写日期：2026-11-20</span><span>面向：算法 / 推理 / 训练工程师</span><span class="tag">20 个章节</span><span class="tag">2 个交互计算演示</span></div>
+      <div class="summary"><p><strong>核心视角：</strong>后训练不是一种算法，RL 也不只是一个 loss。它是由数据、生成策略、环境、奖励、梯度更新与独立评测共同构成的反馈系统。Rollout 是把“模型当前会做什么”变成“模型接下来从什么经验中学习”的关键桥梁。</p></div>
+      <p class="caption">以原始论文和官方实现文档为依据；重点解释可迁移的原理，不宣称覆盖截至编写日期的全部新算法。文中示例数值、容量估算和伪代码均用于教学，不代表实测结果或任何框架的默认配置。</p>
+    </header>
+
+    <section class="chapter" id="overview">
+      <div class="chapter-head"><span class="chapter-number">01</span><h2>一张图理解后训练</h2></div>
+      <p>预训练通过海量文本上的预测任务建立基础能力；后训练在此基础上，进一步塑造指令遵循、交互方式、特定任务能力与偏好。常见路线以监督微调建立初始策略，再通过偏好优化或在线强化学习调整行为。InstructGPT 展示了“示范数据 → SFT → 奖励模型 → PPO”的经典路径，但这并不是所有模型都必须依次执行的固定流水线。<a class="ref" href="#ref-instruct">[1]</a></p>
+      <div class="pipeline" aria-label="从预训练到后训练，再到部署评测的路径">
+        <div><b>基础模型</b>预训练所得能力</div><span class="arrow" aria-hidden="true">→</span>
+        <div><b>SFT / 冷启动</b>学会期望的行为形式</div><span class="arrow" aria-hidden="true">→</span>
+        <div><b>偏好优化 / RL</b>改变行为的相对概率</div><span class="arrow" aria-hidden="true">→</span>
+        <div><b>评测与部署</b>验证泛化与成本</div>
+      </div>
+      <h3>在线 RL 的六步反馈闭环</h3>
+      <div class="flow" role="group" aria-label="在线强化学习的六个阶段">
+        <div class="flow-step"><span class="step-index">01 / SAMPLE</span><strong>抽取任务</strong><p>从训练分布中选取 prompt、环境初始状态和任务配置。</p></div>
+        <div class="flow-step rollout"><span class="step-index">02 / ROLLOUT</span><strong>用当前策略采样</strong><p>生成回答或与工具交互，记录 token、动作、概率和版本。</p></div>
+        <div class="flow-step"><span class="step-index">03 / REWARD</span><strong>评价轨迹</strong><p>用规则、奖励模型或环境结果提供可学习的反馈。</p></div>
+        <div class="flow-step"><span class="step-index">04 / ADVANTAGE</span><strong>估计相对好坏</strong><p>PPO 可使用 Critic / GAE；GRPO 使用组内奖励比较。</p></div>
+        <div class="flow-step"><span class="step-index">05 / UPDATE</span><strong>更新策略参数</strong><p>在训练引擎中计算可微 log-prob、loss、反向传播。</p></div>
+        <div class="flow-step"><span class="step-index">06 / SYNC</span><strong>同步并验证</strong><p>发布新权重给生成引擎；在独立任务上检查是否真的进步。</p></div>
+        <div class="flow-return">新策略 → 新 Rollout → 新反馈；循环不是反复背诵同一批“正确答案”</div>
+      </div>
+      <p class="caption">这是 PPO / GRPO 类训练的概念流程；奖励、log-prob 计算和数据传输可在工程上并行调度。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-verl">[13]</a></p>
+      <div class="callout"><p><strong>一句话记忆：</strong>SFT 说“像这个示范一样回答”；RL 说“在你实际尝试的回答里，提高获得更好反馈的行为概率”。梯度不会穿过离散采样或外部判题器，而是通过所采样动作的对数概率进入模型。<a class="ref" href="#ref-instruct">[1]</a> <a class="ref" href="#ref-ppo">[2]</a></p></div>
+    </section>
+
+    <section class="chapter" id="landscape">
+      <div class="chapter-head"><span class="chapter-number">02</span><h2>技术地图：反馈来源与更新算法是两条轴</h2></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>路线</th><th>主要训练信号</th><th>训练循环是否必须生成</th><th>适合解决的问题</th></tr></thead>
+        <tbody>
+          <tr><td>SFT</td><td>prompt → 期望回答 / 完整示范轨迹</td><td>通常否；teacher forcing</td><td>指令格式、领域知识表达、工具协议、行为冷启动</td></tr>
+          <tr><td>DPO 类偏好优化</td><td>同一 prompt 的 chosen / rejected 配对</td><td>经典离线 DPO 不需要</td><td>已有较好偏好对时调整风格、有用性与偏好</td></tr>
+          <tr><td>RLHF</td><td>人类反馈，常先拟合成奖励模型</td><td>典型 PPO 路线需要</td><td>难以用严格规则描述的质量与偏好</td></tr>
+          <tr><td>RLAIF</td><td>AI 生成的偏好 / 评分反馈</td><td>取决于采用离线偏好优化还是在线 RL</td><td>扩展反馈规模，但须检验评判模型偏差</td></tr>
+          <tr><td>RLVR</td><td>可验证奖励，例如答案校验、测试通过</td><td>在线 RLVR 通常需要</td><td>数学、代码、结构化任务与可检查的环境目标</td></tr>
+          <tr><td>拒绝采样 + SFT / 蒸馏</td><td>筛选后的成功回答或教师轨迹</td><td>数据生产阶段需要，SFT 阶段不必</td><td>把采样或教师得到的高质量行为压入模型</td></tr>
+        </tbody>
+      </table></div>
+      <p class="caption">RLHF / RLAIF / RLVR 描述反馈来源，PPO / GRPO 描述优化方式；不能把它们放在同一维度上视为互斥算法。相关路线见 InstructGPT、Constitutional AI、DPO 与 DeepSeek-R1。<a class="ref" href="#ref-instruct">[1]</a> <a class="ref" href="#ref-dpo">[3]</a> <a class="ref" href="#ref-r1">[5]</a> <a class="ref" href="#ref-cai">[18]</a></p>
+      <div class="grid">
+        <div class="card"><h3>有优质答案，先考虑监督信号</h3><p>当目标行为可以稳定示范时，SFT 是清晰的基线。把格式或工具调用协议教会后，再研究奖励是否能提供超出示范的增益。</p></div>
+        <div class="card"><h3>容易判断好坏，才有在线探索空间</h3><p>如果题目难以直接写出优秀示范，却能可靠验证结果，在线采样和奖励更新就有价值。前提是模型至少偶尔产生有效探索。</p></div>
+      </div>
+      <p class="subtle">以上两条是本教程的工程决策建议，而不是某一种方法必然优于另一种方法的结论。</p>
+      <div class="callout warning"><p><strong>不要把“做 RL”当成目标本身。</strong>必须先明确希望提升的能力、可信的奖励和独立评测。如果训练奖励与实际需求不一致，优化得越好也可能偏得越远。<a class="ref" href="#ref-instruct">[1]</a></p></div>
+    </section>
+
+    <section class="chapter" id="sft">
+      <div class="chapter-head"><span class="chapter-number">03</span><h2>SFT：建立可用的初始行为分布</h2></div>
+      <p>监督微调把 prompt 与目标回答序列作为训练样本。Teacher forcing 的含义是：预测某个位置时，输入该位置前的真实 token，而不是必须使用模型自己上一步生成的 token。因此，SFT 的一次训练前向不等同于自回归 rollout。<a class="ref" href="#ref-sft">[12]</a></p>
+      <div class="formula"><span class="equation-label">SUPERVISED FINE-TUNING</span>ℒ<sub>SFT</sub>(θ) = − E<sub>(x,y)∼D</sub> [ (1 / ∑<sub>t</sub> m<sub>t</sub>) ∑<sub>t</sub> m<sub>t</sub> log π<sub>θ</sub>(y<sub>t</sub> | x, y<sub>&lt;t</sub>) ]<div class="explain">m 为参与 loss 的位置掩码。这里展示按样本有效 token 数归一化的教学写法；实际 trainer 也可能按全 batch 有效 token 归一化，二者样本权重不同。</div></div>
+      <h3>数据设计比“再加几个 epoch”更重要</h3>
+      <ul>
+        <li><strong>对话模板一致：</strong>system / user / assistant 的角色标记、generation prompt、EOS 与工具消息序列化方式需要与 rollout 对齐。</li>
+        <li><strong>明确监督范围：</strong>completion-only 或 assistant-only loss 的目的，是只在所需目标 token 上学习；是否可用及具体行为要核对模板与 trainer。</li>
+        <li><strong>清理矛盾示范：</strong>同一协议中相互冲突的 JSON 格式、工具名称或停止行为，会使后续奖励难以解释。</li>
+        <li><strong>控制数据混合：</strong>领域、语言、长短回答与安全示范的配比，都应由独立评测约束，而不是只看训练 loss。</li>
+      </ul>
+      <p class="caption">掩码和对话模板的具体配置参见 SFTTrainer 官方文档；此处不假设所有框架默认只训练 assistant token。<a class="ref" href="#ref-sft">[12]</a></p>
+      <h3>冷启动 SFT 与推理蒸馏</h3>
+      <p>对于推理或工具任务，冷启动数据可以先提供可解析的思考 / 最终答案边界、调用格式和成功轨迹。蒸馏则用更强模型或搜索产生的数据训练学生。DeepSeek-R1 报告同时讨论了无冷启动的 R1-Zero 路线、带多阶段数据处理的 R1 路线以及向小模型蒸馏，不能把“某条路线能够直接 RL”理解为所有基础模型都不需要 SFT。<a class="ref" href="#ref-r1">[5]</a></p>
+      <div class="callout"><p><strong>能力边界：</strong>如果初始策略在某类题目上几乎无法产生任何成功样本，只有稀疏的 0/1 终局奖励往往不能提供有效区分。可以先检查题目难度、冷启动示范、任务分解和奖励设计，而不是机械地增大训练步数。</p></div>
+    </section>
+
+    <section class="chapter" id="reward">
+      <div class="chapter-head"><span class="chapter-number">04</span><h2>奖励：谁来定义“做得好”？</h2></div>
+      <div class="grid">
+        <div class="card"><h3>学习得到的 Reward Model</h3><p>输入 prompt 与候选回答，输出标量质量分。常通过人类偏好配对训练；优点是能表达软性偏好，风险是模型偏差与可被利用的打分捷径。<a class="ref" href="#ref-instruct">[1]</a></p></div>
+        <div class="card"><h3>可验证的 Reward / Verifier</h3><p>依据答案等价、测试用例、环境状态或明确格式判定。适合客观任务，但“可验证”不自动等于“验证完整”或“验证安全”。<a class="ref" href="#ref-r1">[5]</a></p></div>
+      </div>
+      <div class="formula"><span class="equation-label">PAIRWISE REWARD MODEL · BRADLEY–TERRY</span>P(y<sup>+</sup> ≻ y<sup>−</sup> | x) = σ(r<sub>φ</sub>(x,y<sup>+</sup>) − r<sub>φ</sub>(x,y<sup>−</sup>))<br>ℒ<sub>RM</sub>(φ) = − E [ log σ(r<sub>φ</sub>(x,y<sup>+</sup>) − r<sub>φ</sub>(x,y<sup>−</sup>)) ]<div class="explain">它学习的是相对排序。奖励分数通常不是“答案正确的校准概率”，不同版本奖励模型的数值也未必可直接比较。<a class="ref" href="#ref-instruct">[1]</a></div></div>
+      <h3>终局奖励、过程奖励与多目标组合</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>信号</th><th>例子</th><th>应特别检查</th></tr></thead><tbody>
+          <tr><td>Outcome reward / ORM</td><td>完整答案是否正确、所有测试是否通过</td><td>反馈稀疏；一次成功无法直接说明哪一步贡献最大</td></tr>
+          <tr><td>Process reward / PRM</td><td>对中间推理步骤给出评价</td><td>步骤边界、标注一致性、局部评分与最终成功是否一致</td></tr>
+          <tr><td>格式 / 协议奖励</td><td>输出可解析、使用合法工具名</td><td>不能让“格式正确但内容错误”得到接近满分</td></tr>
+          <tr><td>成本 / 安全约束</td><td>惩罚无效调用、过多 token 或违规动作</td><td>缩短答案不等于提高推理效率；约束是否伤害成功率</td></tr>
+        </tbody>
+      </table></div>
+      <p class="caption">过程监督可参考过程奖励研究；表中检查项为本文对实际实施的建议。<a class="ref" href="#ref-prm">[19]</a></p>
+      <div class="formula">r<sub>task</sub> = w<sub>correct</sub> · r<sub>correct</sub> + w<sub>format</sub> · r<sub>format</sub> − w<sub>cost</sub> · c<div class="explain">这是组合奖励的示意，不是建议默认公式。各项的范围、权重、门控和标准化都会改变最优行为；KL 约束应另外明确放在奖励里还是 loss 里。</div></div>
+      <h3>建议给验证器本身建立测试集</h3>
+      <ol>
+        <li><strong>正例：</strong>数学等价但写法不同的答案、合理的多种代码实现、合法的空结果。</li>
+        <li><strong>反例：</strong>夹带多个互相矛盾的最终答案、输出答案字符串但不解决任务、硬编码已知测试。</li>
+        <li><strong>异常：</strong>超时、执行失败、缺少字段、解析失败；区分“模型做错”与“基础设施失败”。</li>
+        <li><strong>隔离：</strong>运行生成代码时使用受限沙箱、资源配额和网络策略；不把奖励端密钥或隐藏答案放入模型上下文。</li>
+      </ol>
+      <div class="callout warning"><p><strong>奖励泄漏不是学习能力。</strong>让策略看到隐藏测试、标准答案或评判器内部提示，会破坏实验。训练奖励和独立评估应分别版本化，必要时采用不同验证路径。</p></div>
+    </section>
+
+    <section class="chapter" id="math">
+      <div class="chapter-head"><span class="chapter-number">05</span><h2>RL 数学最小集合：概率、优势与约束</h2></div>
+      <p>在单轮自回归生成中，可把状态写成 prompt 加已生成前缀，动作是下一个 token，策略是词表上的条件分布。给定 token 后，文本前缀的转移通常是确定的；在 Agent 场景中，环境返回还可能带有随机性。<a class="ref" href="#ref-math">[4]</a></p>
+      <div class="table-wrap"><table class="compact-table"><thead><tr><th>记号</th><th>含义</th><th>直观解释</th></tr></thead><tbody>
+        <tr><td>x；y = (y₁,…,y<sub>T</sub>)</td><td>prompt；回答序列</td><td>一个任务，以及模型的一次尝试</td></tr>
+        <tr><td>s<sub>t</sub>；a<sub>t</sub></td><td>状态；动作</td><td>目前看到的上下文；此刻生成的 token / 动作</td></tr>
+        <tr><td>π<sub>θ</sub></td><td>当前正在优化的策略</td><td>训练前向中参与反向传播的模型</td></tr>
+        <tr><td>π<sub>old</sub> / μ；π<sub>ref</sub></td><td>采样行为策略；参考策略</td><td>数据从哪里来；希望不要偏离哪一基准</td></tr>
+        <tr><td>r<sub>t</sub>；R<sub>t</sub>；A<sub>t</sub></td><td>即时奖励；回报；优势</td><td>这一步得分；未来累计得分；比基线好多少</td></tr>
+        <tr><td>γ；λ；β；ε<sub>clip</sub></td><td>折扣；GAE 系数；KL 系数；裁剪范围</td><td>不同功能的超参数，不能因为符号类似就混用</td></tr>
+      </tbody></table></div>
+      <h3>从整句概率到策略梯度</h3>
+      <div class="formula">log π<sub>θ</sub>(y | x) = ∑<sub>t=1…T</sub> log π<sub>θ</sub>(y<sub>t</sub> | x,y<sub>&lt;t</sub>)<br>∇<sub>θ</sub> J(θ) = E<sub>y∼πθ</sub> [ (r(x,y) − b(x)) · ∑<sub>t</sub> ∇<sub>θ</sub> log π<sub>θ</sub>(y<sub>t</sub> | x,y<sub>&lt;t</sub>) ]<div class="explain">展示单轮终局奖励下的基本形式，基线 b(x) 不依赖当前回答动作。正优势推动整条采样轨迹的对数概率上升，负优势则相反；共享参数会让实际更新同时影响许多其他回答。<a class="ref" href="#ref-rloo">[8]</a></div></div>
+      <h3>KL、裁剪、熵：三个不同的控制器</h3>
+      <ul>
+        <li><strong>参考 KL：</strong>约束当前策略相对参考策略的漂移，常作为奖励惩罚或独立 loss 项。</li>
+        <li><strong>PPO ratio clipping：</strong>限制采样旧策略与当前策略之间的代理目标激励，不等于严格保证 KL 上界。</li>
+        <li><strong>熵：</strong>刻画分布的不确定性；熵奖励鼓励更分散的分布，但高熵并不意味着高质量探索。</li>
+      </ul>
+      <div class="formula">J(θ) = E<sub>x,y∼πθ</sub>[r(x,y)] − β · E<sub>x</sub>[D<sub>KL</sub>(π<sub>θ</sub>(·|x) ∥ π<sub>ref</sub>(·|x))]<br>H(π(·|s)) = −∑<sub>a</sub> π(a|s) log π(a|s)<div class="explain">此处 KL 写成回答分布上的概念目标；实现常用逐 token 采样估计。不同算法在采样分布、归一化和梯度处理上并不完全一致。<a class="ref" href="#ref-dpo">[3]</a> <a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-math">[4]</a></div></div>
+      <details><summary>为什么有时单个 token 的“KL 值”是负数？</summary><p>采样量 <code>log π(a|s) − log π_ref(a|s)</code> 可以为负；只有在 a 按 π 分布采样后，其期望才是非负的 KL。另一种常见估计是令 <code>d = log π_ref − log π</code>，使用 <code>exp(d) − d − 1</code>，它逐样本非负，且在动作按 π 采样、分布支持满足条件时具有相应 KL 期望。用旧策略样本代替当前策略样本后，不能不加说明就声称仍是精确无偏估计。<a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-correction">[14]</a></p></details>
+    </section>
+
+    <section class="chapter" id="roles">
+      <div class="chapter-head"><span class="chapter-number">06</span><h2>模型角色：不要把 old policy 当 reference</h2></div>
+      <div class="table-wrap"><table><thead><tr><th>角色</th><th>职责</th><th>是否训练</th><th>是否每种方法都需要</th></tr></thead><tbody>
+        <tr><td>Actor / Policy</td><td>输出 token 分布，优化生成行为</td><td>是</td><td>PPO / GRPO / DPO 都有</td></tr>
+        <tr><td>Rollout / Behavior policy</td><td>实际生成当前数据的行为策略</td><td>采样时通常不反传；按版本更新权重</td><td>在线 RL 需要这一角色；可由 Actor 的推理副本承担</td></tr>
+        <tr><td>Old policy</td><td>为 PPO / GRPO 的重要性比率提供采样基准</td><td>一个优化周期内固定</td><td>可只保存选中 token 的旧 log-prob，不必常驻第三份完整模型</td></tr>
+        <tr><td>Reference policy</td><td>提供 KL / DPO 的参照概率</td><td>常见设置中冻结</td><td>取决于是否启用参考约束；不等于 old policy</td></tr>
+        <tr><td>Critic / Value model</td><td>预测状态的未来回报，用于优势估计</td><td>PPO 中通常训练</td><td>经典 PPO 常用，标准 GRPO 不用</td></tr>
+        <tr><td>Reward model / Verifier</td><td>给回答、步骤或环境结果打分</td><td>单次 Actor 训练阶段通常固定</td><td>RL 需要反馈，但不一定需要神经网络 RM</td></tr>
+      </tbody></table></div>
+      <p class="caption">角色与损失对应关系见 PPO、DeepSeekMath 与 DPO；实际部署可共享参数、分离进程或缓存计算结果。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-dpo">[3]</a> <a class="ref" href="#ref-verl">[13]</a></p>
+      <div class="callout"><p><strong>版本例子：</strong>第 100 轮 rollout 使用策略 v100；训练期间 Actor 从 v100 更新到 v101，而 ratio 的分母仍应对应采样时的行为策略。Reference 可能一直是冷启动 SFT 检查点。v101、v100、SFT 是三个逻辑身份，不一定对应三份常驻显存权重。</p></div>
+      <h3>一条数据最好携带的“血缘”</h3>
+      <p>建议保存 <code>policy_version</code>、<code>tokenizer_version</code>、<code>chat_template_version</code>、采样配置、<code>reward_version</code> 与环境版本。异步训练尤其要知道数据究竟来自哪个策略，以及它比当前策略落后多少版本；“数据刚到训练进程”不等于“数据是当前策略生成的”。<a class="ref" href="#ref-correction">[14]</a></p>
+    </section>
+
+    <section class="chapter" id="rollout">
+      <div class="chapter-head"><span class="chapter-number">07</span><h2>Rollout：不只是调用一次 generate()</h2></div>
+      <p><strong>Rollout 是用一个确定版本的行为策略，在任务或环境中采样轨迹的过程。</strong>单轮问答中，它通常表现为从 prompt 生成一个或多个回答；多轮 Agent 中，它包括生成动作、执行工具、接收观察并继续生成。广义 rollout 阶段还会附带打分、概率记录与轨迹打包，但不同代码库对这个词的边界略有不同。<a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-verl">[13]</a></p>
+      <h3>7.1 一条 prompt 的生命周期</h3>
+      <ol>
+        <li><strong>准备输入：</strong>应用对话模板，tokenize，检查上下文上限；保留任务 ID、参考答案与验证信息。标准答案一般只给奖励端，不给策略。</li>
+        <li><strong>生成 G 个候选：</strong>同一 prompt 产生多个独立采样回答，组成 GRPO 的比较组。逻辑组与推理调度 batch 不是同一概念。</li>
+        <li><strong>Prefill：</strong>处理输入上下文并建立 KV cache。相同前缀的请求可能复用前缀缓存，但每条回答的后续路径仍需生成。</li>
+        <li><strong>Decode：</strong>按策略逐步采样 token，追加到上下文。KV cache 随有效序列长度增长；不同回答可能在不同时间结束。</li>
+        <li><strong>停止：</strong>遇到 EOS、stop string、工具动作边界、最大 token 数、环境终止或超时；保留具体原因。</li>
+        <li><strong>评价与打包：</strong>计算任务奖励，保存行为 log-prob，建立 action mask、边界与版本信息，再交给训练侧。</li>
+      </ol>
+      <p class="caption">KV cache 与前缀缓存见 vLLM 原始论文和官方文档；GRPO 组采样见 DeepSeekMath。<a class="ref" href="#ref-paged">[16]</a> <a class="ref" href="#ref-prefix">[17]</a> <a class="ref" href="#ref-math">[4]</a></p>
+      <h3>7.2 推理配置也是算法配置的一部分</h3>
+      <div class="table-wrap"><table><thead><tr><th>配置</th><th>它改变了什么</th><th>工程注意点</th></tr></thead><tbody>
+        <tr><td>temperature</td><td>对 logits 缩放，改变采样分布</td><td>温度过低可能缺少探索；过高可能降低有效样本率。不能仅用“越随机越好”判断</td></tr>
+        <tr><td>top-p / top-k</td><td>截断候选 token 支持集并重新归一化</td><td>行为策略不再是原始 softmax；计算概率比时要明确采用哪一种分布</td></tr>
+        <tr><td>G：每题回答数</td><td>组内比较与每题探索预算</td><td>不是免费的质量提升；固定 token 预算下增大 G 会减少任务覆盖</td></tr>
+        <tr><td>max_new_tokens</td><td>最多允许生成的长度</td><td>影响截断、奖励、显存和尾延迟，不能只把它当性能旋钮</td></tr>
+        <tr><td>stop / EOS</td><td>回答或动作的边界</td><td>注意 stop 文本是否被返回、EOS 是否计入 action；奖励解析与训练必须一致</td></tr>
+        <tr><td>随机种子 / 实现版本</td><td>复现条件</td><td>分布式调度与数值实现仍可能改变结果；记录条件不代表保证逐位一致</td></tr>
+      </tbody></table></div>
+      <p class="caption">训练端与推理端概率不一致的处理，参见 rollout correction 文档；具体生成参数语义须以固定版本的引擎为准。<a class="ref" href="#ref-correction">[14]</a></p>
+      <h3>7.3 行为概率 μ 与训练概率 π，为什么要分清？</h3>
+      <div class="formula">ρ<sub>t</sub>(θ) = π<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) / μ(a<sub>t</sub>|s<sub>t</sub>)<br>= exp(log π<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) − log μ(a<sub>t</sub>|s<sub>t</sub>))<div class="explain">μ 是数据实际来自的行为分布。如果采用温度、截断采样、不同精度、不同推理实现或过期权重，不能无条件认为 μ 与训练端重算的“旧策略原始 softmax”完全一致。</div></div>
+      <p>不少系统分别保存 rollout 引擎的采样 log-prob，并在训练引擎中重算 old log-prob，用额外权重或拒绝机制处理两端差异。这里的 <strong>rollout–training correction</strong> 与 PPO 当前 / 旧策略的 ratio 是相关但不同的层次，不能随意合并或重复应用。top-k / top-p 截断若让某些动作的行为概率变为零，也不能靠对已采到动作做重要性加权恢复所有被排除动作的期望贡献。<a class="ref" href="#ref-correction">[14]</a></p>
+      <h3>7.4 为什么 rollout 通常不反向传播？</h3>
+      <p>采样需要生成具体 token，环境反馈也未必可微，因此 rollout 通常使用推理模式。训练侧随后读取固定轨迹，在已生成 token 上执行 teacher-forced 前向，获得<strong>带计算图</strong>的 <code>current_log_probs</code>，再构建策略损失。冻结的 <code>old_log_probs</code>、奖励和优势不应因为重复使用而意外保留 Actor 梯度。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-grpo-doc">[11]</a></p>
+      <div class="callout warning"><p><strong>Rollout ≠ 测试集评测 ≠ 普通服务流量。</strong>生成都使用推理引擎，但 RL rollout 的目的在于形成训练经验，要记录概率、版本与学习边界；评测要求独立性与固定协议；线上服务还受到真实用户隐私和使用授权约束。</p></div>
+    </section>
+
+    <section class="chapter" id="trajectory">
+      <div class="chapter-head"><span class="chapter-number">08</span><h2>从文本到训练张量：对齐比公式更容易出错</h2></div>
+      <p>下面给出一个<strong>框架无关的建议数据契约</strong>。令 B 为 prompt 数，G 为每题回答数，N = B × G，L 为拼接后的 padded 长度，T 为回答侧 padded 长度。并非每个系统都用这些字段名或内存布局。</p>
+      <div class="table-wrap"><table><thead><tr><th>字段</th><th>典型形状</th><th>含义 / 约束</th></tr></thead><tbody>
+        <tr><td><code>input_ids</code></td><td>[N, L]</td><td>输入和回答 token；多轮中也可含工具观察</td></tr>
+        <tr><td><code>attention_mask</code></td><td>[N, L]</td><td>非 padding 的有效上下文；不能直接当 policy-loss mask</td></tr>
+        <tr><td><code>action_mask</code></td><td>[N, T] 或对齐后的 [N, L−1]</td><td>哪些位置是策略采样并参与优化的动作</td></tr>
+        <tr><td><code>behavior_log_probs</code></td><td>[N, T]</td><td>采样时选中 token 的 log-prob；其分布定义需写清</td></tr>
+        <tr><td><code>old_log_probs</code></td><td>[N, T]</td><td>本次更新的固定基准；与 behavior 是否相同由实现决定</td></tr>
+        <tr><td><code>ref_log_probs</code></td><td>[N, T]</td><td>冻结 reference 对同一动作的 log-prob；可选</td></tr>
+        <tr><td><code>rewards</code></td><td>[N] 或 [N, T]</td><td>序列奖励或 token / 步骤奖励；注明缩放与归一化</td></tr>
+        <tr><td><code>values / advantages</code></td><td>[N, T]</td><td>PPO 的值估计与优势，或广播到动作位置的 GRPO 优势</td></tr>
+        <tr><td><code>group_id / prompt_id</code></td><td>[N]</td><td>回答属于哪个比较组；跨 worker 收集后仍需保持一致</td></tr>
+        <tr><td><code>terminated / truncated</code></td><td>[N] 或按转移记录</td><td>真实终止与人为时间 / 长度上限分开</td></tr>
+        <tr><td><code>policy_version / reward_version</code></td><td>[N] 或 batch 元数据</td><td>数据血缘、异步过期诊断和复现依据</td></tr>
+      </tbody></table></div>
+      <h3>8.1 Causal LM 的“一位偏移”</h3>
+      <pre><code>sequence:      [prompt_0, prompt_1, answer_0, answer_1, EOS, PAD]
+logits at:     [       0,        1,        2,        3,   4,   5]
+next target:   [prompt_1, answer_0, answer_1,      EOS, PAD]
+action mask:   [       0,        1,        1,        1,   0]
+
+log_probs = log_softmax(logits[:, :-1, :], dim=-1)
+selected = gather(log_probs, targets=input_ids[:, 1:])
+policy_terms = selected * shifted_action_mask</code></pre>
+      <p class="caption">示例中 EOS 是模型真实生成的终止动作，因而计入 loss；PAD 不计入。若框架去除了 EOS 或 stop token，需根据实际数据重建边界，不能直接复制这行 mask。</p>
+      <h3>8.2 上下文可见，不代表参与动作 loss</h3>
+      <div class="token-line" aria-label="多轮轨迹中的不同 token 与动作掩码">
+        <span class="token">USER<small>mask = 0</small></span>
+        <span class="token action">ASSISTANT / tool call<small>mask = 1</small></span>
+        <span class="token observation">TOOL / observation<small>mask = 0</small></span>
+        <span class="token action">ASSISTANT / final<small>mask = 1</small></span>
+      </div>
+      <p>环境观察会影响后续动作，是模型必须看到的上下文，但它不是模型采样出来的动作；直接把工具返回的全部 token 当作策略动作优化，会改变原本的策略梯度目标。SFT 中也可能另有监督范围，不能与在线 RL 的 action mask 混为一谈。</p>
+      <h3>8.3 截断不能悄悄伪装成正常结束</h3>
+      <p>对于本来应继续的环境轨迹，时间上限截断与真实终止对价值 bootstrap 的处理不同。如果任务定义明确把“预算耗尽”设为终局，则可按那个有限预算任务处理；关键是保持环境定义、奖励与 return 计算一致。GRPO 不用 Critic，也仍需明确未完成答案如何打分、是否过滤以及是否改变组内比较。<a class="ref" href="#ref-gae">[6]</a> <a class="ref" href="#ref-dapo">[7]</a></p>
+      <div class="callout good"><p><strong>先做小张量测试：</strong>用两条短回答手工核对 shifted labels、mask、EOS、组 ID 和序列奖励的位置。打乱回答顺序并恢复 group 后，优势应保持对应；增加 padding 不应改变有效 token 的 loss。</p></div>
+    </section>
+
+    <section class="chapter" id="ppo">
+      <div class="chapter-head"><span class="chapter-number">09</span><h2>PPO：使用 Critic 的稳定策略更新</h2></div>
+      <p>PPO 用旧策略采样的数据，构造当前策略与旧策略的概率比率，并通过裁剪代理目标抑制过大的更新激励。LLM RLHF 的常见实现同时训练 Value / Critic；但 PPO 本身并不限制“每个 prompt 只能采一个回答”。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-instruct">[1]</a></p>
+      <h3>9.1 Critic 与 GAE</h3>
+      <div class="formula">δ<sub>t</sub> = r<sub>t</sub> + γ(1 − terminal<sub>t</sub>) V<sub>old</sub>(s<sub>t+1</sub>) − V<sub>old</sub>(s<sub>t</sub>)<br>Â<sub>t</sub> = δ<sub>t</sub> + γλ c<sub>t</sub> Â<sub>t+1</sub><br>R̂<sub>t</sub> = Â<sub>t</sub> + V<sub>old</sub>(s<sub>t</sub>)<div class="explain">terminal 控制是否允许下一状态的价值 bootstrap；c 控制 GAE 递推是否沿同一轨迹继续。人为截断时，可能允许 bootstrap，但仍在当前数据片段边界停止递推。λ 调节估计的偏差 / 方差。<a class="ref" href="#ref-gae">[6]</a></div></div>
+      <h3>9.2 PPO-Clip 目标</h3>
+      <div class="formula">ρ<sub>t</sub> = exp(log π<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) − log π<sub>old</sub>(a<sub>t</sub>|s<sub>t</sub>))<br>J<sub>clip</sub> = E<sub>t</sub>[min(ρ<sub>t</sub> Â<sub>t</sub>, clip(ρ<sub>t</sub>,1−ε<sub>clip</sub>,1+ε<sub>clip</sub>) Â<sub>t</sub>)]<br>ℒ = −J<sub>clip</sub> + c<sub>V</sub> ℒ<sub>value</sub> − c<sub>H</sub> H + β ℒ<sub>KL</sub><div class="explain">最后一行是常见组件的概念组合，不是唯一 PPO 实现。KL 若已作为奖励惩罚进入 advantage，就不能不加分析地再添加同等独立惩罚。Value loss 也可能额外裁剪。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-instruct">[1]</a></div></div>
+      <h3>9.3 两个数值例子：裁剪不是简单截断所有梯度</h3>
+      <p>假设 ε<sub>clip</sub> = 0.2，优势 A = +2，概率比 ρ = 1.5，则目标取 min(3, 2.4) = 2.4，继续提高这个比率不再增加该项收益。若 A = −2，ρ = 0.5，则目标取 min(−1, −1.6) = −1.6，继续降低该比率也不再改善这一项。相反方向的过大变化仍可能被惩罚。这是按 PPO 公式计算的教学示例。</p>
+      <h3>9.4 PPO 的优势与代价</h3>
+      <ul>
+        <li><strong>优势：</strong>值函数可以为不同状态提供基线，适合表达逐步奖励、跨步骤回报与信用分配。</li>
+        <li><strong>代价：</strong>需要 Critic 前向 / 训练，增加显存、计算、损失平衡与价值估计误差来源。</li>
+        <li><strong>核心诊断：</strong>不仅看 reward，还要看 value loss、explained variance、ratio、clip fraction、KL 与优势分布。</li>
+      </ul>
+      <p class="caption">算法结构依据 PPO / GAE；诊断组合为工程建议。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-gae">[6]</a></p>
+    </section>
+
+    <section class="chapter" id="grpo">
+      <div class="chapter-head"><span class="chapter-number">10</span><h2>GRPO：同题多个回答，构造相对优势</h2></div>
+      <p>GRPO 为同一个 prompt 采样 G 个回答，利用组内奖励统计构造基线，省去独立的 Critic。DeepSeekMath 提出了这一做法；DeepSeek-R1 展示了它在推理模型训练路线中的应用。<strong>GRPO 仍可使用学习得到的奖励模型，不是只能搭配规则奖励。</strong><a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-r1">[5]</a></p>
+      <div class="formula">r̄ = (1/G)∑<sub>j=1…G</sub> r<sub>j</sub>，&nbsp; Â<sub>i</sub> = (r<sub>i</sub> − r̄) / (std(r₁,…,r<sub>G</sub>) + ε<sub>num</sub>)<br>J<sub>GRPO</sub> = E [ (1/G) ∑<sub>i</sub> (1/T<sub>i</sub>) ∑<sub>t=1…Ti</sub> (min(ρ<sub>i,t</sub> Â<sub>i</sub>, clip(ρ<sub>i,t</sub>,1−ε<sub>clip</sub>,1+ε<sub>clip</sub>) Â<sub>i</sub>) − β K̂<sub>i,t</sub>) ]<div class="explain">这是以终局奖励构造回答级优势、再广播到该回答动作 token 的经典形式示意。std 的估计约定、数值 ε、长度归一化、KL 梯度与多轮 mask 都须核对实现。ε_num 与 PPO 的裁剪 ε_clip 不是同一参数。<a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-grpo-doc">[11]</a></div></div>
+      <h3>10.1 手算例子</h3>
+      <p>同一道题的 4 个回答奖励为 [0, 0, 1, 1]，均值为 0.5。按<strong>总体标准差</strong>计算，std = 0.5，忽略微小数值 ε 后，优势为 [−1, −1, +1, +1]。它不是把正确答案标签复制给每个 token，而是给这条采样回答的动作 log-prob 提供统一方向的权重。</p>
+      <div class="lab" id="advantage-lab">
+        <h3>动手算：奖励如何变成优势？</h3>
+        <p class="caption">固定 G = 4；使用总体标准差与 ε_num = 10⁻⁸。条形范围固定为 −2 到 +2；只展示任务奖励产生的优势，不包含 KL、熵或裁剪。</p>
+        <div class="lab-controls"><button type="button" data-rewards="0,0,1,1">两对两错</button><button type="button" data-rewards="0,0,0,1">只有一条正确</button><button type="button" data-rewards="1,1,1,1">全部相同</button><button type="button" data-rewards="0.1,0.3,0.6,0.9">连续评分</button></div>
+        <div class="rewards-grid">
+          <div class="field"><label for="reward-1">回答 1 奖励</label><input id="reward-1" type="number" value="0" step="0.1" min="-1000" max="1000"></div>
+          <div class="field"><label for="reward-2">回答 2 奖励</label><input id="reward-2" type="number" value="0" step="0.1" min="-1000" max="1000"></div>
+          <div class="field"><label for="reward-3">回答 3 奖励</label><input id="reward-3" type="number" value="1" step="0.1" min="-1000" max="1000"></div>
+          <div class="field"><label for="reward-4">回答 4 奖励</label><input id="reward-4" type="number" value="1" step="0.1" min="-1000" max="1000"></div>
+        </div>
+        <p class="error" id="reward-error" role="status" hidden>请输入 −1000 到 1000 之间的有效数值。</p>
+        <div id="reward-result" aria-live="polite" aria-atomic="true">
+          <p class="statline" id="reward-stats">均值 0.5000 · 总体标准差 0.5000</p>
+          <div id="advantage-bars">
+            <div class="bar-row"><span>回答 1</span><div class="bar-track" aria-hidden="true"><span class="bar-fill negative" style="left:25%;width:25%"></span></div><span class="bar-number">−1.000</span></div>
+            <div class="bar-row"><span>回答 2</span><div class="bar-track" aria-hidden="true"><span class="bar-fill negative" style="left:25%;width:25%"></span></div><span class="bar-number">−1.000</span></div>
+            <div class="bar-row"><span>回答 3</span><div class="bar-track" aria-hidden="true"><span class="bar-fill" style="left:50%;width:25%"></span></div><span class="bar-number">+1.000</span></div>
+            <div class="bar-row"><span>回答 4</span><div class="bar-track" aria-hidden="true"><span class="bar-fill" style="left:50%;width:25%"></span></div><span class="bar-number">+1.000</span></div>
+          </div>
+          <p class="caption" id="reward-insight">本组存在奖励差异，优于组均值的回答获得正优势。</p>
+        </div>
+      </div>
+      <h3>10.2 GRPO 常见的四个误解</h3>
+      <ul>
+        <li><strong>“省掉 Critic，等于不需要基线”：</strong>不是。组均值就是基线的一部分，仍然在降低估计波动。</li>
+        <li><strong>“每组都有正奖励就能学”：</strong>不是。如果同组奖励全部一样，标准组内中心化的任务优势为 0；KL 等其他项仍可能产生梯度。</li>
+        <li><strong>“正确回答一定有正优势”：</strong>只有相对该组均值更高才为正；连续评分或复合奖励下尤其要注意。</li>
+        <li><strong>“G 越大越好”：</strong>它提高每题探索量，也消耗生成预算；需要同时衡量混合奖励组比例、任务覆盖和有效梯度 token。</li>
+      </ul>
+      <p class="caption">零方差组、标准差缩放和长度归一化问题，在 DAPO、Dr. GRPO 及官方 trainer 文档中均有讨论。<a class="ref" href="#ref-dapo">[7]</a> <a class="ref" href="#ref-drgrpo">[10]</a> <a class="ref" href="#ref-grpo-doc">[11]</a></p>
+      <details><summary>组内奖励标准化为什么会影响题目权重？</summary><p>除以组内标准差，会令奖励相同差值在低方差与高方差组中得到不同放大倍数。因此，它不只是一个完全中性的数值技巧。只中心化、不除标准差，或采用其他统计范围，都改变不同题目的相对权重；应与奖励尺度、梯度规模和评测一起考虑，而不是仅比较 loss 数值。<a class="ref" href="#ref-drgrpo">[10]</a></p></details>
+    </section>
+
+    <section class="chapter" id="dpo">
+      <div class="chapter-head"><span class="chapter-number">11</span><h2>DPO：不跑在线 Rollout 的偏好优化</h2></div>
+      <p>经典 DPO 直接使用 (x, y<sup>+</sup>, y<sup>−</sup>) 偏好对，通过当前策略和参考策略的序列 log-prob 构造分类式目标。不需要在优化循环中额外训练奖励模型或 Critic，也不要求每个 step 都从当前策略采样。偏好数据本身仍可能来自模型生成和人类 / AI 标注。<a class="ref" href="#ref-dpo">[3]</a></p>
+      <div class="formula">Δ<sub>θ</sub> = log[π<sub>θ</sub>(y<sup>+</sup>|x) / π<sub>ref</sub>(y<sup>+</sup>|x)] − log[π<sub>θ</sub>(y<sup>−</sup>|x) / π<sub>ref</sub>(y<sup>−</sup>|x)]<br>ℒ<sub>DPO</sub> = −E<sub>D</sub>[log σ(β Δ<sub>θ</sub>)]<div class="explain">经典 DPO 使用回答 token 的序列 log-prob 求和。不能未经说明就改成长度平均并声称目标不变；β 的作用也不能简单等同于任意 RL 代码中的同名超参数。<a class="ref" href="#ref-dpo">[3]</a></div></div>
+      <div class="table-wrap"><table><thead><tr><th>维度</th><th>经典离线 DPO</th><th>在线 PPO / GRPO</th></tr></thead><tbody>
+        <tr><td>数据分布</td><td>固定或分批刷新的偏好对</td><td>持续从行为策略采样经验</td></tr>
+        <tr><td>反馈形式</td><td>谁比谁更好</td><td>标量奖励 / 步骤或环境反馈</td></tr>
+        <tr><td>在线生成成本</td><td>优化循环中不要求</td><td>通常是重要开销</td></tr>
+        <tr><td>主要风险</td><td>偏好噪声、覆盖不足、分布外泛化</td><td>奖励漏洞、探索不足、策略漂移、系统不一致</td></tr>
+        <tr><td>需要关注的基线</td><td>数据质量与 chosen / rejected 差异</td><td>奖励可靠性、采样有效率与更新稳定性</td></tr>
+      </tbody></table></div>
+      <div class="callout"><p><strong>别把“没有在线 RL 环路”误写为“与 RL 理论无关”。</strong>DPO 的推导与 KL 约束奖励优化存在联系；但在工程上，它与持续 rollout、计算 advantage、更新策略的训练流程确实不同。在线收集新偏好再做 DPO，是更大系统中的另一种组合。<a class="ref" href="#ref-dpo">[3]</a></p></div>
+    </section>
+
+    <section class="chapter" id="variants">
+      <div class="chapter-head"><span class="chapter-number">12</span><h2>常见变体：到底改了闭环中的哪一块？</h2></div>
+      <p>与其背算法缩写，更实用的读法是检查：<strong>优势如何构造、ratio 在哪个粒度计算、裁剪如何定义、长度如何归一化、哪些样本被保留。</strong>下表只列关键区别，不将各论文的完整训练方案压缩成单个配置开关。</p>
+      <div class="table-wrap"><table><thead><tr><th>方法</th><th>关键变化</th><th>理解边界</th></tr></thead><tbody>
+        <tr><td>RLOO</td><td>用同一 prompt 其他回答的平均奖励作 leave-one-out baseline</td><td>基线不使用当前回答自身的奖励；具体 loss 与工程实现有不同版本 <a class="ref" href="#ref-rloo">[8]</a></td></tr>
+        <tr><td>DAPO</td><td>非对称裁剪、动态采样、token 级损失聚合、过长回答处理</td><td>不是简单把 GRPO 的某一个 ε 改大；要连同数据过滤与长度处理一起理解 <a class="ref" href="#ref-dapo">[7]</a></td></tr>
+        <tr><td>Dr. GRPO</td><td>分析并修改回答长度归一化和奖励标准差缩放引入的偏置</td><td>去掉标准差不等于去掉组基线；固定归一化与 token 平均也不是同一个目标 <a class="ref" href="#ref-drgrpo">[10]</a></td></tr>
+        <tr><td>GSPO</td><td>按长度归一化的序列概率比计算重要性权重，并在序列粒度裁剪</td><td>不是把所有 token 的 ratio 直接相乘后照搬 token 裁剪 <a class="ref" href="#ref-gspo">[9]</a></td></tr>
+      </tbody></table></div>
+      <h3>12.1 RLOO 的小公式</h3>
+      <div class="formula">b<sub>i</sub> = (1/(G−1)) ∑<sub>j≠i</sub> r<sub>j</sub>，&nbsp; A<sub>i</sub> = r<sub>i</sub> − b<sub>i</sub><div class="explain">同题独立采样时，其他回答提供一个不依赖当前回答动作的基线。这里要求 G &gt; 1。<a class="ref" href="#ref-rloo">[8]</a></div></div>
+      <h3>12.2 三种长度归一化，不是纯工程等价替换</h3>
+      <div class="formula">每回答等权：&nbsp; (1/N) ∑<sub>i</sub> [ (1/T<sub>i</sub>)∑<sub>t</sub> ℓ<sub>i,t</sub> ]<br>每 token 等权：&nbsp; [∑<sub>i,t</sub> ℓ<sub>i,t</sub>] / [∑<sub>i</sub> T<sub>i</sub>]<br>固定常数归一化：&nbsp; [∑<sub>i,t</sub> ℓ<sub>i,t</sub>] / (N · L<sub>fixed</sub>)<div class="explain">第一种给短回答中每个 token 更大的相对权重；第二种令更长回答贡献更多项；第三种避免分母依赖当前回答长度，但仍要关注有效 token 数如何影响梯度规模。<a class="ref" href="#ref-drgrpo">[10]</a> <a class="ref" href="#ref-grpo-doc">[11]</a></div></div>
+      <h3>12.3 GSPO 的序列权重</h3>
+      <div class="formula">s<sub>i</sub>(θ) = exp{(1/T<sub>i</sub>)∑<sub>t</sub>[log π<sub>θ</sub>(y<sub>i,t</sub>|s<sub>i,t</sub>) − log π<sub>old</sub>(y<sub>i,t</sub>|s<sub>i,t</sub>)]}<div class="explain">即 token 概率比的几何平均，然后在回答粒度构造裁剪目标。它是长度归一化后的序列权重，不等于未归一化的完整序列重要性比率。<a class="ref" href="#ref-gspo">[9]</a></div></div>
+      <div class="callout warning"><p><strong>做复现实验时：</strong>固定框架提交、算法定义与所有隐含开关。两个任务都标注“GRPO”，如果 <code>loss_type</code>、reward scaling、KL 或截断策略不同，也未必在优化同一个目标。<a class="ref" href="#ref-grpo-doc">[11]</a></p></div>
+    </section>
+
+    <section class="chapter" id="iteration">
+      <div class="chapter-head"><span class="chapter-number">13</span><h2>一次完整迭代：从 32 道题到参数更新</h2></div>
+      <p>以下是一个<strong>教学用同步 GRPO 设置</strong>：每轮 B = 32 道题，每题 G = 8 个回答，平均回答长度 1,024 token。它不是特定框架的默认值，也不是对某种 GPU 的适配承诺。</p>
+      <ol>
+        <li><strong>发布采样版本：</strong>Actor 当前版本为 v42，生成引擎完整加载 v42；Reference 保持为 SFT 初始版本。</li>
+        <li><strong>采样：</strong>32 × 8 = 256 条回答，约 262,144 个生成 token；输入 prefill token 另外计费和计时。</li>
+        <li><strong>打分：</strong>并行调用验证器；每条回答得到奖励及完成状态，基础设施失败单独标记。</li>
+        <li><strong>组装组：</strong>按 prompt_id 聚合 8 个回答，计算均值、标准差和 advantage；不能按 worker 到达顺序随意分组。</li>
+        <li><strong>补齐概率：</strong>冻结并缓存 old log-prob；如果启用 KL，计算 reference log-prob；必要时记录或处理采样引擎与训练引擎差异。</li>
+        <li><strong>分 mini-batch：</strong>例如每个全局优化 mini-batch 64 条回答，因此一个完整遍历有 4 个 mini-batch。</li>
+        <li><strong>累积梯度：</strong>假设 4 个数据并行副本、每个 micro-batch 每副本 4 条回答、累积 4 次，合计 4 × 4 × 4 = 64 条回答 / optimizer step。</li>
+        <li><strong>更新与同步：</strong>完成本轮更新后发布 v43；下一轮采样使用 v43，并记录训练指标与评测结果。</li>
+      </ol>
+      <div class="callout"><p><strong>四种 batch 不要混淆：</strong>prompt batch 是任务数；rollout batch 是采样回答总量；optimizer mini-batch 是一次参数更新所覆盖的数据；micro-batch 是一次设备前后向的局部分块。推理引擎的调度 batch 是第五个概念，它随请求长度和调度状态变化。</p></div>
+      <h3>为什么同一批 rollout 能训练不止一次？</h3>
+      <p>PPO 式方法可在同一批旧策略样本上做多个 mini-batch / epoch 更新；old log-prob 在此期间保持固定。随着当前策略远离行为策略，比率偏离 1、clip fraction 与分布偏移会增长。复用越多不一定越划算；应联合观察收益、KL、重要性权重和有效样本，而不是把 rollout 永久放进无约束 replay buffer。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-correction">[14]</a></p>
+      <h3>分布式归一化也会改变实际目标</h3>
+      <p>如果不同副本或不同 micro-batch 的有效 token 数不同，分别求局部均值再简单平均，通常不等于按全局 token 数求均值。建议对 loss 的分子、有效 token 分母和梯度累积缩放做小规模一致性测试；这里的关键是与选定的“每回答等权 / 每 token 等权”定义保持一致。<a class="ref" href="#ref-grpo-doc">[11]</a></p>
+    </section>
+
+    <section class="chapter" id="agent">
+      <div class="chapter-head"><span class="chapter-number">14</span><h2>多轮 / Agent Rollout：环境进入训练闭环</h2></div>
+      <p>单轮问答的轨迹主要是 token 序列；Agent 的轨迹则交替包含策略动作与环境观察。一个动作可以是自然语言、结构化工具调用，或从 token 序列解析出的 API 参数。训练数据应同时保留 token 级概率与环境级事件，避免只存最终答案而丢掉造成结果的行为。多轮支持与协议可参考框架官方文档。<a class="ref" href="#ref-multiturn">[15]</a></p>
+      <pre><code>task: 在隔离测试项目中修复一个失败的函数
+
+observation_0: 用户任务 + 仓库摘要
+action_0:      读取相关文件的工具调用
+observation_1: 文件内容
+action_1:      提交补丁的工具调用
+observation_2: 补丁应用结果
+action_2:      运行测试的工具调用
+observation_3: 测试输出
+action_3:      最终答复
+reward:        隐藏测试结果 + 协议约束 + 经验证的成本项</code></pre>
+      <h3>14.1 轨迹需要额外保存什么？</h3>
+      <ul>
+        <li><strong>事件边界：</strong>assistant 消息、工具名、参数、工具返回、时间戳、异常状态与终止原因。</li>
+        <li><strong>环境状态：</strong>初始快照或可重建标识、环境版本、随机种子，以及是否发生不可逆操作。</li>
+        <li><strong>动作边界：</strong>每次调用对应哪些生成 token；被环境注入的观察必须与策略动作区分。</li>
+        <li><strong>预算：</strong>最大轮数、最大上下文、单工具超时、总 wall-clock 时间与总 token 上限。</li>
+      </ul>
+      <h3>14.2 最终成功，究竟该归功于哪一步？</h3>
+      <p>终局奖励可以通过策略梯度分配给整条采样轨迹，但这并不意味着能精确识别每个动作的因果贡献。可选路径包括 Critic / GAE、可信的中间奖励、任务分解或分层策略；过细的过程奖励同样可能诱发“刷局部得分”的行为。<a class="ref" href="#ref-gae">[6]</a> <a class="ref" href="#ref-prm">[19]</a></p>
+      <h3>14.3 做组内比较时，环境必须可比</h3>
+      <p>建议同一任务的 G 条轨迹从等价初始快照开始，彼此隔离。共享可修改目录会让一条轨迹的文件变更影响另一条；共享限流或变化中的网络结果也可能把环境噪声混入奖励差异。训练工具优先使用可回滚、受限或模拟环境，避免未经确认的真实支付、邮件发送和生产系统修改。</p>
+      <div class="callout warning"><p><strong>多轮重采样不能只看最终文本。</strong>如果上下文被截断、摘要替换或工具返回被重写，训练前向看到的状态可能不再是采样动作时的真实状态。应保留可复现的实际上下文，并明确这种变换如何影响 log-prob 与策略目标。<a class="ref" href="#ref-multiturn">[15]</a> <a class="ref" href="#ref-correction">[14]</a></p></div>
+    </section>
+
+    <section class="chapter" id="systems">
+      <div class="chapter-head"><span class="chapter-number">15</span><h2>工程系统：训练与推理为什么难以共用一套节奏？</h2></div>
+      <p>Rollout 偏重自回归生成、KV cache 和变长请求调度；参数更新偏重带梯度前后向、优化器状态与分布式归约。两者对显存布局、并行方式和利用率的要求不同，因此完整 RL 系统通常需要训练引擎与推理引擎协同，而不只是把一个训练脚本包上 <code>generate()</code>。<a class="ref" href="#ref-verl">[13]</a> <a class="ref" href="#ref-paged">[16]</a></p>
+      <h3>15.1 同卡复用与分离部署</h3>
+      <div class="grid">
+        <div class="card"><h3>共置 / 分时复用</h3><p>同一组设备在 rollout 与训练阶段切换角色，可以减少常驻重复权重并复用硬件；但要管理权重转换、优化器驻留、KV cache 释放和可能的 offload。</p></div>
+        <div class="card"><h3>分离 Actor 与 Rollout worker</h3><p>训练与生成分别使用设备池，可独立扩缩容并构建流水线；代价包括权重同步、数据传输、队列管理和潜在策略过期。</p></div>
+      </div>
+      <p class="caption">这是两类部署模式的概括，具体可行性取决于框架版本、并行后端与资源配额。<a class="ref" href="#ref-verl">[13]</a></p>
+      <h3>15.2 同步与异步：吞吐换来了什么？</h3>
+      <div role="img" aria-label="同步串行阶段与异步重叠阶段示意；各格并非按实测耗时比例绘制">
+        <div class="timeline-row"><strong>同步轮次</strong><div class="timeline-lane"><span>Rollout v10</span><span>打分</span><span>更新 → v11</span><span>同步</span></div></div>
+        <div class="timeline-row"><strong>异步 · 采样侧</strong><div class="timeline-lane"><span>采样 v10</span><span>继续 v10</span><span>切换 v11</span><span>采样 v11</span></div></div>
+        <div class="timeline-row"><strong>异步 · 训练侧</strong><div class="timeline-lane"><span class="idle">等待首批</span><span>更新 v10 数据</span><span>消费队列</span><span>继续更新</span></div></div>
+      </div>
+      <p class="caption">概念调度图，不代表具体框架的精确时间线。异步可以重叠阶段，但若采样赶不上消费仍会等待；若采样过快又会导致数据积压。</p>
+      <ul>
+        <li><strong>版本延迟：</strong>用策略版本差、样本年龄和概率偏移共同监控过期，不能仅凭队列长度判断。</li>
+        <li><strong>背压与丢弃：</strong>建议设队列容量和数据接收条件；单纯提高生成吞吐可能扩大无效数据成本。</li>
+        <li><strong>原子更新：</strong>避免一次生成在没有定义的情况下混用多个权重版本；多轮轨迹更要明确版本边界。</li>
+        <li><strong>统计修正：</strong>重要性加权 / 拒绝采样可以处理部分不一致，但极端权重会增加方差，也不能恢复缺失的支持集。</li>
+      </ul>
+      <p class="caption">概率修正与过期策略的实现边界参见官方 rollout correction 文档。<a class="ref" href="#ref-correction">[14]</a></p>
+      <h3>15.3 最常见的性能瓶颈</h3>
+      <div class="table-wrap"><table><thead><tr><th>阶段</th><th>可能瓶颈</th><th>优先观测 / 优化方向</th></tr></thead><tbody>
+        <tr><td>Prompt prefill</td><td>长输入、多次重复前缀</td><td>输入 token 量、前缀缓存命中；检查缓存收益边界</td></tr>
+        <tr><td>Decode</td><td>KV 内存、带宽、变长尾部、并发不足</td><td>生成 token/s、活跃序列数、KV 使用率；连续批处理与长度调度</td></tr>
+        <tr><td>Reward</td><td>CPU 判题、沙箱启动、RM 推理、工具 I/O</td><td>奖励延迟与失败率；并行度、隔离 worker、只缓存语义安全的重复计算</td></tr>
+        <tr><td>Actor update</td><td>激活、参数 / 梯度通信、padding、优化器内存</td><td>有效 token/s、峰值显存、通信占比；packing、分片、重计算</td></tr>
+        <tr><td>Reference / Critic</td><td>附加模型前向、价值训练</td><td>独立计时；冻结输出可缓存，避免无意重复计算</td></tr>
+        <tr><td>权重同步</td><td>网络、格式转换、并行布局变化</td><td>每次同步字节与耗时、失败重试；同步周期和原子版本发布</td></tr>
+      </tbody></table></div>
+      <p class="caption">PagedAttention 和前缀缓存分别解决 KV 管理与共享前缀复用问题，不能自动消除逐 token decode、奖励延迟或训练通信瓶颈。上表为工程排查清单。<a class="ref" href="#ref-paged">[16]</a> <a class="ref" href="#ref-prefix">[17]</a></p>
+      <h3>15.4 衡量端到端，而不是只追逐生成 token/s</h3>
+      <div class="formula">同步迭代耗时 ≈ t<sub>rollout</sub> + t<sub>reward</sub> + t<sub>logprob/value</sub> + t<sub>update</sub> + t<sub>sync</sub><br>理想流水线稳态周期 ≥ max(各资源阶段的平均服务时间)<div class="explain">这是简化容量模型：并行、共享设备争用、长尾、队列与通信会改变实际耗时。建议额外报告每 GPU 小时的独立评测增益、有效样本和总生成成本。</div></div>
+      <p>相关基础知识可继续阅读本目录中的 <a href="PagedAttention.html">PagedAttention</a>、<a href="vLLM_Continuous_Batching.html">连续批处理</a>、<a href="Prefill_Process.html">Prefill</a> 与 <a href="Parallelism.html">并行策略</a>文档。</p>
+    </section>
+
+    <section class="chapter" id="budget">
+      <div class="chapter-head"><span class="chapter-number">16</span><h2>超参数与容量估算：先写清单位</h2></div>
+      <div class="table-wrap"><table><thead><tr><th>旋钮</th><th>它影响什么</th><th>本教程建议的观察方式</th></tr></thead><tbody>
+        <tr><td>Prompt batch B</td><td>每轮任务覆盖与总样本量</td><td>按任务类型、难度和长度分桶看收益</td></tr>
+        <tr><td>Group size G</td><td>每题探索和组统计</td><td>与任务覆盖、零方差组比例、总 token 预算联合比较</td></tr>
+        <tr><td>学习率 / 更新次数</td><td>每批数据推动策略移动的幅度</td><td>同时看 ratio、KL、clip fraction 与独立指标</td></tr>
+        <tr><td>KL 系数 β</td><td>参考策略约束强度</td><td>核对 KL 定义与所在位置，再解释 β 数值</td></tr>
+        <tr><td>裁剪范围 ε</td><td>新 / 旧策略比率的代理目标限制</td><td>区分上下界是否对称；不能把 clip fraction 越低当成越好</td></tr>
+        <tr><td>最大长度 / 温度</td><td>探索、停止与生成成本</td><td>长度分布、截断率、正确率与单位成功成本</td></tr>
+        <tr><td>Micro-batch / 累积步数</td><td>单设备峰值内存和更新粒度</td><td>固定全局目标后，确认 loss 缩放与归一化没有漂移</td></tr>
+      </tbody></table></div>
+      <p class="caption">这些变量在 PPO、GRPO 与相关官方实现中的具体语义可能不同；不应直接跨代码库拷贝名称相同的数值。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-grpo-doc">[11]</a></p>
+      <div class="lab" id="budget-lab">
+        <h3>动手估：一轮采样到底有多大？</h3>
+        <p class="caption">按平均有效回答长度计算；只统计生成 token，以及四个 float32 标量数组：old log-prob、reference log-prob、advantage、return。不是总显存预测。</p>
+        <div class="budget-fields">
+          <div class="field"><label for="budget-prompts">Prompt 数 B</label><input id="budget-prompts" type="number" value="32" min="1" max="1000000" step="1"></div>
+          <div class="field"><label for="budget-group">每题回答数 G</label><input id="budget-group" type="number" value="8" min="1" max="1024" step="1"></div>
+          <div class="field"><label for="budget-length">平均回答 token 数 T̄</label><input id="budget-length" type="number" value="1024" min="1" max="1000000" step="1"></div>
+        </div>
+        <p class="error" id="budget-error" role="status" hidden>请输入各字段允许范围内的正整数。</p>
+        <div id="budget-output" aria-live="polite" aria-atomic="true">
+          <div class="budget-result"><div><b id="budget-responses">256</b><span>回答 / 轮</span></div><div><b id="budget-tokens">262,144</b><span>生成 token / 轮</span></div><div><b id="budget-storage">4.00 MiB</b><span>仅四个标量数组</span></div></div>
+          <p class="caption">计算式：N = B × G；生成量 = N × T̄；示意数组字节 = N × T̄ × 4 × 4。真实算法可能不用全部数组，或额外保存更多字段。</p>
+        </div>
+      </div>
+      <h3>显存需要分成两本账</h3>
+      <ul>
+        <li><strong>训练侧：</strong>参数、梯度、优化器状态、激活、临时张量，以及分片 / 重计算 / offload 的影响。</li>
+        <li><strong>推理侧：</strong>参数、KV cache、激活和运行时缓存。有效并发数与当前序列长度决定缓存压力，而不是整轮回答数必然全部同时驻留。</li>
+      </ul>
+      <div class="formula">常规注意力模型的 KV 字节 ≈ 2 × L<sub>layers</sub> × H<sub>KV</sub> × d<sub>head</sub> × b<sub>element</sub> × ∑<sub>active sequences</sub> T<sub>context</sub><div class="explain">2 对应 Key / Value；这是未计分片、块碎片、共享前缀与额外缓存的概念估算。GQA / MQA 使用 KV head 数而非 query head 数；MLA、滑动窗口或混合注意力架构需另按实现计算。<a class="ref" href="#ref-paged">[16]</a></div></div>
+      <div class="callout warning"><p><strong>不要把模型权重大小当作训练显存。</strong>也不要用平均回答长度估计最坏峰值。计划资源时还需模型结构、精度、优化器、并行方式、实际并发、输入长度和长尾分布。</p></div>
+    </section>
+
+    <section class="chapter" id="evaluation">
+      <div class="chapter-head"><span class="chapter-number">17</span><h2>评估、监控与排障：奖励上涨只是起点</h2></div>
+      <h3>17.1 建议至少保留四组仪表</h3>
+      <div class="grid">
+        <div class="card"><h3>任务质量</h3><p>独立集正确率、pass@1 / pass@k、协议成功率、按类别分桶的结果，以及安全与通用能力回归。</p></div>
+        <div class="card"><h3>学习动态</h3><p>奖励各分量、优势分布、KL、熵、ratio 分位数、clip fraction、梯度范数；PPO 额外看 Critic。</p></div>
+        <div class="card"><h3>Rollout 质量</h3><p>零方差组比例、截断率、回答长度、重复率、非法工具调用、奖励异常与数据版本延迟。</p></div>
+        <div class="card"><h3>资源效率</h3><p>分阶段耗时、生成与训练 token/s、奖励队列、有效动作 token 占比、GPU 小时与评测增益。</p></div>
+      </div>
+      <p class="caption">该仪表组合是本文的工程建议，涵盖 PPO / GRPO、DAPO 与 rollout correction 所暴露的主要观察面。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-dapo">[7]</a> <a class="ref" href="#ref-correction">[14]</a></p>
+      <h3>17.2 不要把不同采样预算的指标混在一起</h3>
+      <p>pass@1 关注一次尝试；pass@k 关注 k 个候选至少一次成功。提高采样次数可以提高搜索成功机会，却不自动代表单次输出更可靠。比较检查点时，应固定或显式报告温度、最大长度、候选数、选择机制与总预算。对 n 个独立采样候选、其中 c 个正确，常见 pass@k 估计为：</p>
+      <div class="formula">pass@k = 1 − C(n−c,k) / C(n,k)，&nbsp; n ≥ k<div class="explain">若 n−c &lt; k，分子按 0 处理。需遵守该估计的采样前提；单次 greedy 正确率、重复随机采样 pass@1 和使用验证器挑选后的成功率应分开报告。<a class="ref" href="#ref-codex">[20]</a></div></div>
+      <h3>17.3 症状 → 假设 → 优先检查</h3>
+      <div class="table-wrap"><table><thead><tr><th>症状</th><th>可能原因，不是自动诊断</th><th>首先检查</th></tr></thead><tbody>
+        <tr><td>训练奖励升，独立正确率不升</td><td>奖励漏洞、数据污染、格式捷径、过拟合</td><td>人工审阅样本；拆开奖励分量；重查独立集与隐藏验证</td></tr>
+        <tr><td>很多组 advantage 全零</td><td>题太容易 / 太难、奖励无区分、采样重复</td><td>全对 / 全错比例、奖励实现、温度与题目难度</td></tr>
+        <tr><td>KL、ratio 或梯度突增</td><td>学习率、复用过多、错误 log-prob、采样版本过期</td><td>概率数值和 token 对齐；版本；有效 token 的归一化</td></tr>
+        <tr><td>生成长度持续增长</td><td>奖励偏爱长文本、长度归一化效应、停止行为变化</td><td>长度与正确率的联合分布；截断率；每 token / 每序列权重</td></tr>
+        <tr><td>回答变短但失败率升</td><td>成本惩罚过强、EOS 行为异常、模板不一致</td><td>奖励量纲；EOS mask；对话模板；是否提前 stop</td></tr>
+        <tr><td>GPU 使用率低，迭代很慢</td><td>CPU / 沙箱 / 工具延迟、负载不均、同步等待</td><td>分阶段时间线和队列，而不是先增大模型并行</td></tr>
+        <tr><td>首步更新前 ratio 不接近 1</td><td>dropout、温度定义、两端精度 / 内核差异、权重未同步</td><td>固定同一轨迹逐 token 对比；区分预期数值差异与管线错误</td></tr>
+        <tr><td>NaN / Inf</td><td>空 action mask、全零方差、exp 溢出、极端奖励</td><td>有效 token 分母、数值 ε、log-ratio 范围、非有限数据来源</td></tr>
+      </tbody></table></div>
+      <p class="caption">排障表是基于算法结构的检查建议，不应把任何单个指标当作充分证据。长度、标准差与两端不一致问题分别参考相关研究和官方文档。<a class="ref" href="#ref-drgrpo">[10]</a> <a class="ref" href="#ref-correction">[14]</a></p>
+      <div class="callout good"><p><strong>发布门槛：</strong>模型、tokenizer、对话模板、奖励版本、训练配置和评测协议一起归档；保留原始采样结果及置信区间或重复实验信息。提升结论应由独立评测支持，而非由训练 reward 截图支持。</p></div>
+    </section>
+
+    <section class="chapter" id="recipe">
+      <div class="chapter-head"><span class="chapter-number">18</span><h2>最小落地方案：先跑通，再扩展</h2></div>
+      <p>以下是一份<strong>方法论与检查清单</strong>，不是可直接执行的框架启动命令。建议从单轮、短上下文、小任务集和可信的确定性验证器开始，再逐步增加模型、序列、组数和异步复杂度。</p>
+      <h3>阶段 A：确认任务能被可靠评价</h3>
+      <ul class="checklist"><li>划分 train / validation / test，去重并检查题目或答案泄漏。</li><li>对验证器建立正例、反例、超时与解析失败测试。</li><li>用初始策略采样，观察题目难度、成功率、长度和多样性。</li><li>固定 baseline 评测脚本、采样预算与版本记录。</li></ul>
+      <h3>阶段 B：验证数据流和目标一致性</h3>
+      <ul class="checklist"><li>确保 template、tokenizer、EOS、padding 与上下文上限一致。</li><li>手工检查一组 rollout 的 tokens、log-prob、奖励和 action mask。</li><li>测试组内优势、mask、loss 归一化与分布式梯度累积。</li><li>确认 old / reference 不被误更新，current log-prob 确实保留梯度。</li></ul>
+      <h3>阶段 C：小规模训练与对照实验</h3>
+      <ul class="checklist"><li>先跑同步流程，拆分记录 rollout / reward / update 时间。</li><li>与仅 SFT、相同生成预算的拒绝采样等基线比较。</li><li>一次只改变少量因素；同时看独立质量、长度与资源成本。</li><li>达到基本收益后，再考虑分离部署、异步和更复杂的采样修正。</li></ul>
+      <h3>18.1 框架无关的 GRPO 教学伪代码</h3>
+      <pre><code>for iteration in range(num_iterations):
+    policy_version = rollout_engine.sync_from(actor)
+    prompts = task_sampler.next_batch(prompt_batch_size)
+
+    with no_grad():
+        trajectories = rollout_engine.sample(
+            prompts=prompts,
+            samples_per_prompt=group_size,
+            policy_version=policy_version,
+        )
+        reward_records = verifier.evaluate(trajectories)
+        batch = build_aligned_batch(trajectories, reward_records)
+        batch.old_log_probs = actor.log_probs(batch).detach()
+        batch.ref_log_probs = reference.log_probs(batch).detach()
+        batch.advantages = group_advantages(
+            rewards=batch.sequence_rewards,
+            group_ids=batch.group_ids,
+        ).detach()
+
+    for epoch in range(update_epochs):
+        for mini_batch in iterate_minibatches(batch):
+            current_log_probs = actor.log_probs(mini_batch)
+            ratio = exp(current_log_probs - mini_batch.old_log_probs)
+            advantage = broadcast_to_actions(mini_batch.advantages)
+            unclipped = ratio * advantage
+            clipped = clamp(ratio, 1 - clip_eps, 1 + clip_eps) * advantage
+            policy_loss = -minimum(unclipped, clipped)
+
+            kl_loss = reference_kl_surrogate(
+                current_log_probs, mini_batch.ref_log_probs
+            )
+            loss = reduce_with_declared_normalization(
+                policy_loss + kl_beta * kl_loss,
+                action_mask=mini_batch.action_mask,
+            )
+            optimizer.zero_grad()
+            loss.backward()
+            clip_grad_norm(actor.parameters(), max_grad_norm)
+            optimizer.step()
+
+    evaluator.maybe_run(actor, fixed_eval_protocol)
+    checkpoint.maybe_save(actor, optimizer, policy_version)</code></pre>
+      <p class="caption">有意省略分布式、混合精度、梯度累积、异常样本处理和异步调度。伪代码假设行为采样与训练概率定义一致，且采样与 old-log-prob 计算期间 Actor 未更新；若不满足，必须设计 correction。各辅助函数代表需要实现的接口，不能直接运行。<a class="ref" href="#ref-grpo-doc">[11]</a> <a class="ref" href="#ref-correction">[14]</a></p>
+      <h3>18.2 建议固定的配置清单</h3>
+      <pre><code>experiment:
+  algorithm_definition: "GRPO; specify exact objective and commit"
+  seed: 42
+  model_checkpoint: "immutable checkpoint identifier"
+  tokenizer_and_template: "immutable identifiers"
+
+data:
+  train_manifest: "versioned, decontaminated training tasks"
+  evaluation_manifest: "independent frozen tasks"
+
+rollout:
+  prompt_batch_size: 32
+  samples_per_prompt: 8
+  temperature: 1.0
+  top_p: 1.0
+  top_k: "disabled; engine-specific representation"
+  max_new_tokens: 2048
+  stop_policy: "explicit EOS / stop / tool boundary definition"
+  record_behavior_log_probs: true
+
+objective:
+  advantage: "group-centered; population std; epsilon 1e-8"
+  loss_normalization: "per-sequence, then mean across sequences"
+  kl_placement: "explicit loss term, not duplicated in reward"
+  update_epochs: 1
+  learning_rate: "choose with a controlled small-scale sweep"
+
+reproducibility:
+  reward_version: "immutable verifier identifier"
+  framework_commit: "record exact commit and dependencies"
+  eval_sampling_protocol: "fixed and budget-matched"</code></pre>
+      <p class="caption">概念配置，不是 TRL / verl 可直接读取的 schema。学习率、KL 和裁剪幅度没有在这里给出“通用最佳值”；应根据模型、奖励尺度、目标定义和实测选择。</p>
+    </section>
+
+    <section class="chapter" id="faq">
+      <div class="chapter-head"><span class="chapter-number">19</span><h2>常见误解与术语速查</h2></div>
+      <details open><summary>后训练就是 RLHF 吗？</summary><p>不是。后训练涵盖 SFT、偏好优化、强化学习、蒸馏及其组合。RLHF 描述利用人类反馈的一类路线，不是后训练的全部。<a class="ref" href="#ref-instruct">[1]</a> <a class="ref" href="#ref-r1">[5]</a></p></details>
+      <details open><summary>奖励必须可微吗？可以直接用测试通过率吗？</summary><p>策略梯度不要求奖励函数可微，代码测试可以构成奖励。但测试集需要有代表性、隔离且不泄漏；部分测试通过率与最终需求是否一致必须另外验证。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-r1">[5]</a></p></details>
+      <details open><summary>GRPO 为什么不用 Critic？代价消失了吗？</summary><p>它用同题多个样本的奖励构造相对基线，省去价值网络。代价转移到了组采样与统计估计上，生成量、零方差组和题目权重问题仍需处理。<a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-drgrpo">[10]</a></p></details>
+      <details open><summary>在线 RL 等于边接真实用户请求边训练吗？</summary><p>不是。这里的“在线”通常指训练数据随当前行为策略持续生成，而不是静态离线数据集。任务可以来自一个固定题库、模拟环境或隔离沙箱。<a class="ref" href="#ref-math">[4]</a></p></details>
+      <details open><summary>只保存 token 和奖励就够了吗？</summary><p>用于简单监督筛选可能够；用于可复现的 PPO / GRPO 更新通常不够。还需要定义采样概率来源、组关系、动作 mask、终止状态、策略版本与必要的重建信息。参见第 08 节的数据契约。</p></details>
+      <details open><summary>推理链越长，说明模型能力越强吗？</summary><p>不一定。更长回答可能包含有效搜索，也可能反映奖励偏差、重复或停止问题。应比较独立正确率、固定预算下表现及单位成功成本，不能把长度增长直接解释为推理能力增长。<a class="ref" href="#ref-drgrpo">[10]</a></p></details>
+      <details open><summary>一个负奖励回答是否永远应该降低概率？</summary><p>策略梯度使用的是相对基线的优势。如果奖励为负但高于基线，它仍可获得正优势；反之，正奖励但低于组均值也可能获得负优势。应区分绝对评分和相对改进方向。<a class="ref" href="#ref-math">[4]</a></p></details>
+      <div class="table-wrap"><table class="compact-table"><thead><tr><th>术语</th><th>简明定义</th></tr></thead><tbody>
+        <tr><td>Trajectory / Episode</td><td>一次任务尝试中按顺序记录的状态、动作、反馈及终止信息</td></tr>
+        <tr><td>Return / Reward</td><td>Return 是未来奖励的累计；Reward 是单步或终局的反馈量</td></tr>
+        <tr><td>Advantage</td><td>某个动作或回答相对基线的好坏估计，不是成功概率</td></tr>
+        <tr><td>On-policy / Off-policy</td><td>数据行为策略与所优化策略相同或近似一致 / 存在差异；PPO 内部复用也需考虑偏移</td></tr>
+        <tr><td>Policy lag</td><td>采样行为策略相对当前训练策略的滞后，可从版本或概率偏移衡量</td></tr>
+        <tr><td>Reward hacking</td><td>策略利用评分漏洞获得高分，但没有完成真正期望的任务</td></tr>
+        <tr><td>Credit assignment</td><td>将未来结果与先前动作关联，估计各动作对改进的作用</td></tr>
+        <tr><td>Rejection sampling</td><td>生成候选后按条件筛选；筛选结果可用于 SFT，不自动等于策略梯度 RL</td></tr>
+      </tbody></table></div>
+      <p class="caption">术语解释对应本文算法和工程语境；相关定义来源见 PPO、GAE、DeepSeekMath 与 rollout correction。<a class="ref" href="#ref-ppo">[2]</a> <a class="ref" href="#ref-gae">[6]</a> <a class="ref" href="#ref-math">[4]</a> <a class="ref" href="#ref-correction">[14]</a></p>
+    </section>
+
+    <section class="chapter" id="references">
+      <div class="chapter-head"><span class="chapter-number">20</span><h2>原始论文与官方资料</h2></div>
+      <p>论文用于算法定义与实验背景；官方文档用于实现细节。在线文档会更新，做复现时应固定版本或提交。本文的流程图、计算演示、检查清单和数值例子为教学组织，不是引用论文的原始实验结果。</p>
+      <ol class="sources">
+        <li id="ref-instruct"><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">Training language models to follow instructions with human feedback</a><small>Ouyang et al., 2022 · SFT、奖励模型与 RLHF / PPO 的经典实例。</small></li>
+        <li id="ref-ppo"><a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener noreferrer">Proximal Policy Optimization Algorithms</a><small>Schulman et al., 2017 · PPO 概率比与裁剪代理目标。</small></li>
+        <li id="ref-dpo"><a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">Direct Preference Optimization: Your Language Model is Secretly a Reward Model</a><small>Rafailov et al., 2023 · DPO 推导、偏好对目标及参考策略。</small></li>
+        <li id="ref-math"><a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener noreferrer">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</a><small>Shao et al., 2024 · GRPO、组内优势与数学推理训练。</small></li>
+        <li id="ref-r1"><a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a><small>DeepSeek-AI, 2025 · R1-Zero、R1 多阶段训练与蒸馏。</small></li>
+        <li id="ref-gae"><a href="https://arxiv.org/abs/1506.02438" target="_blank" rel="noopener noreferrer">High-Dimensional Continuous Control Using Generalized Advantage Estimation</a><small>Schulman et al., 2015 · GAE 与优势估计的偏差 / 方差关系。</small></li>
+        <li id="ref-dapo"><a href="https://arxiv.org/abs/2503.14476" target="_blank" rel="noopener noreferrer">DAPO: An Open-Source LLM Reinforcement Learning System at Scale</a><small>Yu et al., 2025 · 动态采样、裁剪、token 聚合与过长样本处理。</small></li>
+        <li id="ref-rloo"><a href="https://arxiv.org/abs/2402.14740" target="_blank" rel="noopener noreferrer">Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs</a><small>Ahmadian et al., 2024 · REINFORCE 与 leave-one-out 基线。</small></li>
+        <li id="ref-gspo"><a href="https://arxiv.org/abs/2507.18071" target="_blank" rel="noopener noreferrer">Group Sequence Policy Optimization</a><small>Zheng et al., 2025 · 长度归一化的序列重要性权重与裁剪。</small></li>
+        <li id="ref-drgrpo"><a href="https://arxiv.org/abs/2503.20783" target="_blank" rel="noopener noreferrer">Understanding R1-Zero-Like Training: A Critical Perspective</a><small>Liu et al., 2025 · Dr. GRPO；长度与奖励标准差归一化分析。</small></li>
+        <li id="ref-grpo-doc"><a href="https://huggingface.co/docs/trl/grpo_trainer" target="_blank" rel="noopener noreferrer">Hugging Face TRL · GRPO Trainer</a><small>官方实现文档 · loss 类型、reward scaling、生成与训练参数。</small></li>
+        <li id="ref-sft"><a href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener noreferrer">Hugging Face TRL · SFT Trainer</a><small>官方实现文档 · 数据格式、completion / assistant loss 与对话模板。</small></li>
+        <li id="ref-verl"><a href="https://verl.readthedocs.io/en/latest/" target="_blank" rel="noopener noreferrer">verl · 官方文档</a><small>混合引擎、训练 / 推理后端、worker 与分布式 RL 工程。</small></li>
+        <li id="ref-correction"><a href="https://verl.readthedocs.io/en/latest/algo/rollout_corr.html" target="_blank" rel="noopener noreferrer">verl · Rollout Correction</a><small>训练 / 推理概率不一致、重要性加权与拒绝策略。</small></li>
+        <li id="ref-multiturn"><a href="https://verl.readthedocs.io/en/latest/sglang_multiturn/multiturn.html" target="_blank" rel="noopener noreferrer">verl · Multi-Turn Rollout</a><small>多轮交互与工具调用 rollout 的官方说明。</small></li>
+        <li id="ref-paged"><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">Efficient Memory Management for Large Language Model Serving with PagedAttention</a><small>Kwon et al., 2023 · vLLM、KV cache 管理与服务吞吐。</small></li>
+        <li id="ref-prefix"><a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM · Automatic Prefix Caching</a><small>官方功能文档 · 共享前缀的 KV 复用与收益边界。</small></li>
+        <li id="ref-cai"><a href="https://arxiv.org/abs/2212.08073" target="_blank" rel="noopener noreferrer">Constitutional AI: Harmlessness from AI Feedback</a><small>Bai et al., 2022 · AI 反馈与监督 / 强化学习阶段。</small></li>
+        <li id="ref-prm"><a href="https://arxiv.org/abs/2305.20050" target="_blank" rel="noopener noreferrer">Let's Verify Step by Step</a><small>Lightman et al., 2023 · 过程监督与数学推理验证。</small></li>
+        <li id="ref-codex"><a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noopener noreferrer">Evaluating Large Language Models Trained on Code</a><small>Chen et al., 2021 · 代码生成评测与 pass@k 估计。</small></li>
+      </ol>
+      <div class="callout"><p><strong>推荐阅读路线：</strong>先用第 07–08 节理解 rollout 数据，再读 PPO / GRPO 原论文对照 loss；开始写工程代码时，重点核对第 13–18 节的版本、mask、归一化、评测与资源边界。</p></div>
+    </section>
+    <footer class="footer">LLM KNOWLEDGE · 后训练 / RL / Rollout<br>离线可读 · 无外部字体、脚本或图表库 · 打印样式已内置</footer>
+  </main>
+</div>
+<script>
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  const themeButton = document.getElementById('theme-toggle');
+  const mediaTheme = window.matchMedia('(prefers-color-scheme: dark)');
+  let preferredTheme = null;
+  try { preferredTheme = localStorage.getItem('rl-post-training-theme'); } catch {}
+  const applyTheme = theme => {
+    root.dataset.theme = theme;
+    const dark = theme === 'dark';
+    themeButton.textContent = dark ? '浅色阅读' : '深色阅读';
+    themeButton.setAttribute('aria-pressed', String(dark));
+  };
+  applyTheme(preferredTheme === 'light' || preferredTheme === 'dark' ? preferredTheme : mediaTheme.matches ? 'dark' : 'light');
+  themeButton.addEventListener('click', () => {
+    preferredTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(preferredTheme);
+    try { localStorage.setItem('rl-post-training-theme', preferredTheme); } catch {}
+  });
+  mediaTheme.addEventListener('change', event => {
+    if (!preferredTheme) applyTheme(event.matches ? 'dark' : 'light');
+  });
+  document.getElementById('print-button').addEventListener('click', () => window.print());
+
+  const sidebar = document.getElementById('sidebar');
+  const navToggle = document.getElementById('nav-toggle');
+  if (window.matchMedia('(max-width: 900px)').matches) {
+    sidebar.classList.add('nav-collapsed');
+    navToggle.setAttribute('aria-expanded', 'false');
+  }
+  navToggle.addEventListener('click', () => {
+    const collapsed = sidebar.classList.toggle('nav-collapsed');
+    navToggle.setAttribute('aria-expanded', String(!collapsed));
+  });
+  const navigationLinks = Array.from(document.querySelectorAll('#toc a'));
+  document.getElementById('toc-search').addEventListener('input', event => {
+    const query = event.target.value.trim().toLocaleLowerCase();
+    let visibleCount = 0;
+    navigationLinks.forEach(link => {
+      const matches = (link.textContent + ' ' + link.dataset.keywords).toLocaleLowerCase().includes(query);
+      link.hidden = !matches;
+      if (matches) visibleCount += 1;
+    });
+    document.getElementById('search-empty').hidden = visibleCount !== 0;
+  });
+  navigationLinks.forEach(link => link.addEventListener('click', () => {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      sidebar.classList.add('nav-collapsed');
+      navToggle.setAttribute('aria-expanded', 'false');
+    }
+  }));
+  const chapters = navigationLinks.map(link => document.querySelector(link.getAttribute('href')));
+  const progress = document.getElementById('reading-progress');
+  let scrollScheduled = false;
+  const updateReadingPosition = () => {
+    const scrollable = root.scrollHeight - window.innerHeight;
+    const percentage = scrollable > 0 ? Math.min(100, Math.max(0, window.scrollY / scrollable * 100)) : 100;
+    progress.style.width = percentage + '%';
+    let activeIndex = 0;
+    chapters.forEach((chapter, index) => {
+      if (chapter.getBoundingClientRect().top <= 150) activeIndex = index;
+    });
+    navigationLinks.forEach((link, index) => {
+      if (index === activeIndex) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    scrollScheduled = false;
+  };
+  const scheduleReadingUpdate = () => {
+    if (!scrollScheduled) {
+      scrollScheduled = true;
+      window.requestAnimationFrame(updateReadingPosition);
+    }
+  };
+  window.addEventListener('scroll', scheduleReadingUpdate, {passive:true});
+  window.addEventListener('resize', scheduleReadingUpdate);
+  updateReadingPosition();
+
+  const rewardInputs = Array.from(document.querySelectorAll('#advantage-lab input'));
+  const rewardRows = Array.from(document.querySelectorAll('#advantage-bars .bar-row'));
+  const updateAdvantages = () => {
+    const rewards = rewardInputs.map(input => input.valueAsNumber);
+    const valid = rewardInputs.every(input => input.value.trim() !== '' && input.validity.valid) && rewards.every(Number.isFinite);
+    document.getElementById('reward-error').hidden = valid;
+    document.getElementById('reward-result').hidden = !valid;
+    if (!valid) return;
+    const mean = rewards.reduce((total, reward) => total + reward, 0) / rewards.length;
+    const variance = rewards.reduce((total, reward) => total + (reward - mean) ** 2, 0) / rewards.length;
+    const standardDeviation = Math.sqrt(variance);
+    const advantages = rewards.map(reward => (reward - mean) / (standardDeviation + 1e-8));
+    document.getElementById('reward-stats').textContent = `均值 ${mean.toFixed(4)} · 总体标准差 ${standardDeviation.toFixed(4)}`;
+    rewardRows.forEach((row, index) => {
+      const advantage = advantages[index];
+      const bar = row.querySelector('.bar-fill');
+      const width = Math.min(Math.abs(advantage), 2) / 4 * 100;
+      bar.style.width = width + '%';
+      bar.style.left = (advantage < 0 ? 50 - width : 50) + '%';
+      bar.classList.toggle('negative', advantage < 0);
+      row.querySelector('.bar-number').textContent = (advantage > 0 ? '+' : '') + advantage.toFixed(3);
+    });
+    document.getElementById('reward-insight').textContent = standardDeviation === 0
+      ? '本组奖励全部相同：任务优势为 0，没有组内区分信号；KL 等其他损失仍可能产生梯度。'
+      : '本组存在奖励差异：高于组均值的回答得到正优势，低于组均值的回答得到负优势。';
+  };
+  rewardInputs.forEach(input => input.addEventListener('input', updateAdvantages));
+  document.querySelectorAll('[data-rewards]').forEach(button => button.addEventListener('click', () => {
+    button.dataset.rewards.split(',').forEach((value, index) => { rewardInputs[index].value = value; });
+    updateAdvantages();
+  }));
+  updateAdvantages();
+
+  const budgetInputs = Array.from(document.querySelectorAll('#budget-lab input'));
+  const formatInteger = new Intl.NumberFormat('en-US', {maximumFractionDigits:0});
+  const updateBudget = () => {
+    const values = budgetInputs.map(input => input.valueAsNumber);
+    const valid = budgetInputs.every(input => input.value.trim() !== '' && input.validity.valid) && values.every(Number.isSafeInteger);
+    document.getElementById('budget-error').hidden = valid;
+    document.getElementById('budget-output').hidden = !valid;
+    if (!valid) return;
+    const [prompts, groupSize, averageLength] = values;
+    const responses = prompts * groupSize;
+    const tokens = responses * averageLength;
+    const bytes = tokens * 16;
+    const storage = bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + ' GiB' : (bytes / 1024 ** 2).toFixed(2) + ' MiB';
+    document.getElementById('budget-responses').textContent = formatInteger.format(responses);
+    document.getElementById('budget-tokens').textContent = formatInteger.format(tokens);
+    document.getElementById('budget-storage').textContent = storage;
+  };
+  budgetInputs.forEach(input => input.addEventListener('input', updateBudget));
+  updateBudget();
+  let printDetails = [];
+  window.addEventListener('beforeprint', () => {
+    printDetails = Array.from(document.querySelectorAll('details')).map(element => ({element, open:element.open}));
+    printDetails.forEach(item => { item.element.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    printDetails.forEach(item => { item.element.open = item.open; });
+    scheduleReadingUpdate();
+  });
+})();
+</script>
+</body>
+</html>

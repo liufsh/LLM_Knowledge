@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="从 KV Cache、显存碎片到块表寻址、全局 Softmax、前缀共享与写时复制，配合交互图解理解 PagedAttention。">
+<title>PagedAttention 原理详解 · 把连续的上下文，放进不连续的显存</title>
+<style>
+  :root{--ink:#192d42;--muted:#566b7d;--line:#dce5eb;--paper:#fff;--bg:#f3f6f8;--blue:#315cc7;--blue-soft:#eaf0ff;--teal:#08796f;--teal-soft:#e5f5f0;--orange:#a65a15;--orange-soft:#fff1df;--purple:#7652a9;--purple-soft:#f0eafa;--radius:16px}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:28px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.85}
+  a{color:var(--blue);text-underline-offset:4px}
+  button,input,select{font:inherit}
+  button,select{min-height:42px;border:1px solid #bacbd9;border-radius:9px;background:white;color:var(--ink);padding:7px 14px}
+  button{cursor:pointer;font-weight:650}
+  button:hover:not(:disabled){border-color:var(--blue);background:var(--blue-soft)}
+  button.primary{background:var(--blue);border-color:var(--blue);color:white}
+  button:disabled{opacity:.48;cursor:not-allowed}
+  :focus-visible{outline:3px solid #b37720;outline-offset:4px}
+  input[type=range]{accent-color:var(--blue);min-width:120px;flex:1}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums}
+  code{font-size:.9em;background:#edf2f7;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}
+  pre{padding:22px;background:#14283b;color:#e0edf5;border-radius:12px;overflow:auto;line-height:1.7;font-size:13px}
+  pre code{background:none;padding:0;color:inherit;overflow-wrap:normal}
+  p{margin:12px 0}
+  h1,h2,h3,h4{line-height:1.4}
+  h1{font-size:clamp(32px,4.5vw,55px);letter-spacing:-1.6px;margin:16px 0 20px}
+  h2{font-size:27px;letter-spacing:-.6px;margin:0 0 16px}
+  h3{font-size:19px;margin:28px 0 12px}
+  h4{font-size:16px;margin:0 0 8px}
+  ul,ol{padding-left:24px}
+  li{margin:7px 0}
+  .skip{position:fixed;top:-80px;left:18px;z-index:10;background:white;padding:10px 20px}
+  .skip:focus{top:12px}
+  .skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;white-space:nowrap}
+  .topbar{max-width:1400px;margin:auto;padding:22px 40px;display:flex;justify-content:space-between;gap:16px;font-size:13px;letter-spacing:.8px;color:var(--muted)}
+  .brand{font-weight:800;color:var(--ink)}
+  .hero{max-width:1320px;margin:0 auto 32px;border-radius:22px;background:#142d43;color:white;padding:48px 54px;display:grid;grid-template-columns:1.3fr 1fr;gap:48px;align-items:center;position:relative;overflow:hidden}
+  .eyebrow{font-size:12px;font-weight:750;letter-spacing:2.5px;text-transform:uppercase;color:#9fcbd8}
+  .hero p{color:#cbdde7;font-size:17px;max-width:620px}
+  .hero strong{color:#8de0c5}
+  .hero-tags{display:flex;flex-wrap:wrap;gap:9px;margin-top:26px}
+  .hero-tags span{font-size:12px;border:1px solid #527085;padding:4px 11px;border-radius:20px;color:#e4edf4}
+  .hero-map{background:#1d3b51;border:1px solid #456175;border-radius:16px;padding:24px}
+  .hero-map h3{margin:0 0 14px;color:#e3eff6;font-size:15px}
+  .hero-row{display:flex;gap:8px;margin:10px 0}
+  .hero-block{flex:1;border:1px solid #7398b1;border-radius:8px;padding:9px 5px;text-align:center;font-size:13px}
+  .hero-block.blue{background:#3154a0}.hero-block.green{background:#14655f}.hero-block.purple{background:#594985}
+  .hero-map .map-arrow{color:#a9c9db;text-align:center;font-size:13px;margin:16px 0}
+  .hero-map .caption{color:#c1d5e1;margin-bottom:0}
+  .layout{max-width:1320px;margin:auto;display:grid;grid-template-columns:215px minmax(0,1fr);gap:30px;padding:0 0 30px}
+  aside{position:sticky;top:25px;align-self:start;padding:14px 0}
+  .toc-label{font-size:11px;letter-spacing:2px;color:var(--muted);padding:0 14px;margin-bottom:12px}
+  nav a{display:block;text-decoration:none;color:var(--muted);font-size:13px;padding:7px 12px;border-left:3px solid transparent;border-radius:0 7px 7px 0;margin:2px 0}
+  nav a.active{background:#e6eef7;color:var(--blue);border-left-color:var(--blue);font-weight:700}
+  nav a:hover{background:#e9eff4;color:var(--blue)}
+  aside .toc-foot{font-size:12px;color:var(--muted);padding:18px 14px;border-top:1px solid var(--line);margin-top:20px}
+  main{min-width:0}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:36px 38px;margin-bottom:24px;scroll-margin-top:24px}
+  .section-no{display:block;font-size:11px;letter-spacing:2px;font-weight:800;color:var(--teal);margin-bottom:8px}
+  .lead{font-size:18px;color:#405c71}
+  .note{padding:16px 20px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:0 10px 10px 0;margin:20px 0;font-size:14px}
+  .note.success{background:var(--teal-soft);border-color:var(--teal)}
+  .note.warning{background:var(--orange-soft);border-color:var(--orange)}
+  .note p:first-child{margin-top:0}.note p:last-child{margin-bottom:0}
+  .grid-2,.grid-3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
+  .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .card{padding:20px;border:1px solid var(--line);border-radius:12px;background:#f9fbfc}
+  .card p{font-size:14px;margin:8px 0 0}
+  .card .big{display:block;font-size:30px;line-height:1.3;font-weight:800;color:var(--blue);margin-bottom:6px}
+  .card .small{font-size:12px;color:var(--muted)}
+  .formula{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px;line-height:2;text-align:center;padding:19px;background:#f0f5fa;border:1px solid #e0e9f1;border-radius:10px;overflow-x:auto;margin:18px 0}
+  .formula .subline{font-family:inherit;font-size:12px;color:var(--muted)}
+  .figure{margin:24px 0;background:#f8fafc;border:1px solid var(--line);border-radius:13px;padding:22px}
+  .figure-title{font-size:15px;font-weight:750;margin:0 0 16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .badge{font-size:10px;letter-spacing:1.3px;color:var(--teal);background:var(--teal-soft);padding:3px 8px;border-radius:5px;align-self:center}
+  .caption{font-size:12px;color:var(--muted);margin:15px 0 0;line-height:1.7}
+  .svg-wrap{overflow-x:auto;margin:12px 0}
+  .diagram{display:block;width:100%;height:auto;min-width:640px;font-family:inherit}
+  .diagram text{font-size:14px;fill:var(--ink)}
+  .diagram .secondary{font-size:12px;fill:var(--muted)}
+  .diagram .svg-title{font-size:16px;font-weight:750}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0;font-size:13px}
+  .control{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .control.wide{flex:1;min-width:210px}
+  .control output{font-weight:800;color:var(--blue);min-width:28px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:14px 0}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .swatch{width:12px;height:12px;border-radius:3px;border:1px solid #bacbd9;background:var(--blue-soft)}
+  .swatch.used{background:var(--blue)}.swatch.waste{background:#f6c78a}.swatch.free{background:#edf2f6}.swatch.shared{background:var(--purple)}
+  .bar-row{margin:16px 0}
+  .bar-label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:7px;flex-wrap:wrap}
+  .stack-bar{height:34px;background:#edf2f6;border-radius:6px;overflow:hidden;display:flex;border:1px solid #d1dde7}
+  .bar-used{background:var(--blue);height:100%}.bar-waste{background:repeating-linear-gradient(135deg,#f6c78a,#f6c78a 6px,#fbdab0 6px,#fbdab0 12px);height:100%}.bar-free{background:#edf2f6;height:100%}
+  .bar-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+  .stat{background:white;border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .stat strong{display:block;font-size:23px;line-height:1.4;color:var(--blue);font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--muted)}
+  .map-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}
+  .block-table{display:grid;gap:7px}
+  .table-entry{border:1px solid #c3d4e3;background:white;border-radius:7px;padding:9px 10px;font-size:13px}
+  .table-entry.selected{border:2px solid var(--blue);padding:8px 9px;background:var(--blue-soft);font-weight:750}
+  .physical-pool{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  .physical-block{border:1px solid #c7d5e0;border-radius:8px;background:white;padding:8px;min-width:0}
+  .physical-block.selected{outline:2px solid var(--blue);outline-offset:1px}
+  .physical-block.foreign{background:#eeeaf5;border-color:#cfc4e1}
+  .physical-block.allocated{background:#eef4ff;border-color:#b5c9ee}
+  .block-header{font-size:11px;display:flex;justify-content:space-between;gap:4px;color:var(--muted);margin-bottom:6px;flex-wrap:wrap}
+  .token-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  .token-slot{font-size:10px;text-align:center;border-radius:3px;background:#e6edf3;color:#546b7d;padding:5px 0;min-width:0;line-height:1.5}
+  .token-slot.filled{background:#c3d5fa;color:#1e4196}.token-slot.focus{background:var(--blue);color:white;font-weight:800}
+  .live-message{min-height:58px;font-size:13px;background:#eaf2fb;border-radius:8px;padding:12px 15px;margin:16px 0 0}
+  .table-scroll{overflow-x:auto}
+  table{width:100%;min-width:600px;border-collapse:collapse;font-size:13px;margin:18px 0}
+  th,td{padding:13px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#edf3f7;font-weight:750;white-space:nowrap}
+  .source{font-size:12px;color:var(--muted)}
+  .source a{white-space:nowrap}
+  .attention-plot{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:20px 0 8px}
+  .weight-column{text-align:center;min-width:0;font-size:12px}
+  .weight-track{height:135px;display:flex;align-items:end;background:#eaf0f6;border-radius:6px;overflow:hidden}
+  .weight-fill{width:100%;background:var(--blue);height:0}
+  .weight-column:nth-child(3) .weight-fill,.weight-column:nth-child(4) .weight-fill{background:var(--teal)}
+  .weight-column:nth-child(5) .weight-fill,.weight-column:nth-child(6) .weight-fill{background:var(--purple)}
+  .weight-value{font-weight:750;font-variant-numeric:tabular-nums;margin-bottom:5px}
+  .weight-label{color:var(--muted);font-size:11px;line-height:1.6;margin-top:7px}
+  .branch-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+  .branch-step{border:1px solid var(--line);border-top:3px solid #becbd5;padding:14px;border-radius:8px;font-size:12px;background:white}
+  .branch-step.current{border-color:var(--teal);background:var(--teal-soft)}
+  .branch-step b{display:block;margin-bottom:5px}
+  details{border:1px solid var(--line);border-radius:9px;margin:10px 0;padding:14px 18px;background:#fbfcfd}
+  summary{cursor:pointer;font-weight:700;font-size:14px}
+  details p{font-size:14px}
+  .references{font-size:13px}.references li{margin:14px 0;overflow-wrap:anywhere}
+  .related{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:24px}
+  .related a{padding:8px 12px;background:#f0f4fa;border-radius:7px;text-decoration:none}
+  footer{font-size:12px;color:var(--muted);text-align:center;padding:10px 20px 40px}
+  noscript .note{max-width:950px;margin:20px auto}
+  @media(min-width:1600px){.hero,.layout{max-width:1400px}}
+  @media(max-width:1400px){.hero{margin-left:24px;margin-right:24px}.layout{padding-left:24px;padding-right:24px}}
+  @media(max-width:1050px){.hero{padding:36px;gap:25px}.layout{grid-template-columns:170px minmax(0,1fr);gap:20px}section{padding:28px}.map-layout{grid-template-columns:1fr}.block-table{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-3{grid-template-columns:1fr}.branch-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:780px){.hero{grid-template-columns:1fr;margin:0 16px 20px;padding:28px}.hero-map{padding:20px}.topbar{padding:18px 20px}.topbar .edition{display:none}.layout{display:block;padding:0 16px}aside{position:static;padding:0;margin-bottom:20px}nav{display:flex;overflow-x:auto;gap:5px;padding-bottom:8px}nav a{white-space:nowrap;border-left:0;border-bottom:2px solid transparent;padding:8px 10px}nav a.active{border-bottom-color:var(--blue)}.toc-label,.toc-foot{display:none}section{padding:25px 22px}h2{font-size:23px}.figure{padding:16px}.grid-2{grid-template-columns:1fr}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:21px}.attention-plot{gap:7px}}
+  @media(max-width:440px){body{font-size:15px}.hero{padding:24px}section{padding:24px 17px}.figure{padding:13px}.physical-pool{grid-template-columns:repeat(2,minmax(0,1fr))}.block-table{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{gap:10px}.control.wide{min-width:180px;flex-basis:100%}.branch-flow{grid-template-columns:1fr 1fr;gap:8px}.stat strong{font-size:19px}.stat span{font-size:10px}.formula{text-align:left;font-size:12px}.weight-label{font-size:10px}.weight-value{font-size:11px}}
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  @media print{body{background:white;font-size:11pt}.topbar,aside,.controls,.skip{display:none}.hero{background:white;color:var(--ink);border:1px solid var(--line);margin:0 0 20px;padding:24px;grid-template-columns:1fr}.hero p,.hero strong,.eyebrow{color:var(--ink)}.hero-map,.hero-tags{display:none}.layout{display:block;padding:0;max-width:none}section{border:0;border-radius:0;padding:18px 0;margin:0;break-inside:auto}h2,h3,.figure-title{break-after:avoid}.figure,.card,.note,pre{break-inside:avoid}.diagram,table{min-width:0}.table-scroll,.svg-wrap{overflow:visible}details{break-inside:avoid}.stats{grid-template-columns:repeat(3,1fr)}.grid-3{grid-template-columns:repeat(3,1fr)}a{color:inherit}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<a class="skip" href="#overview">跳到正文</a>
+<header class="topbar"><span class="brand">LLM KNOWLEDGE / 推理系统</span><span class="edition">原理长文 · 4 个交互实验 · 无外部依赖</span></header>
+<div class="hero">
+  <div>
+    <div class="eyebrow">A visual guide to KV cache paging</div>
+    <h1>PagedAttention<br>上下文连续，<br>显存不必连续。</h1>
+    <p>把一条不断增长的 KV Cache 拆成固定大小的块，再用一张<strong>块表</strong>把它们串起来。改变的是存储与访问方式，不是模型“关注谁”的规则。</p>
+    <div class="hero-tags"><span>KV Cache</span><span>Block Table</span><span>On-demand Allocation</span><span>Copy-on-Write</span></div>
+  </div>
+  <div class="hero-map" role="img" aria-label="逻辑块 L0、L1、L2 按顺序排列，通过块表映射到物理块 P5、P1、P7；物理地址可以不连续。">
+    <h3>读起来：一条有顺序的序列</h3>
+    <div class="hero-row"><div class="hero-block blue">L0 · t0—t3</div><div class="hero-block green">L1 · t4—t7</div><div class="hero-block purple">L2 · t8—t9</div></div>
+    <div class="map-arrow">块表映射　[5, 1, 7]　↓</div>
+    <h3>存起来：分散的物理块</h3>
+    <div class="hero-row"><div class="hero-block green">P1 ← L1</div><div class="hero-block">… 空闲 …</div><div class="hero-block blue">P5 ← L0</div><div class="hero-block purple">P7 ← L2</div></div>
+    <p class="caption">颜色只辅助辨认；L 表示逻辑块，P 表示物理块。所有图表均为教学示意，不是显存实测。</p>
+  </div>
+</div>
+<noscript><div class="note warning">JavaScript 未启用：正文、公式和静态图解仍可阅读；四个交互实验需要启用 JavaScript。</div></noscript>
+<div class="layout">
+  <aside>
+    <div class="toc-label">READING MAP / 阅读路线</div>
+    <nav aria-label="章节目录">
+      <a href="#overview" class="active">01　先建立直觉</a>
+      <a href="#kv-cache">02　KV Cache 为什么大</a>
+      <a href="#fragmentation">03　显存浪费在哪里</a>
+      <a href="#mapping">04　块表与地址翻译</a>
+      <a href="#lifecycle">05　一次请求的生命周期</a>
+      <a href="#attention">06　分页后如何算注意力</a>
+      <a href="#sharing">07　共享与写时复制</a>
+      <a href="#sizing">08　块大小的取舍</a>
+      <a href="#system">09　系统收益与边界</a>
+      <a href="#pseudocode">10　伪代码串起来</a>
+      <a href="#questions">11　误区与自测</a>
+      <a href="#references">12　参考与延伸</a>
+    </nav>
+    <div class="toc-foot">先看图理解，再看公式核对。<br>全篇以标准因果、全注意力的 KV Cache 为基本场景。</div>
+  </aside>
+  <main>
+    <section id="overview">
+      <span class="section-no">01 / THE CORE IDEA</span>
+      <h2>先记住一句话：逻辑连续，物理离散</h2>
+      <p class="lead">PagedAttention 让注意力内核能够直接读取<strong>分散在不同物理块中的 KV</strong>；配合块级内存管理，请求不再需要独占一整段足够长的连续显存。<a href="#ref-paper" aria-label="参考资料 1">[1]</a></p>
+      <div class="grid-3">
+        <div class="card"><span class="big">分块</span><h4>把增长拆成小步</h4><p>每块容纳固定数量的 token 槽位。末块没满就继续写，写满后再申请下一块。</p></div>
+        <div class="card"><span class="big">映射</span><h4>顺序由块表决定</h4><p>第 0 个逻辑块可以在 P5，第 1 个在 P1。内核查表取数据，不要求相邻物理地址。</p></div>
+        <div class="card"><span class="big">共享</span><h4>相同前缀不必复制</h4><p>多个序列可指向同一物理块。需要修改共享数据时，再按规则分离。</p></div>
+      </div>
+      <div class="note"><strong>“图书馆”类比：</strong>一本书不必占据一整排书架，可以每四页装成一册，放在不同架位；目录记录第几册在哪。读者仍按页码读书，而不是按书架位置读书。类比中的“册”是 KV block，“目录”是 block table。</div>
+      <div class="grid-2">
+        <div class="card"><h4>它改变什么？</h4><p>KV 的分配粒度、物理位置、寻址路径以及共享方式。更少的容量浪费，为并发请求腾出空间。</p></div>
+        <div class="card"><h4>它不改变什么？</h4><p>模型权重、因果关系和注意力的数学定义。分页本身既不是稀疏注意力，也不是 KV 量化或压缩。</p></div>
+      </div>
+      <p class="source">依据：<a href="#ref-paper">原始论文 §4–§5</a>、<a href="#ref-kernel">官方历史内核讲解</a>。本文自绘图与数值实验用于解释原理，不代表某个版本的全部执行路径。</p>
+    </section>
+
+    <section id="kv-cache">
+      <span class="section-no">02 / WHY MEMORY MATTERS</span>
+      <h2>为什么要管理 KV Cache，而不是只优化矩阵乘法？</h2>
+      <p>在标准自回归 Transformer 中，每一层都会生成当前 token 的 Query、Key、Value。后续 token 的 Query 会读取历史 Key、Value；缓存这些历史 KV，可以避免每轮重新计算整个前缀。<strong>Q 通常只服务当前计算，历史 K/V 则需要保留。</strong><a href="#ref-paper">[1]</a></p>
+      <figure class="figure">
+        <div class="figure-title">图 1 · 一步 Decode 的数据流<span class="badge">DATA FLOW</span></div>
+        <div class="svg-wrap">
+          <svg class="diagram" viewBox="0 0 800 270" role="img" aria-labelledby="kv-title kv-desc">
+            <title id="kv-title">一步 Decode 中查询当前层历史 KV 的流程</title><desc id="kv-desc">当前输入 token 生成 Q、K、V；K、V 追加到缓存；Q 与包含当前 token 的有效 KV 计算注意力。重复所有模型层后由输出头得到下一 token。</desc>
+            <defs><marker id="arrow-kv" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#6d8397"/></marker></defs>
+            <rect x="12" y="89" width="135" height="70" rx="10" fill="#eaf0ff" stroke="#b4c7e9"/><text x="79" y="116" text-anchor="middle">当前输入 token</text><text x="79" y="140" text-anchor="middle" class="secondary">当前层的隐藏状态</text>
+            <path d="M147 124H185" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-kv)"/>
+            <rect x="190" y="89" width="133" height="70" rx="10" fill="#edf3f7" stroke="#bfceda"/><text x="256" y="116" text-anchor="middle">线性投影</text><text x="256" y="140" text-anchor="middle" class="secondary">Q / K / V</text>
+            <path d="M323 108H347V51H526" fill="none" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-kv)"/><text x="395" y="37">当前 Q</text>
+            <path d="M323 141H350V186H386" fill="none" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-kv)"/><text x="334" y="214" class="secondary">追加当前 K / V</text>
+            <rect x="391" y="143" width="224" height="65" rx="10" fill="#e5f5f0" stroke="#9bcbbb"/><text x="503" y="168" text-anchor="middle">历史 KV + 当前 KV</text><text x="503" y="192" text-anchor="middle" class="secondary">按序列长度保留有效位置</text>
+            <path d="M576 143V85" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-kv)"/>
+            <rect x="531" y="22" width="128" height="60" rx="10" fill="#eaf0ff" stroke="#b4c7e9"/><text x="595" y="47" text-anchor="middle">Attention</text><text x="595" y="69" text-anchor="middle" class="secondary">读取 KV，不读取旧 Q</text>
+            <path d="M659 52H692" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-kv)"/><rect x="697" y="22" width="90" height="60" rx="10" fill="#fff1df" stroke="#e8c99a"/><text x="742" y="48" text-anchor="middle">层输出</text><text x="742" y="70" text-anchor="middle" class="secondary">继续后续层</text>
+            <text x="400" y="253" text-anchor="middle" class="secondary">这里只画一层、一步；完整模型在各层保存各自的 KV，最后才预测下一个 token。</text>
+          </svg>
+        </div>
+        <figcaption class="caption">图中“当前 token”是本轮送入模型的 token；本轮预测出的下一个 token，通常要到下一轮送入模型时才生成其 KV。</figcaption>
+      </figure>
+      <h3>每个 token 到底占多少缓存？</h3>
+      <p>先假设每层都是相同结构、K 和 V 的 head dimension 相同、数据类型相同，且没有量化额外元数据。对完整模型（尚未按设备切分）：</p>
+      <div class="formula">每 token 的 KV 字节数 = 2 × L × H<sub>kv</sub> × d<sub>head</sub> × s<br><span class="subline">2：K 与 V　|　L：层数　|　H<sub>kv</sub>：KV 头数　|　d<sub>head</sub>：每头维度　|　s：每元素字节数</span></div>
+      <p>自设一个教学模型：32 层、8 个 KV 头、head dimension 128、FP16/BF16（每元素 2 字节）。则每 token 缓存为 <code>2 × 32 × 8 × 128 × 2 = 131,072 bytes = 128 KiB</code>。</p>
+      <div class="grid-3">
+        <div class="card"><span class="big">128 KiB</span><h4>一个 token</h4><p>所有 32 层的 KV 合计，不是单层大小。</p></div>
+        <div class="card"><span class="big">512 MiB</span><h4>一条 4,096-token 序列</h4><p>4,096 × 128 KiB；这里只计算 KV 数据。</p></div>
+        <div class="card"><span class="big">16 GiB</span><h4>32 条同长序列</h4><p>未共享前缀、未计块内空位时的理想数据量。</p></div>
+      </div>
+      <div class="note warning"><strong>别把查询头数直接代入：</strong>GQA/MQA 缓存的是 KV 头，不是全部 Query 头。上述公式是标准 KV 缓存的教学估算；MLA、混合注意力、滑动窗口、量化与张量并行分片需要按真实布局重算，不能把公式结果直接当成每张 GPU 的占用。</div>
+    </section>
+
+    <section id="fragmentation">
+      <span class="section-no">03 / THE MEMORY PROBLEM</span>
+      <h2>三种浪费：预留、碎片、重复</h2>
+      <p>输出长度通常事先未知。朴素方案若为每条请求预留最大长度的连续空间，就会把“将来可能用到”的显存提前占住；不同大小的连续区间在分配与释放后，还可能留下难以满足大请求的小空洞。多个分支复制同一前缀，又会产生重复数据。<a href="#ref-paper">[1]</a></p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>问题</th><th>直观现象</th><th>分页解决哪一部分</th></tr></thead>
+        <tbody>
+          <tr><td>过度预留 / 区内空位</td><td>只写了 37 个 token，却占着 128 个槽位</td><td>以块为单位按需增长；通常仅尾块未填满</td></tr>
+          <tr><td>外部碎片</td><td>有几个小空洞，但凑不出一段大的连续区间</td><td>在等大小物理块池内，可以组合不相邻的空闲块</td></tr>
+          <tr><td>重复前缀</td><td>多个回答都复制了一遍相同 prompt 的 KV</td><td>多个块表可引用同一物理块，必要时再复制</td></tr>
+        </tbody>
+      </table></div>
+      <figure class="figure">
+        <div class="figure-title">图 2 · 空闲总量够，却没有足够长的连续段<span class="badge">FRAGMENTATION</span></div>
+        <div class="svg-wrap"><svg class="diagram" viewBox="0 0 800 178" role="img" aria-labelledby="frag-title frag-desc">
+          <title id="frag-title">外部碎片与分页分配对比</title><desc id="frag-desc">八个等大区域中四个空闲且彼此不连续。需要三个区域的连续申请失败，但分页方案可使用其中任意三个空闲区域。</desc>
+          <text x="10" y="24" class="svg-title">空闲 4 格；新请求需要 3 格</text>
+          <g text-anchor="middle"><rect x="10" y="44" width="90" height="42" rx="5" fill="#e6edf4" stroke="#bdcddb"/><text x="55" y="71">空闲</text><rect x="108" y="44" width="90" height="42" rx="5" fill="#d2def2"/><text x="153" y="71">请求 A</text><rect x="206" y="44" width="90" height="42" rx="5" fill="#e6edf4" stroke="#bdcddb"/><text x="251" y="71">空闲</text><rect x="304" y="44" width="90" height="42" rx="5" fill="#dbd1eb"/><text x="349" y="71">请求 B</text><rect x="402" y="44" width="90" height="42" rx="5" fill="#e6edf4" stroke="#bdcddb"/><text x="447" y="71">空闲</text><rect x="500" y="44" width="90" height="42" rx="5" fill="#c4e2d7"/><text x="545" y="71">请求 C</text><rect x="598" y="44" width="90" height="42" rx="5" fill="#e6edf4" stroke="#bdcddb"/><text x="643" y="71">空闲</text><rect x="696" y="44" width="90" height="42" rx="5" fill="#d2def2"/><text x="741" y="71">请求 D</text></g>
+          <text x="10" y="119" style="fill:#a65a15">连续分配：最大空洞只有 1 格 → 无法放下</text><text x="10" y="150" style="fill:#08796f">分页分配：选择空闲块 [0, 2, 4] → 无需搬动 A / B / C / D</text>
+        </svg></div>
+        <figcaption class="caption">这是等大小区域的简化示例。减少外部碎片的结论针对 KV 块池；不意味着 GPU 上模型、激活、工作区等所有分配都没有碎片。</figcaption>
+      </figure>
+      <figure class="figure" id="memory-demo">
+        <div class="figure-title">实验 A · 让长度增长，看占用如何“上台阶”<span class="badge">INTERACTIVE 01</span></div>
+        <p class="caption">对照基线：每请求固定预留 128 个 token 槽位。分页方案不共享、不提前多配；按当前长度分配整块。两条柱形使用同一坐标尺度。</p>
+        <div class="controls">
+          <label class="control wide" for="length-input">当前长度 T <output id="length-output" for="length-input">37</output><input id="length-input" type="range" min="1" max="128" value="37"></label>
+          <label class="control" for="block-size">块大小 B <select id="block-size"><option value="4">4 tokens</option><option value="8">8 tokens</option><option value="16" selected>16 tokens</option><option value="32">32 tokens</option></select></label>
+        </div>
+        <div class="legend"><span><i class="swatch used"></i>已写 KV</span><span><i class="swatch waste"></i>已占用但未写</span><span><i class="swatch free"></i>未分配给该请求</span></div>
+        <div class="bar-row"><div class="bar-label"><b>固定预留</b><span id="reserved-label">占用 128 / 有效 37 / 未写 91</span></div><div class="stack-bar" id="reserved-bar" role="img" aria-label="固定预留显存占用"><div class="bar-used"></div><div class="bar-waste"></div></div></div>
+        <div class="bar-row"><div class="bar-label"><b>分页按需</b><span id="paged-label">占用 48 / 有效 37 / 尾块空位 11</span></div><div class="stack-bar" id="paged-bar" role="img" aria-label="分页显存占用"><div class="bar-used"></div><div class="bar-waste"></div><div class="bar-free"></div></div></div>
+        <div class="bar-axis"><span>0</span><span>容量 / token 槽位</span><span>128</span></div>
+        <div class="stats" aria-live="polite" aria-atomic="true"><div class="stat"><strong id="allocated-blocks">3 块</strong><span>ceil(T / B)</span></div><div class="stat"><strong id="tail-waste">11 槽</strong><span>尾块空位；不是空闲物理块</span></div><div class="stat"><strong id="saved-slots">80 槽</strong><span>相对固定预留少占用</span></div></div>
+        <div class="svg-wrap"><svg id="growth-chart" class="diagram" viewBox="0 0 800 290" role="img" aria-label="横轴是序列长度，纵轴是已分配 token 槽位；蓝色分页分配阶梯跟随绿色理想需求线，橙色固定预留线位于 128。"></svg></div>
+        <figcaption class="caption">这是容量模型，不是吞吐量基准。固定预留只是解释问题的对照，不代表所有非分页系统都采用这一策略。</figcaption>
+      </figure>
+      <div class="formula">N<sub>blocks</sub> = ceil(T / B)<br>已分配槽位 = B × ceil(T / B)<br>尾块空位 W = B × ceil(T / B) − T，且 0 ≤ W ≤ B − 1</div>
+      <div class="note success"><strong>注意“空位”与“空闲”：</strong>尾块里还没写入的槽位归这个请求所在的块管理，一般不能直接分给另一条无关请求；尚未分配的完整物理块，才可以被其他请求申请。</div>
+    </section>
+
+    <section id="mapping">
+      <span class="section-no">04 / ADDRESS TRANSLATION</span>
+      <h2>一张块表，把 token 位置翻译成物理位置</h2>
+      <p>设块大小 <code>B = 4</code>，逻辑 token 位置从 0 开始。序列 A 的块表是 <code>[5, 1, 7]</code>：前三个逻辑块分别存放在物理块 P5、P1、P7。读取 token 9 时，先找到逻辑块 2，再映射到 P7，最后取块内偏移 1。<a href="#ref-kernel">[2]</a></p>
+      <div class="formula">logical_block = floor(token_position / B)<br>offset = token_position % B<br>physical_block = block_table[logical_block]<br>抽象 token 槽位编号 = physical_block × B + offset</div>
+      <figure class="figure" id="mapping-demo">
+        <div class="figure-title">实验 B · 亲手查一次块表，再追加几个 token<span class="badge">INTERACTIVE 02</span></div>
+        <div class="controls">
+          <label class="control wide" for="token-position">读取位置 <output id="position-output" for="token-position">9</output><input id="token-position" type="range" min="0" max="9" value="9"></label>
+          <button type="button" class="primary" id="append-token">追加 1 个 token</button><button type="button" id="reset-mapping">重置</button>
+        </div>
+        <div class="map-layout">
+          <div><h4>序列 A · 块表</h4><p class="caption" id="sequence-length">T = 10，B = 4</p><div id="block-table" class="block-table"></div></div>
+          <div><h4>GPU 物理块池 · P0—P11</h4><div id="physical-pool" class="physical-pool"></div></div>
+        </div>
+        <div class="formula" id="address-result">token 9 → L2 → P7，offset = 1 → 槽位 29</div>
+        <div class="live-message" id="mapping-message" role="status">初始已有 10 个 token。P7 还有两个空位，下一次追加不需要申请新块。</div>
+        <figcaption class="caption">tN 表示逻辑 token N 的 KV 槽位，不是存储 token 文本。紫色“其他”块属于无关请求；“空位”属于已分配的尾块。实验最多演示 24 个 token，达到上限不表示真实块池已经耗尽。</figcaption>
+      </figure>
+      <h3>“物理块号 × 块大小”不是完整 CUDA 指针</h3>
+      <p>上面的槽位公式刻意省略层、KV 头、向量维度和张量 stride。实际读取 K/V 时，还要在对应层的缓存张量中定位 head 和元素；K cache 与 V cache 的布局也可能不同。<strong>块表决定“去哪个物理块”，具体张量布局决定“块内怎么读”。</strong><a href="#ref-kernel">[2]</a></p>
+      <div class="note warning"><strong>四个“块”不要混用：</strong>这里的 KV block 是缓存分配单位；CUDA thread block 是线程协作单位；FlashAttention tile 是计算分块；操作系统 page 是虚拟内存管理单位。它们有关联的设计思想，但不是同一种对象，也不要求大小相同。</div>
+      <p class="source">依据：<a href="#ref-kernel">官方 Paged Attention 历史内核文档</a>。本节不把该历史内核的线程组织当成所有现代 attention backend 的统一实现。</p>
+    </section>
+
+    <section id="lifecycle">
+      <span class="section-no">05 / ALLOCATE · APPEND · RELEASE</span>
+      <h2>跟踪一条请求：从进入到退出</h2>
+      <p>块表不是一次写好后不变的目录。请求增长时扩展映射，请求结束时减少引用，调度器则决定哪些请求进入本轮计算。下面假设块池容量充足，暂时关闭跨请求前缀缓存。<a href="#ref-paper">[1]</a></p>
+      <div class="branch-flow">
+        <div class="branch-step"><b>① Prefill</b>为将要写入的 prompt KV 准备足够块；计算并写入各层的 KV。</div>
+        <div class="branch-step"><b>② Decode</b>新 token 的 KV 先写到尾块；内核根据块表读取有效上下文。</div>
+        <div class="branch-step"><b>③ 跨块边界</b>尾块满后，从空闲池取新块，扩展块表；已有 KV 不必整体搬迁。</div>
+        <div class="branch-step"><b>④ 请求完成</b>释放该请求的块引用；无人引用的块可回到可复用集合。</div>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>事件（B = 4）</th><th>已缓存 token 数</th><th>块表</th><th>本步内存动作</th></tr></thead>
+        <tbody>
+          <tr><td>6-token prompt 完成 Prefill</td><td>6</td><td><code>[5, 1]</code></td><td>P5 写 4 个，P1 写 2 个</td></tr>
+          <tr><td>处理下一个输入 token</td><td>7</td><td><code>[5, 1]</code></td><td>P1 的 offset 2 写入，不新增块</td></tr>
+          <tr><td>再处理一个</td><td>8</td><td><code>[5, 1]</code></td><td>P1 的 offset 3 写入，恰好填满</td></tr>
+          <tr><td>再处理一个</td><td>9</td><td><code>[5, 1, 7]</code></td><td>新申请 P7，写 offset 0</td></tr>
+          <tr><td>完成且没有其他引用</td><td>—</td><td>移除请求的映射</td><td>P5 / P1 / P7 可被其他请求复用</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note"><strong>“按需分配”不等于每 token 调一次 cudaMalloc：</strong>通常是从预先管理的 KV 块池中分配块号、维护元数据。具体引擎可能预留本轮或多 token 执行所需的块；本文采用最小按需模型，方便观察边界。</div>
+      <h3>如果空闲块不够呢？</h3>
+      <p>分页只能提高已有空间的利用率，不能制造显存。此时引擎仍需要限制准入、等待、抢占或重计算等策略；是否支持交换到 CPU、采用哪种策略，取决于具体版本与后端。<strong>GPU 内分页并不意味着每次访问都触发 CPU/GPU 换页。</strong></p>
+      <p class="source">依据：<a href="#ref-paper">原始论文中的块管理与调度设计</a>、<a href="#ref-prefix">官方块分配、追加、释放与淘汰流程</a>。</p>
+    </section>
+
+    <section id="attention">
+      <span class="section-no">06 / EXACT ATTENTION OVER SCATTERED BLOCKS</span>
+      <h2>KV 分散了，Attention 还能算对吗？</h2>
+      <p>能。先暂时只看一层、一个 Query 头，记缩放后的分数为 <code>scoreᵢ = q · kᵢ / √d</code>。如果有效上下文长度为 T，注意力仍是：</p>
+      <div class="formula">pᵢ = exp(scoreᵢ) / Σ<sub>r=0…T−1</sub> exp(scoreᵣ)<br>output = Σ<sub>i=0…T−1</sub> pᵢ · vᵢ</div>
+      <p>只要按逻辑位置找到正确的 K、V，并让<strong>所有有效位置共用同一个 Softmax 归一化分母</strong>，数据在哪个物理块并不改变这个数学结果。实际浮点运算可能因归约顺序不同产生微小差异，不承诺逐 bit 一致。<a href="#ref-paper">[1]</a><a href="#ref-kernel">[2]</a></p>
+      <figure class="figure">
+        <div class="figure-title">图 3 · 不是先拼接整个 KV，而是按映射读取<span class="badge">COMPUTE PATH</span></div>
+        <div class="svg-wrap"><svg class="diagram" viewBox="0 0 800 210" role="img" aria-labelledby="compute-title compute-desc">
+          <title id="compute-title">分散块的读取与统一归约</title><desc id="compute-desc">Q 与块表共同定位 P5、P1、P7 中的 K/V，计算各块分数或局部统计量，并在有效序列维度进行全局归一化与聚合。</desc>
+          <defs><marker id="arrow-compute" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#6d8397"/></marker></defs>
+          <rect x="12" y="68" width="165" height="68" rx="9" fill="#eaf0ff" stroke="#b4c7e9"/><text x="94" y="94" text-anchor="middle">当前 q + 块表</text><text x="94" y="118" text-anchor="middle" class="secondary">逻辑顺序 [5, 1, 7]</text>
+          <g fill="none" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-compute)"><path d="M177 100H206V39H237"/><path d="M177 100H237"/><path d="M177 100H206V161H237"/></g>
+          <rect x="243" y="14" width="186" height="48" rx="7" fill="#eaf0ff"/><text x="336" y="43" text-anchor="middle">P5 → t0…t3 的 KV</text><rect x="243" y="77" width="186" height="48" rx="7" fill="#e5f5f0"/><text x="336" y="106" text-anchor="middle">P1 → t4…t7 的 KV</text><rect x="243" y="140" width="186" height="48" rx="7" fill="#f0eafa"/><text x="336" y="169" text-anchor="middle">P7 → t8…t9 的 KV</text>
+          <g fill="none" stroke="#6d8397" stroke-width="2"><path d="M429 38H460V101H490"/><path d="M429 101H490"/><path d="M429 164H460V101H490"/></g>
+          <path d="M480 101H501" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-compute)"/><rect x="506" y="64" width="170" height="75" rx="9" fill="#fff1df" stroke="#e8c99a"/><text x="591" y="93" text-anchor="middle">跨块归一化 / 归约</text><text x="591" y="117" text-anchor="middle" class="secondary">一个逻辑序列，一个分母</text>
+          <path d="M676 101H704" stroke="#6d8397" stroke-width="2" marker-end="url(#arrow-compute)"/><rect x="710" y="76" width="77" height="50" rx="8" fill="#e5f5f0"/><text x="748" y="107" text-anchor="middle">output</text>
+        </svg></div>
+        <figcaption class="caption">概念数据流，不规定 GPU 的真实调度顺序。不同实现可以先形成有效分数向量，或以分区统计量做合并；不能把各块局部 Softmax 当成最终概率。</figcaption>
+      </figure>
+      <h3>为什么“每块单独 Softmax，最后平均”不对？</h3>
+      <p>块内 Softmax 只知道本块分数有多大，不知道这个块相对其他块重要多少。如果把每块输出等权平均，就给每块强制分配了相同的总权重，丢掉了块与块之间的竞争。</p>
+      <figure class="figure" id="softmax-demo">
+        <div class="figure-title">实验 C · 调高一个分数，观察所有 token 的权重<span class="badge">INTERACTIVE 03</span></div>
+        <p class="caption">自设标量示例：3 个块，每块 2 个 token。V = [10, 20, 30, 40, 50, 60]；初始 score = [1, 2, 0, 3, −1, 1]。纵向条高表示权重，满高为 100%，不是模型实测。</p>
+        <div class="controls">
+          <label class="control wide" for="score-input">t3 的 score <output id="score-output" for="score-input">3.0</output><input id="score-input" type="range" min="0" max="6" step="0.1" value="3"></label>
+          <label class="control" for="softmax-mode">算法 <select id="softmax-mode"><option value="global">正确：全局 Softmax</option><option value="local">错误：块内 Softmax 后等权平均</option></select></label>
+        </div>
+        <div id="attention-plot" class="attention-plot" role="img" aria-label="六个 token 的注意力权重柱状图"></div>
+        <div class="legend"><span><i class="swatch used"></i>L0：t0 / t1</span><span><i class="swatch" style="background:var(--teal)"></i>L1：t2 / t3</span><span><i class="swatch shared"></i>L2：t4 / t5</span></div>
+        <div class="stats" aria-live="polite" aria-atomic="true"><div class="stat"><strong id="global-result">—</strong><span>正确全局输出</span></div><div class="stat"><strong id="display-result">—</strong><span>当前所选算法的输出</span></div><div class="stat"><strong id="result-error">—</strong><span>相对正确输出的绝对差</span></div></div>
+        <div class="live-message" id="softmax-message" role="status"></div>
+        <figcaption class="caption">错误模式画的是“块内概率 ÷ 3”，因此总和也为 1；但每个块被固定分到 1/3 权重。概率总和为 1，并不等于注意力算对了。</figcaption>
+      </figure>
+      <h3>跨块合并：稳定 Softmax 的充分统计量</h3>
+      <p>以下是数学上等价的一种分块归约写法，不要求所有 PagedAttention 内核都采用相同算法。对每个非空逻辑块 j，保留局部最大值、指数和与未归一化的加权 V 和：</p>
+      <div class="formula">mⱼ = max<sub>i ∈ block j</sub> scoreᵢ<br>ℓⱼ = Σ<sub>i ∈ block j</sub> exp(scoreᵢ − mⱼ)<br>uⱼ = Σ<sub>i ∈ block j</sub> exp(scoreᵢ − mⱼ) · vᵢ</div>
+      <p>设所有块的最大值为 <code>m = maxⱼ mⱼ</code>，把每个块的统计量统一到同一指数基准后：</p>
+      <div class="formula">ℓ = Σⱼ exp(mⱼ − m) · ℓⱼ<br>u = Σⱼ exp(mⱼ − m) · uⱼ<br>output = u / ℓ</div>
+      <p>这里 uⱼ 和 u 是向量，ℓⱼ 和 ℓ 是标量。重缩放因子 <code>exp(mⱼ − m)</code> 正是被“直接平均块输出”遗漏的全局信息的一部分；各块的指数和 ℓⱼ 同样不可丢掉。这个合并也能写成逐块更新的在线形式。<a href="#ref-flash">[4]</a></p>
+      <div class="note warning"><strong>尾块必须遮罩：</strong>若 T = 10、B = 4，第三块只有 offset 0、1 有效；offset 2、3 不应参与最大值、指数和或加权和。概念上把无效位置的 score 设为 −∞。多 token 的 Prefill 还需要逐 Query 的因果遮罩；滑动窗口则有额外可见性约束。</div>
+      <p class="source">依据：<a href="#ref-kernel">分页 KV 读取与归约说明</a>；稳定统计量合并参见 <a href="#ref-flash">FlashAttention 的在线 Softmax 思想</a>。上述数值实验与推导为本文构造。</p>
+    </section>
+
+    <section id="sharing">
+      <span class="section-no">07 / SHARE FIRST, COPY ON WRITE</span>
+      <h2>共享同一前缀：复制块表，不急着复制 KV</h2>
+      <p>同一个 prompt 生成多个回答时，分支开始分歧之前的 KV 完全相同。让两条序列的逻辑块指向同一组物理块，就能复用这部分数据；物理块的引用计数记录有多少活跃使用者。<a href="#ref-paper">[1]</a></p>
+      <h3>关键情况：分叉发生在一个没写满的尾块</h3>
+      <p>假设 B = 4，共享前缀有 6 个 token：P0 存 t0—t3，P1 存 t4—t5，P1 还剩两个位置。如果分支 A、B 要在下一个位置写入不同 KV，不能继续写同一个 P1。<strong>写时复制（COW）只分离需要修改的共享尾块，完整且不再修改的前缀块继续共享。</strong></p>
+      <figure class="figure" id="cow-demo">
+        <div class="figure-title">实验 D · 从共享，到分离，再到释放<span class="badge">INTERACTIVE 04</span></div>
+        <div class="controls"><button type="button" class="primary" id="cow-next">下一步：分离尾块</button><button type="button" id="cow-reset">重置</button><span id="cow-counter">1 / 4</span></div>
+        <div class="branch-flow" id="cow-steps"><div class="branch-step current"><b>1 · 共享</b>两个块的 ref 都是 2</div><div class="branch-step"><b>2 · COW</b>B 复制尾块到 P4</div><div class="branch-step"><b>3 · 分歧写入</b>两个尾块各写各的</div><div class="branch-step"><b>4 · A 结束</b>减少 A 持有的引用</div></div>
+        <div class="svg-wrap"><svg id="cow-chart" class="diagram" viewBox="0 0 800 305" role="img" aria-label="两个序列共享前缀块，然后通过写时复制分离尾块"></svg></div>
+        <div class="live-message" id="cow-message" role="status"></div>
+        <figcaption class="caption">概念性演示：复制的是尾块中的有效 KV，各层都要保持对应一致；底层实现也可能按整块进行复制。为了突出引用释放，这里不保留已结束请求的跨请求缓存。</figcaption>
+      </figure>
+      <div class="note success"><strong>在整块边界处分叉呢？</strong>如果共享前缀长度恰好是 8，P0 / P1 都已填满，下一个 token 直接为各分支申请私有新块即可，无需复制完整前缀。COW 不是“每生成一个 token 就复制一次”。</div>
+      <h3>前缀缓存（APC）与分支共享，是两件相关但不同的事</h3>
+      <div class="table-scroll"><table>
+        <thead><tr><th>机制</th><th>识别共享的依据</th><th>主要价值</th></tr></thead>
+        <tbody>
+          <tr><td>同一请求的分支共享</td><td>已知两个分支来自同一前缀，直接复用映射</td><td>减少并行采样等场景的 KV 重复</td></tr>
+          <tr><td>自动前缀缓存 APC</td><td>通过前缀相关的缓存键，发现不同请求可复用的已计算块</td><td>命中时复用 KV，并省掉共享部分的 Prefill 计算</td></tr>
+        </tbody>
+      </table></div>
+      <p>在所引 vLLM V1 设计中，缓存以完整块为单位；块的标识不仅依赖本块 token，也关联此前的前缀，并可包含 LoRA、多模态输入、隔离用的 salt 等额外信息。<strong>只看到当前块文本相同，不能推出 KV 相同。</strong>上下文、位置或模型配置不同，得到的隐藏状态与 KV 就可能不同。<a href="#ref-prefix">[3]</a></p>
+      <p>启用前缀缓存后，引用计数降为 0 不一定立刻清除 KV 内容：该块可以保留为可命中的缓存，也可以在容量需要时被淘汰。APC 减少的是命中前缀的重复计算；新生成 token 的注意力仍需要读取其可见上下文。<a href="#ref-apc">[5]</a></p>
+    </section>
+
+    <section id="sizing">
+      <span class="section-no">08 / BLOCK SIZE TRADE-OFF</span>
+      <h2>块越小越好吗？不是。</h2>
+      <p>小块让分配更精细，也让块表更长、块管理和寻址工作更多；大块降低元数据数量，却增加短请求的尾块浪费，还可能让共享与复制粒度变粗。内核支持的块大小和访问效率也会限制选择。<a href="#ref-paper">[1]</a><a href="#ref-kernel">[2]</a></p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>维度</th><th>较小 B</th><th>较大 B</th></tr></thead>
+        <tbody><tr><td>尾块空位上界</td><td>更少：B − 1</td><td>更多：B − 1</td></tr><tr><td>块表长度</td><td>更多条目：ceil(T / B)</td><td>更少条目</td></tr><tr><td>分配 / 引用管理</td><td>事件可能更频繁</td><td>事件可能更少</td></tr><tr><td>共享与 COW 粒度</td><td>更精细，单次复制块较小</td><td>更粗，单次复制块较大</td></tr><tr><td>真实内核效率</td><td colspan="2">取决于硬件、张量布局、向量化、后端实现和工作负载；不能仅由 B 大小推断</td></tr></tbody>
+      </table></div>
+      <h3>把尾块浪费换算成字节</h3>
+      <p>沿用前面的 128 KiB/token 教学模型，T = 37、B = 16 时：</p>
+      <div class="formula">有效 KV = 37 × 128 KiB = 4.625 MiB<br>分配 KV = 48 × 128 KiB = 6 MiB<br>尾块空位 = 11 × 128 KiB = 1.375 MiB<br>固定预留 128 槽位 = 16 MiB → 此例少占用 10 MiB</div>
+      <p>如果长度对 B 的余数近似均匀分布，每条未共享序列的平均空位约为 <code>(B − 1) / 2</code>。这只是带分布假设的期望，不是任意真实请求集合的固定规律。</p>
+      <div class="note warning"><strong>“浪费不到一个块”不等于“浪费比例总很低”：</strong>一条只有 1 个 token 的序列，如果 B = 16，就有 15/16 的已分配槽位未用。长序列中同样大小的尾部空位占比会小得多。存在多余预留、多个 KV 池或特定缓存策略时，还需另计开销。</div>
+    </section>
+
+    <section id="system">
+      <span class="section-no">09 / WHERE THE SPEEDUP COMES FROM</span>
+      <h2>主要收益是装下更多工作，而非“少算了注意力”</h2>
+      <p>在 KV 容量限制并发的场景下，更少的预留和重复缓存可容纳更多活跃序列；调度器再把这些序列组织成合适的批次，才有机会提高整体吞吐量。<strong>容量利用率提高，并不直接等于吞吐提高同样比例。</strong><a href="#ref-paper">[1]</a></p>
+      <div class="branch-flow"><div class="branch-step"><b>减少浪费</b>按块申请、复用、共享</div><div class="branch-step"><b>并发空间增大</b>允许更多活跃序列</div><div class="branch-step"><b>调度与批处理配合</b>更好利用算力 / 带宽</div><div class="branch-step"><b>可能提升吞吐</b>需要实际基准验证</div></div>
+      <h3>三项容易混淆的技术，各管一层问题</h3>
+      <div class="table-scroll"><table>
+        <thead><tr><th>技术</th><th>主要回答的问题</th><th>不应误解为</th></tr></thead>
+        <tbody>
+          <tr><td><strong>PagedAttention / 分页 KV</strong></td><td>KV 放在哪里？请求如何增长、共享和寻址？</td><td>自动减少需要关注的 token 数</td></tr>
+          <tr><td><strong>FlashAttention</strong></td><td>如何以分块与融合减少 attention 计算的内存读写及中间结果物化？</td><td>为在线请求提供完整的 KV 生命周期管理</td></tr>
+          <tr><td><strong>Continuous Batching</strong></td><td>每轮计算哪些活跃请求？完成后如何补入新请求？</td><td>必须使用某一种物理 KV 布局</td></tr>
+        </tbody>
+      </table></div>
+      <p>它们在系统中可以互补，但不是把三个开关打开就自动组合成功：attention 后端必须理解相应的 paged KV 布局与元数据，调度器也要与块管理协调。FlashAttention 的 IO 优化目标与分页管理不是同一维度。<a href="#ref-flash">[4]</a><a href="#ref-kernel">[2]</a></p>
+      <div class="grid-2">
+        <div class="card"><h4>更有机会获益的情况</h4><p>并发多、长度差异大、输出长度难预测，或多个请求 / 分支确实能共享前缀，且 KV 容量正限制可运行批次。</p></div>
+        <div class="card"><h4>收益可能有限的情况</h4><p>只有很少请求、KV 本来就放得下，或瓶颈主要是模型计算、带宽、跨卡通信、调度成本。间接寻址与管理也有代价。</p></div>
+      </div>
+      <div class="note warning"><strong>复杂度边界：</strong>标准稠密注意力下，一个 Query 仍需读取其可见的全部 K/V，单步 attention 工作量随上下文长度 T 增长，约为 O(T · d)。分页不将全量 Prefill 的注意力变成线性复杂度，也不保证单请求延迟一定下降。</div>
+      <p class="source">来源与范围：<a href="#ref-paper">原论文报告的是特定工作负载与系统基线下的结果</a>，不是通用加速倍数。本文不把历史 benchmark 数字当成任何硬件上的性能承诺。</p>
+    </section>
+
+    <section id="pseudocode">
+      <span class="section-no">10 / PUT IT TOGETHER</span>
+      <h2>两段伪代码，把“管理”和“计算”分开看</h2>
+      <p>这是结构化的教学伪代码，不是可直接替换生产 CUDA 内核的实现。第一段由缓存管理与执行系统协作完成；第二段描述单 Query 头在一层内的数学过程。真实 GPU 内核会并行、向量化并采用后端特定布局。</p>
+      <h3>① 追加位置：先确保可写，再写每一层的 KV</h3>
+      <pre><code>function prepare_append(sequence, block_pool, block_size):
+    token_position = sequence.cached_length
+    logical_block = token_position // block_size
+    offset = token_position % block_size
+
+    if offset == 0:
+        physical_block = block_pool.allocate_or_fail()
+        sequence.block_table.append(physical_block)
+    else:
+        physical_block = sequence.block_table[logical_block]
+        if block_pool.ref_count(physical_block) &gt; 1:
+            private_block = block_pool.allocate_or_fail()
+            copy_valid_kv_all_layers(physical_block, private_block, offset)
+            sequence.block_table[logical_block] = private_block
+            block_pool.release_reference(physical_block)
+            physical_block = private_block
+
+    return physical_block, offset
+
+physical_block, offset = prepare_append(sequence, pool, block_size)
+for layer in model_layers:
+    query, key, value = project_current_hidden_state(layer)
+    write_layer_kv(layer, physical_block, offset, key, value)
+    hidden_state = run_layer_with_paged_kv(
+        layer, query, sequence.block_table, sequence.cached_length + 1
+    )
+sequence.cached_length += 1</code></pre>
+      <p class="caption">假设分配成功、请求间写入已正确同步，且缓存管理器保证要修改的块不是仍以旧内容登记的不可变前缀缓存条目。完整实现还要处理失败回滚、缓存键失效、调度同步、多设备一致性等问题。</p>
+      <h3>② 注意力读取：按块取 KV，在线合并统计量</h3>
+      <pre><code>function paged_attention_one_head(query, block_table, valid_length):
+    running_max = -infinity
+    running_sum = 0
+    running_weighted_value = zeros(value_dimension)
+
+    for logical_block in range(ceil(valid_length / block_size)):
+        physical_block = block_table[logical_block]
+        keys, values = load_valid_kv(
+            physical_block, logical_block, valid_length
+        )
+        scores = dot(query, keys) / sqrt(head_dimension)
+        local_max = max(scores)
+        new_max = max(running_max, local_max)
+
+        old_scale = exp(running_max - new_max)
+        local_weights = exp(scores - new_max)
+        running_weighted_value = (
+            old_scale * running_weighted_value
+            + sum(local_weights * values)
+        )
+        running_sum = old_scale * running_sum + sum(local_weights)
+        running_max = new_max
+
+    return running_weighted_value / running_sum</code></pre>
+      <p class="caption">假设 valid_length ≥ 1、有效分数有限，且 load_valid_kv 只返回当前 Query 能看见的位置；求和沿 token 维进行。支持复杂遮罩时须跳过全被遮罩的块，并约定没有可见 token 的行为，避免 −∞ − (−∞) 与除零。对 GQA，需先把 Query 头映射到对应 KV 头。</p>
+      <div class="note success"><strong>把两层职责记清：</strong>缓存管理器维护“谁拥有哪些块、还能不能写”；attention 内核处理“按块表读出有效 KV，并算出正确输出”。只有页表而没有能读分页布局的内核，并不足以实现高效 PagedAttention。</div>
+    </section>
+
+    <section id="questions">
+      <span class="section-no">11 / CHECK YOUR MENTAL MODEL</span>
+      <h2>用几个问题，检查是否真的理解</h2>
+      <details><summary>Q1 · B = 16，序列长度从 31 变成 32，需要申请新块吗？</summary><p>不需要。31 和 32 都只需 2 块；从 32 变成 33 才需要第 3 块。已有块的物理位置不需要改变。若尾块正在共享且必须修改，则还要单独考虑 COW，而不仅仅看是否跨越边界。</p></details>
+      <details><summary>Q2 · 块表 [5, 1, 7] 能为了访存方便改成 [1, 5, 7] 吗？</summary><p>不能仅仅重排块表而不改变对应数据与逻辑含义：这样会让逻辑 token 区间映射到错误的块，影响位置、遮罩及后续写入。计算内核可以选择不同的块遍历 / 归约顺序，但必须保留每块的逻辑位置及正确的 K/V 配对。</p></details>
+      <details><summary>Q3 · 分页是不是只计算当前页，从而少读历史上下文？</summary><p>不是。标准全注意力仍读取全部可见上下文；分页只是让这些 KV 不必物理连续。只读窗口或筛选块属于另一类稀疏 / 局部注意力策略。</p></details>
+      <details><summary>Q4 · 两段 prompt 的最后四个 token 相同，可以共享最后一块吗？</summary><p>不能只凭这四个 token 判断。深层 KV 依赖之前的上下文，位置和模型配置等也可能不同。可复用的是计算条件兼容的相同前缀，而不是任意相同子串。</p></details>
+      <details><summary>Q5 · 某物理块 ref = 0，是否说明 GPU 立刻释放了这段显存？</summary><p>不一定。通常是块池内部“可复用”或“可淘汰”的状态变化，不等于 cudaFree。启用前缀缓存时，数据还可能暂时保留，等待未来命中或被新数据覆盖。</p></details>
+      <details><summary>Q6 · PagedAttention 和 FlashAttention 是替代关系吗？</summary><p>不是简单的二选一。前者强调分页 KV 的访问和管理，后者强调 attention 的 IO 高效计算。具备相应布局支持的后端可以把这两类思想结合，但实现与支持范围需按具体版本核对。</p></details>
+      <div class="note"><strong>最终心智模型：</strong>token 顺序是逻辑视图；块表负责地址映射；物理块承载各层 KV；引用计数控制共享生命周期；全局归一化保证数学正确；调度器把节省下来的容量转化为可运行的工作。</div>
+    </section>
+
+    <section id="references">
+      <span class="section-no">12 / PRIMARY SOURCES</span>
+      <h2>参考资料与阅读范围</h2>
+      <p class="source">资料核对日期：2026-11-17。优先使用原始论文与官方文档；网页的 latest 版本会更新。本文讲解稳定原理，不声称复刻某个当前版本的完整 vLLM 执行栈。图表、交互数据和教学伪代码均为本页自建。</p>
+      <ol class="references">
+        <li id="ref-paper"><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">Efficient Memory Management for Large Language Model Serving with PagedAttention</a><br>Woosuk Kwon 等，SOSP 2023。核心来源：块表、按需分配、共享与写时复制，以及服务系统的整体设计。建议结合 §4–§5 阅读。</li>
+        <li id="ref-kernel"><a href="https://docs.vllm.ai/en/latest/design/paged_attention/" target="_blank" rel="noopener noreferrer">vLLM — Paged Attention</a><br>官方历史内核说明：缓存布局、块表寻址、QK、Softmax 与加权 V。该文档有历史实现范围，不能据此断言当前所有后端都采用相同代码。</li>
+        <li id="ref-prefix"><a href="https://docs.vllm.ai/en/latest/design/prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM — Automatic Prefix Caching / Design</a><br>官方 V1 设计：前缀相关块哈希、完整块缓存、引用计数、空闲队列、分配与淘汰。它与原论文中的分支 COW 场景应区分阅读。</li>
+        <li id="ref-flash"><a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener noreferrer">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</a><br>Tri Dao 等，2022。用于理解 IO 感知的分块计算与稳定在线 Softmax，不应把 FlashAttention 的所有优化归因于分页。</li>
+        <li id="ref-apc"><a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM — Automatic Prefix Caching / Feature</a><br>解释跨请求复用已计算前缀的用途与边界：避免共享前缀的重复 Prefill，而不是省略后续 token 对该前缀的注意力读取。</li>
+      </ol>
+      <h3>知识库中的相关主题</h3>
+      <div class="related"><a href="vLLM_Continuous_Batching.html">vLLM 与连续批处理 →</a><a href="FlashAttention_Evolution_Summary.html">FlashAttention 演进 →</a><a href="Attention_Mechanisms.html">注意力机制 →</a><a href="Prefill_Process.html">Prefill 计算过程 →</a></div>
+    </section>
+  </main>
+</div>
+<footer>PagedAttention 原理详解 · 自包含 HTML / SVG / JavaScript · 可离线阅读，参考文献需联网访问</footer>
+<script>
+(() => {
+  'use strict';
+  const element = (identifier) => document.getElementById(identifier);
+  const svgText = (horizontal, vertical, content, attributes = '') => `<text x="${horizontal}" y="${vertical}" ${attributes}>${content}</text>`;
+
+  function renderMemory() {
+    const length = Number(element('length-input').value);
+    const blockSize = Number(element('block-size').value);
+    const capacity = 128;
+    const blocks = Math.ceil(length / blockSize);
+    const allocated = blocks * blockSize;
+    const wasted = allocated - length;
+    element('length-output').textContent = length;
+    element('allocated-blocks').textContent = `${blocks} 块`;
+    element('tail-waste').textContent = `${wasted} 槽`;
+    element('saved-slots').textContent = `${capacity - allocated} 槽`;
+    element('reserved-label').textContent = `占用 128 / 有效 ${length} / 未写 ${capacity - length}`;
+    element('paged-label').textContent = `占用 ${allocated} / 有效 ${length} / 尾块空位 ${wasted}`;
+    const reservedBar = element('reserved-bar');
+    const pagedBar = element('paged-bar');
+    reservedBar.children[0].style.width = `${length / capacity * 100}%`;
+    reservedBar.children[1].style.width = `${(capacity - length) / capacity * 100}%`;
+    pagedBar.children[0].style.width = `${length / capacity * 100}%`;
+    pagedBar.children[1].style.width = `${wasted / capacity * 100}%`;
+    pagedBar.children[2].style.width = `${(capacity - allocated) / capacity * 100}%`;
+    reservedBar.setAttribute('aria-label', `固定预留 128 个槽位，已用 ${length}，未写 ${capacity - length}`);
+    pagedBar.setAttribute('aria-label', `分页分配 ${allocated} 个槽位，已用 ${length}，尾块空位 ${wasted}，未分配 ${capacity - allocated}`);
+
+    const left = 66;
+    const right = 718;
+    const top = 37;
+    const bottom = 231;
+    const chartX = (position) => left + position / capacity * (right - left);
+    const chartY = (slots) => bottom - slots / capacity * (bottom - top);
+    let graphic = '<title>序列增长与分配容量</title><desc>分页容量以块大小为步长增长；固定预留为 128 个 token 槽位。</desc>';
+    for (let tick = 0; tick <= capacity; tick += 32) {
+      graphic += `<line x1="${left}" y1="${chartY(tick)}" x2="${right}" y2="${chartY(tick)}" stroke="#dce5eb"/>`;
+      graphic += svgText(left - 12, chartY(tick) + 4, tick, 'text-anchor="end" class="secondary"');
+      graphic += svgText(chartX(tick), bottom + 21, tick, 'text-anchor="middle" class="secondary"');
+    }
+    graphic += svgText(left, 19, '已分配容量 / token 槽位', 'class="secondary"');
+    graphic += svgText(390, 282, '序列长度 T / tokens', 'text-anchor="middle" class="secondary"');
+    graphic += `<path d="M${left} ${top}H${right}" fill="none" stroke="#a65a15" stroke-width="2" stroke-dasharray="7 5"/>`;
+    graphic += `<path d="M${left} ${bottom}L${right} ${top}" fill="none" stroke="#08796f" stroke-width="2"/>`;
+    let path = `M${left} ${bottom}`;
+    for (let boundary = 0; boundary < capacity; boundary += blockSize) {
+      path += `V${chartY(boundary + blockSize)}H${chartX(boundary + blockSize)}`;
+    }
+    graphic += `<path d="${path}" fill="none" stroke="#315cc7" stroke-width="2.5"/>`;
+    graphic += `<line x1="${chartX(length)}" y1="${chartY(allocated)}" x2="${chartX(length)}" y2="${bottom}" stroke="#7792c6" stroke-dasharray="4 4"/>`;
+    graphic += `<circle cx="${chartX(length)}" cy="${chartY(allocated)}" r="5" fill="#315cc7" stroke="white" stroke-width="2"/>`;
+    graphic += '<rect x="90" y="68" width="241" height="76" rx="7" fill="white" stroke="#dce5eb"/>';
+    graphic += svgText(102, 89, `蓝线：分页 B=${blockSize}，当前 (${length}, ${allocated})`, 'class="secondary"');
+    graphic += svgText(102, 111, '绿线：理想有效 KV 容量', 'class="secondary"');
+    graphic += svgText(102, 133, '橙色虚线：固定预留 128', 'class="secondary"');
+    element('growth-chart').innerHTML = graphic;
+  }
+
+  const allocationOrder = [5, 1, 7, 3, 8, 0];
+  const mappingBlockSize = 4;
+  let sequenceLength = 10;
+
+  function renderMapping() {
+    const position = Number(element('token-position').value);
+    const logicalBlock = Math.floor(position / mappingBlockSize);
+    const offset = position % mappingBlockSize;
+    const physicalBlock = allocationOrder[logicalBlock];
+    const allocatedBlocks = allocationOrder.slice(0, Math.ceil(sequenceLength / mappingBlockSize));
+    element('position-output').textContent = position;
+    element('sequence-length').textContent = `T = ${sequenceLength}，B = 4；${allocatedBlocks.length} 个物理块`;
+    element('block-table').innerHTML = allocatedBlocks.map((physical, logical) => `<div class="table-entry${logical === logicalBlock ? ' selected' : ''}">L${logical} → P${physical}${logical === logicalBlock ? ' · 读取' : ''}</div>`).join('');
+    let poolMarkup = '';
+    for (let physical = 0; physical < 12; physical += 1) {
+      const logical = allocatedBlocks.indexOf(physical);
+      const foreign = physical === 2 || physical === 9;
+      const allocated = logical !== -1;
+      const selected = physical === physicalBlock;
+      const state = foreign ? '其他' : allocated ? `A · L${logical}` : '空闲';
+      let slots = '';
+      for (let slot = 0; slot < mappingBlockSize; slot += 1) {
+        const token = logical * mappingBlockSize + slot;
+        const filled = allocated && token < sequenceLength;
+        const focused = filled && token === position;
+        const label = foreign ? '他' : filled ? `t${token}` : allocated ? '空位' : '—';
+        slots += `<div class="token-slot${filled ? ' filled' : ''}${focused ? ' focus' : ''}"${focused ? ' aria-label="当前选中的 token ' + token + '"' : ''}>${label}</div>`;
+      }
+      poolMarkup += `<div class="physical-block${foreign ? ' foreign' : ''}${allocated ? ' allocated' : ''}${selected ? ' selected' : ''}"><div class="block-header"><b>P${physical}</b><span>${state}</span></div><div class="token-slots">${slots}</div></div>`;
+    }
+    element('physical-pool').innerHTML = poolMarkup;
+    element('address-result').textContent = `token ${position} → L${logicalBlock} → P${physicalBlock}，offset = ${offset} → 槽位 ${physicalBlock * mappingBlockSize + offset}`;
+    element('append-token').disabled = sequenceLength >= 24;
+  }
+
+  function appendToken() {
+    if (sequenceLength >= 24) return;
+    const token = sequenceLength;
+    const needsBlock = token % mappingBlockSize === 0;
+    const physical = allocationOrder[Math.floor(token / mappingBlockSize)];
+    sequenceLength += 1;
+    element('token-position').max = sequenceLength - 1;
+    element('token-position').value = token;
+    renderMapping();
+    element('mapping-message').textContent = needsBlock
+      ? `跨越块边界：申请 P${physical}，追加块表条目，再写入 t${token}。已有块的 KV 不需要整体搬迁。`
+      : `直接在已有尾块 P${physical} 的 offset ${token % mappingBlockSize} 写入 t${token}；没有分配新块。${sequenceLength % mappingBlockSize === 0 ? '这个块现在恰好填满。' : ''}`;
+    if (sequenceLength === 24) element('mapping-message').textContent += '已达本实验 24-token 演示上限，可重置继续。';
+  }
+
+  function softmax(scores) {
+    const maximum = Math.max(...scores);
+    const exponentials = scores.map((score) => Math.exp(score - maximum));
+    const denominator = exponentials.reduce((total, value) => total + value, 0);
+    return exponentials.map((value) => value / denominator);
+  }
+
+  function renderSoftmax() {
+    const adjustableScore = Number(element('score-input').value);
+    const scores = [1, 2, 0, adjustableScore, -1, 1];
+    const values = [10, 20, 30, 40, 50, 60];
+    const globalWeights = softmax(scores);
+    const localWeights = [];
+    for (let start = 0; start < scores.length; start += 2) {
+      localWeights.push(...softmax(scores.slice(start, start + 2)).map((weight) => weight / 3));
+    }
+    const isGlobal = element('softmax-mode').value === 'global';
+    const weights = isGlobal ? globalWeights : localWeights;
+    const correctOutput = globalWeights.reduce((total, weight, index) => total + weight * values[index], 0);
+    const displayedOutput = weights.reduce((total, weight, index) => total + weight * values[index], 0);
+    element('score-output').textContent = adjustableScore.toFixed(1);
+    element('global-result').textContent = correctOutput.toFixed(3);
+    element('display-result').textContent = displayedOutput.toFixed(3);
+    element('result-error').textContent = Math.abs(correctOutput - displayedOutput).toFixed(3);
+    element('attention-plot').innerHTML = weights.map((weight, index) => `<div class="weight-column"><div class="weight-value">${(weight * 100).toFixed(1)}%</div><div class="weight-track"><div class="weight-fill" style="height:${weight * 100}%"></div></div><div class="weight-label">t${index} · L${Math.floor(index / 2)}<br>score ${scores[index].toFixed(1)}<br>V = ${values[index]}</div></div>`).join('');
+    element('attention-plot').setAttribute('aria-label', `${isGlobal ? '全局正确概率' : '块内 Softmax 后等权平均的错误概率'}，` + weights.map((weight, index) => `t${index} ${(weight * 100).toFixed(1)}%`).join('；'));
+    const blockMass = globalWeights[2] + globalWeights[3];
+    element('softmax-message').textContent = isGlobal
+      ? `正确：L1 获得 ${(blockMass * 100).toFixed(1)}% 的总权重。提高 t3 分数会改变全局分母，也会改变其他两个块的权重。`
+      : `错误：不管 t3 分数多高，L1 都被固定分配 33.3% 的总权重；正确值应为 ${(blockMass * 100).toFixed(1)}%。块内归一化之后，还必须按各块的全局质量重新加权。`;
+  }
+
+  let cowStage = 0;
+  const cowMessages = [
+    '共享：A、B 的块表都是 [0, 1]。P0 和 P1 各有两个引用。只保存一份 6-token 前缀，P1 的两个尾部槽位尚未写入。',
+    '写前分离：为 B 申请 P4，复制 P1 中的 t4、t5 的 KV；B 的块表变成 [0, 4]。P1 的 ref 从 2 变成 1，P4 的 ref 为 1。P0 继续共享。',
+    '独立写入：A 在 P1 的 offset 2 写入 a6，B 在 P4 的 offset 2 写入 b6。这里 a6、b6 表示分叉后不同 token 的 KV，互不覆盖。',
+    'A 结束：移除 A 的映射，P0 的 ref 从 2 变成 1，P1 从 1 变成 0。P0 仍供 B 使用；本演示未启用 APC，P1 返回可复用池。'
+  ];
+
+  function cowBlock(horizontal, label, tokens, references, color, inactive = false) {
+    const fill = inactive ? '#edf2f6' : color;
+    let markup = `<rect x="${horizontal}" y="160" width="208" height="111" rx="10" fill="${fill}" stroke="#bacbd9"/>`;
+    markup += svgText(horizontal + 15, 184, label, 'font-weight="750"');
+    markup += svgText(horizontal + 192, 184, `ref = ${references}`, 'text-anchor="end" class="secondary"');
+    tokens.forEach((token, index) => {
+      markup += `<rect x="${horizontal + 13 + index * 47}" y="199" width="42" height="34" rx="4" fill="white" stroke="#c7d5e0"/>`;
+      markup += svgText(horizontal + 34 + index * 47, 221, token, 'text-anchor="middle" class="secondary"');
+    });
+    markup += svgText(horizontal + 15, 254, inactive ? '可复用；不是有效数据' : label === 'P0 · 完整前缀' ? '完整块继续只读共享' : '独占后才可安全写入', 'class="secondary"');
+    return markup;
+  }
+
+  function renderCow() {
+    const separated = cowStage >= 1;
+    const written = cowStage >= 2;
+    const released = cowStage === 3;
+    let graphic = `<title>写时复制：第 ${cowStage + 1} 步</title><desc>${cowMessages[cowStage]}</desc>`;
+    graphic += '<defs><marker id="arrow-cow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#708699"/></marker></defs>';
+    graphic += `<rect x="40" y="17" width="284" height="55" rx="9" fill="${released ? '#edf2f6' : '#eaf0ff'}" stroke="#bacbd9"/>`;
+    graphic += svgText(182, 50, released ? '序列 A · 已结束' : '序列 A · 块表 [0, 1]', 'text-anchor="middle" font-weight="750"');
+    graphic += '<rect x="474" y="17" width="284" height="55" rx="9" fill="#e5f5f0" stroke="#bacbd9"/>';
+    graphic += svgText(616, 50, `序列 B · 块表 [0, ${separated ? '4' : '1'}]`, 'text-anchor="middle" font-weight="750"');
+    if (!released) {
+      graphic += '<path d="M108 72L144 154M259 72L398 154" fill="none" stroke="#315cc7" stroke-width="2" marker-end="url(#arrow-cow)"/>';
+    }
+    graphic += '<path d="M523 72V112H156V154" fill="none" stroke="#08796f" stroke-width="2" marker-end="url(#arrow-cow)"/>';
+    graphic += `<path d="M691 72L${separated ? 652 : 408} 154" fill="none" stroke="#08796f" stroke-width="2" marker-end="url(#arrow-cow)"/>`;
+    graphic += cowBlock(40, 'P0 · 完整前缀', ['t0', 't1', 't2', 't3'], released ? 1 : 2, '#f0eafa');
+    graphic += cowBlock(294, 'P1 · 原尾块', released ? ['—', '—', '—', '—'] : ['t4', 't5', written ? 'a6' : '空', '空'], released ? 0 : separated ? 1 : 2, '#eaf0ff', released);
+    if (separated) {
+      graphic += cowBlock(548, 'P4 · B 的私有块', ['t4', 't5', written ? 'b6' : '空', '空'], 1, '#e5f5f0');
+    } else {
+      graphic += '<rect x="548" y="160" width="208" height="111" rx="10" fill="none" stroke="#bacbd9" stroke-dasharray="5 5"/>';
+      graphic += svgText(652, 211, 'P4 · 尚未分配', 'text-anchor="middle" class="secondary"');
+      graphic += svgText(652, 237, '分支此时不复制 KV', 'text-anchor="middle" class="secondary"');
+    }
+    graphic += svgText(400, 297, '连线表示块表引用；A 为蓝线，B 为绿线。', 'text-anchor="middle" class="secondary"');
+    element('cow-chart').innerHTML = graphic;
+    element('cow-chart').setAttribute('aria-label', cowMessages[cowStage]);
+    element('cow-message').textContent = cowMessages[cowStage];
+    element('cow-counter').textContent = `${cowStage + 1} / 4`;
+    element('cow-next').disabled = cowStage === 3;
+    element('cow-next').textContent = ['下一步：分离尾块', '下一步：分别写入', '下一步：A 结束', '演示完成'][cowStage];
+    [...element('cow-steps').children].forEach((step, index) => step.classList.toggle('current', index === cowStage));
+  }
+
+  element('length-input').addEventListener('input', renderMemory);
+  element('block-size').addEventListener('change', renderMemory);
+  element('token-position').addEventListener('input', renderMapping);
+  element('append-token').addEventListener('click', appendToken);
+  element('reset-mapping').addEventListener('click', () => {
+    sequenceLength = 10;
+    element('token-position').max = 9;
+    element('token-position').value = 9;
+    element('mapping-message').textContent = '初始已有 10 个 token。P7 还有两个空位，下一次追加不需要申请新块。';
+    renderMapping();
+  });
+  element('score-input').addEventListener('input', renderSoftmax);
+  element('softmax-mode').addEventListener('change', renderSoftmax);
+  element('cow-next').addEventListener('click', () => { cowStage = Math.min(3, cowStage + 1); renderCow(); });
+  element('cow-reset').addEventListener('click', () => { cowStage = 0; renderCow(); });
+
+  renderMemory();
+  renderMapping();
+  renderSoftmax();
+  renderCow();
+
+  const navigationLinks = [...document.querySelectorAll('nav a')];
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          navigationLinks.forEach((link) => {
+            const active = link.getAttribute('href') === `#${entry.target.id}`;
+            link.classList.toggle('active', active);
+            if (active) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+          });
+        }
+      }
+    }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+    document.querySelectorAll('main section').forEach((section) => observer.observe(section));
+  }
+})();
+</script>
+</body>
+</html>
